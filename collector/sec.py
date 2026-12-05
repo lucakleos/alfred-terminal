@@ -10,7 +10,7 @@ from config import WATCHLIST, sec_symbol
 
 INSIDER_FORMS = {"3", "3/A", "4", "4/A", "5", "5/A"}
 ROSTER_MONTHS = 24          # how far back we look to build the people list
-MAX_NEW_FORMS_PER_RUN = 120  # per company, keeps the first run from taking forever
+MAX_NEW_FORMS_PER_RUN = 40   # per company, keeps the first run from taking forever
 
 
 def cik_map():
