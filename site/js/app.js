@@ -3,6 +3,7 @@ import { both, countdown, offsets, session } from './time.js';
 import { S, allAlerts, loadCore, on, px, seen, startLive, startRefresh, volPace } from './store.js';
 import { esc, num, pct, rvolCell, sevDot, tk, trendBar } from './ui.js';
 import * as V from './views.js';
+import { countUp, flashPrices, flow, initGlow } from './fx.js';
 
 const $ = (s) => document.querySelector(s);
 
@@ -92,7 +93,7 @@ function renderWatch() {
     const p = px(f.t); const pace = volPace(f.t);
     return `<tr data-t="${f.t}" class="${location.hash.includes(`/c/${encodeURIComponent(f.t)}`) ? 'sel' : ''}">
       <td>${tk(f.t)}${(f.setups || []).length ? '<span class="tag-dot" title="' + esc(f.setups.join(', ')) + '">•</span>' : ''}</td>
-      <td class="r ${p.live ? 'live' : ''}" id="p-${f.t.replace('.', '_')}">${num(p.p)}</td><td class="r">${pct(p.chg)}</td>
+      <td class="r ${p.live ? 'live' : ''}" id="p-${f.t.replace('.', '_')}" data-px="${f.t}">${num(p.p)}</td><td class="r">${pct(p.chg)}</td>
       <td class="r">${rvolCell(pace ?? f.rvol)}</td><td>${trendBar(f.trend, f.trendLabel)}</td>
       <td class="r"><span class="att a${Math.min(4, Math.floor((f.attention || 0) / 20))}">${f.attention ?? ''}</span></td></tr>`;
   };
@@ -111,6 +112,7 @@ function renderWatch() {
     return `<div><span class="dim">${esc(b.t)}</span> ${num(p.p)} ${pct(p.chg)}</div>`;
   }).join('') + '</div>';
   $('#watch').innerHTML = html;
+  flashPrices($('#watch'));
   $('#sort').onchange = (e) => { sortBy = e.target.value; localStorage.setItem('tt.sort', sortBy); renderWatch(); };
   $('#watch tbody').onclick = (e) => { const tr = e.target.closest('tr[data-t]'); if (tr && !e.target.closest('a')) location.hash = `#/c/${encodeURIComponent(tr.dataset.t)}`; };
 }
@@ -119,7 +121,7 @@ function renderWatch() {
 let liveQueued = false;
 function liveTick() {
   if (liveQueued) return; liveQueued = true;
-  setTimeout(() => { liveQueued = false; if (document.activeElement?.id !== 'sort') renderWatch(); V.onLive?.(); }, 1000);
+  setTimeout(() => { liveQueued = false; if (document.activeElement?.id !== 'sort') renderWatch(); renderTape(); V.onLive?.(); }, 1000);
 }
 
 // ---------------------------------------------------------------- alerts panel (right)
@@ -176,6 +178,18 @@ async function route() {
   }
   renderWatch();
   renderNav();
+  flow(view.querySelector('.vibe'));
+  countUp(view);
+}
+
+// ---------------------------------------------------------------- live tape (scrolls under the top bar)
+function renderTape() {
+  const ov = S.overview; if (!ov) return;
+  const list = [...(ov.benchmarks || []).map((b) => b.t), ...ov.tickers.map((f) => f.t)];
+  const item = (t) => { const p = px(t); return `<a href="#/c/${encodeURIComponent(t)}" data-tape="${esc(t)}"><b>${esc(t)}</b><span class="p">${num(p.p)}</span> ${pct(p.chg)}</a>`; };
+  const track = $('#tape .track');
+  if (!track.children.length) { const one = list.map(item).join(''); track.innerHTML = one + one; return; }
+  track.querySelectorAll('[data-tape]').forEach((a) => { const p = px(a.dataset.tape); a.innerHTML = `<b>${esc(a.dataset.tape)}</b><span class="p">${num(p.p)}</span> ${pct(p.chg)}`; });
 }
 
 // ---------------------------------------------------------------- start
@@ -208,6 +222,8 @@ async function start() {
   });
   window.addEventListener('hashchange', route);
   renderAlerts();
+  renderTape();
+  initGlow();
   await route();
   startRefresh();
   startLive();

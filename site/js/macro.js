@@ -14,7 +14,7 @@ function shade(v, lo, hi, goodHigh = true) {
   const t = Math.max(0, Math.min(1, (v - lo) / (hi - lo || 1)));
   const good = goodHigh ? t : 1 - t;
   const a = Math.abs(good - 0.5) * 0.5;
-  return good >= 0.5 ? `background:rgba(127,214,180,${a})` : `background:rgba(242,154,166,${a})`;
+  return good >= 0.5 ? `background:rgba(76,195,138,${a})` : `background:rgba(240,97,109,${a})`;
 }
 const fmtM = (v, unit) => v == null ? '<span class="dim">–</span>' : unit === '%' ? `${(v * 100).toFixed(1)}%` : `${v.toFixed(1)}x`;
 
@@ -96,17 +96,17 @@ function curveChart(curve) {
   const line = (k, col, dash = '') => `<polyline fill="none" stroke="${col}" stroke-width="2" ${dash} points="${curve.map((c, i) => (c[k] != null ? `${x(i)},${y(c[k])}` : '')).join(' ')}"/>`;
   const ticks = []; for (let v = Math.ceil(lo); v <= hi; v += 0.5) ticks.push(v);
   return `<svg viewBox="0 0 ${W} ${H}" style="width:100%;height:auto">
-    ${ticks.map((v) => `<line x1="${P}" x2="${W - P}" y1="${y(v)}" y2="${y(v)}" stroke="rgba(150,175,215,.08)"/><text x="${P - 6}" y="${y(v) + 4}" fill="#8394b2" font-size="10" text-anchor="end">${v.toFixed(1)}%</text>`).join('')}
-    ${line('y1', '#5a6b8a', 'stroke-dasharray="4 4"')}${line('m1', '#5d86c7')}${line('now', '#b9d0ff')}
-    ${curve.map((c, i) => `<circle cx="${x(i)}" cy="${y(c.now)}" r="3" fill="#b9d0ff"/><text x="${x(i)}" y="${H - 6}" fill="#8394b2" font-size="10" text-anchor="middle">${c.label.replace(' month', 'm').replace(' year', 'y')}</text>`).join('')}
-  </svg><div class="legend"><span><i style="background:#b9d0ff"></i>Now</span><span><i style="background:#5d86c7"></i>1 month ago</span><span><i style="background:#5a6b8a"></i>1 year ago</span></div>`;
+    ${ticks.map((v) => `<line x1="${P}" x2="${W - P}" y1="${y(v)}" y2="${y(v)}" stroke="rgba(255,255,255,.06)"/><text x="${P - 6}" y="${y(v) + 4}" fill="#8a8f98" font-size="10" text-anchor="end">${v.toFixed(1)}%</text>`).join('')}
+    ${line('y1', '#5c6068', 'stroke-dasharray="4 4"')}${line('m1', '#5e6ad2')}${line('now', '#ffffff')}
+    ${curve.map((c, i) => `<circle cx="${x(i)}" cy="${y(c.now)}" r="3" fill="#ffffff"/><text x="${x(i)}" y="${H - 6}" fill="#8a8f98" font-size="10" text-anchor="middle">${c.label.replace(' month', 'm').replace(' year', 'y')}</text>`).join('')}
+  </svg><div class="legend"><span><i style="background:#ffffff"></i>Now</span><span><i style="background:#5e6ad2"></i>1 month ago</span><span><i style="background:#5c6068"></i>1 year ago</span></div>`;
 }
 
 function ecoTile(s) {
   const o = s.obs || []; const last = o[o.length - 1]; const prev = o[Math.max(0, o.length - 13)];
   return `<div class="eco"><div class="dim small">${esc(s.label)} <a href="https://fred.stlouisfed.org/series/${esc(s.id)}" target="_blank" rel="noopener">${esc(s.id)} ↗</a></div>
     <div><b>${num(last?.[1], Math.abs(last?.[1] ?? 0) >= 1000 ? 0 : 2)}${s.unit === '%' ? '%' : ''}</b> <span class="dim small">${day(last?.[0])}</span></div>
-    ${spark(o.slice(-80).map((x) => x[1]), { w: 200, h: 34, color: '#8fb6ff' })}
+    ${spark(o.slice(-80).map((x) => x[1]), { w: 200, h: 34, color: '#8b93ff' })}
     <div class="dim small">vs a year ago: ${prev ? (last[1] - prev[1] > 0 ? '+' : '') + num(last[1] - prev[1], Math.abs(last[1]) >= 1000 ? 0 : 2) : '–'}</div></div>`;
 }
 
@@ -156,8 +156,8 @@ async function countries(body) {
     body.querySelector('#cdetail').innerHTML = card(`${esc(cn.name)}: history and IMF forecast`, `<div class="ecogrid">${IMF_SHOW.map(([k, l, u]) => {
       const ser = cn.imf[k] || [];
       return `<div class="eco"><div class="dim small">${l}</div><b>${ser.length ? (u === '$' ? big(at(cn, k, yr), '$') : num(at(cn, k, yr), 1) + '%') : '–'}</b>
-        ${spark(ser.map((x) => x[1]), { w: 200, h: 34, color: '#8fb6ff' })}<div class="dim small">${ser[0]?.[0] ?? ''} → ${ser[ser.length - 1]?.[0] ?? ''} (later years are forecasts)</div></div>`;
-    }).join('')}${cn.yield10 ? `<div class="eco"><div class="dim small">10-year government bond yield</div><b>${num(cn.yield10[cn.yield10.length - 1][1], 2)}%</b>${spark(cn.yield10.map((x) => x[1]), { w: 200, h: 34, color: '#8fb6ff' })}</div>` : ''}</div>`);
+        ${spark(ser.map((x) => x[1]), { w: 200, h: 34, color: '#8b93ff' })}<div class="dim small">${ser[0]?.[0] ?? ''} → ${ser[ser.length - 1]?.[0] ?? ''} (later years are forecasts)</div></div>`;
+    }).join('')}${cn.yield10 ? `<div class="eco"><div class="dim small">10-year government bond yield</div><b>${num(cn.yield10[cn.yield10.length - 1][1], 2)}%</b>${spark(cn.yield10.map((x) => x[1]), { w: 200, h: 34, color: '#8b93ff' })}</div>` : ''}</div>`);
     body.querySelector('#cdetail').scrollIntoView({ behavior: 'smooth' });
   };
 }
@@ -201,7 +201,7 @@ async function secHistory(body) {
   const days = (h.ALL || []).length;
   body.innerHTML = `<p class="dim">The robots save a snapshot every day, so these lines get longer over time (${days} day${days === 1 ? '' : 's'} so far). For long price history by sector, see the sector ETFs on the Markets page.</p>
     <div class="card scrollx"><table class="grid"><tr><th>Sector</th><th>Market cap</th><th>P/E (index)</th><th>Price / sales</th><th>Operating margin</th><th>Revenue growth</th></tr>${Object.entries(h).map(([s, rows]) => {
-      const col = (i, f = (v) => v) => { const v = rows.map((r) => r[i]).filter((x) => x != null); return `<td style="white-space:nowrap">${spark(v, { w: 110, h: 22, color: '#8fb6ff' })} <span class="small">${v.length ? f(v[v.length - 1]) : '–'}</span></td>`; };
+      const col = (i, f = (v) => v) => { const v = rows.map((r) => r[i]).filter((x) => x != null); return `<td style="white-space:nowrap">${spark(v, { w: 110, h: 22, color: '#8b93ff' })} <span class="small">${v.length ? f(v[v.length - 1]) : '–'}</span></td>`; };
       return `<tr><td><b>${esc(s === 'ALL' ? 'All companies' : s)}</b></td>${col(1, (v) => big(v * 1e9, '$'))}${col(3, (v) => v.toFixed(1) + 'x')}${col(4, (v) => v.toFixed(1) + 'x')}${col(5, (v) => (v * 100).toFixed(1) + '%')}${col(6, (v) => (v * 100).toFixed(1) + '%')}</tr>`;
     }).join('')}</table></div>`;
 }

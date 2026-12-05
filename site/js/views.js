@@ -88,7 +88,7 @@ export async function heat(el) {
     Object.entries(ov.groups).map(([g, label]) => `<div class="heatg"><div class="dim small">${esc(label)}</div><div class="heatrow">${
       ov.tickers.filter((f) => f.group === g).map((f) => {
         const c = px(f.t).chg ?? 0; const a = Math.min(Math.abs(c) / 4, 1);
-        return `<a href="#/c/${encodeURIComponent(f.t)}" class="ht" style="background:${c >= 0 ? `rgba(84,170,140,${0.18 + a * 0.62})` : `rgba(206,96,116,${0.18 + a * 0.62})`}"><b>${f.t}</b><span>${c >= 0 ? '+' : ''}${c.toFixed(2)}%</span><span class="small">${rvolCell(volPace(f.t) ?? f.rvol)}</span></a>`;
+        return `<a href="#/c/${encodeURIComponent(f.t)}" class="ht" style="background:${c >= 0 ? `rgba(46,160,105,${0.18 + a * 0.62})` : `rgba(210,64,78,${0.18 + a * 0.62})`}"><b>${f.t}</b><span>${c >= 0 ? '+' : ''}${c.toFixed(2)}%</span><span class="small">${rvolCell(volPace(f.t) ?? f.rvol)}</span></a>`;
       }).join('')}</div></div>`).join('');
 }
 
@@ -190,9 +190,9 @@ function groupRels(c) {
 
 const chartOpts = (el) => ({
   width: el.clientWidth, height: el.clientHeight || 340,
-  layout: { background: { color: '#0f1d33' }, textColor: '#8394b2', fontFamily: 'Inter, -apple-system, sans-serif' },
-  grid: { vertLines: { color: 'rgba(150,175,215,.06)' }, horzLines: { color: 'rgba(150,175,215,.06)' } },
-  rightPriceScale: { borderColor: 'rgba(150,175,215,.15)' }, timeScale: { borderColor: 'rgba(150,175,215,.15)' }, crosshair: { mode: 0 },
+  layout: { background: { color: '#0b0c0d' }, textColor: '#8a8f98', fontFamily: 'Inter, -apple-system, sans-serif' },
+  grid: { vertLines: { color: 'rgba(255,255,255,.04)' }, horzLines: { color: 'rgba(255,255,255,.04)' } },
+  rightPriceScale: { borderColor: 'rgba(255,255,255,.08)' }, timeScale: { borderColor: 'rgba(255,255,255,.08)' }, crosshair: { mode: 0 },
 });
 
 async function drawDaily(el, t) {
@@ -201,12 +201,12 @@ async function drawDaily(el, t) {
   if (!LC) { el.innerHTML = '<div class="dim pad">Chart library missing</div>'; return; }
   const b = await bars(t);
   const chart = LC.createChart(el, chartOpts(el));
-  const cs = chart.addCandlestickSeries({ upColor: '#7fd6b4', downColor: '#f29aa6', borderVisible: false, wickUpColor: '#7fd6b4', wickDownColor: '#f29aa6' });
+  const cs = chart.addCandlestickSeries({ upColor: '#4cc38a', downColor: '#f0616d', borderVisible: false, wickUpColor: '#4cc38a', wickDownColor: '#f0616d' });
   cs.setData(b.map((x) => ({ time: x[0], open: x[1], high: x[2], low: x[3], close: x[4] })));
   const vs = chart.addHistogramSeries({ priceFormat: { type: 'volume' }, priceScaleId: 'v' });
   chart.priceScale('v').applyOptions({ scaleMargins: { top: 0.8, bottom: 0 } });
-  vs.setData(b.map((x) => ({ time: x[0], value: x[5], color: x[4] >= x[1] ? 'rgba(127,214,180,.28)' : 'rgba(242,154,166,.28)' })));
-  for (const [n, col] of [[20, '#f3d38a'], [50, '#8fb6ff'], [200, '#c7b8ff']]) {
+  vs.setData(b.map((x) => ({ time: x[0], value: x[5], color: x[4] >= x[1] ? 'rgba(76,195,138,.28)' : 'rgba(240,97,109,.28)' })));
+  for (const [n, col] of [[20, '#f3d38a'], [50, '#8b93ff'], [200, '#e6e7ea']]) {
     const s = chart.addLineSeries({ color: col, lineWidth: 1, priceLineVisible: false, lastValueVisible: false });
     const d = [];
     for (let i = n - 1; i < b.length; i++) { let sum = 0; for (let k = i - n + 1; k <= i; k++) sum += b[k][4]; d.push({ time: b[i][0], value: sum / n }); }
@@ -248,19 +248,19 @@ async function drawIntraday(el, t, tf, note) {
   note.textContent = `${tf} candles · New York time · ${src}`;
   if (!rows.length) { el.innerHTML = '<div class="dim pad">No intraday data yet.</div>'; return; }
   const chart = LC.createChart(el, { ...chartOpts(el), localization: { timeFormatter: (s) => { const w = wall(new Date(s * 1000), NY); return `${w.d}/${w.m} ${String(w.h).padStart(2, '0')}:${String(w.mi).padStart(2, '0')} NY`; } },
-    timeScale: { borderColor: 'rgba(150,175,215,.15)', timeVisible: true, tickMarkFormatter: (s) => { const w = wall(new Date(s * 1000), NY); return `${String(w.h).padStart(2, '0')}:${String(w.mi).padStart(2, '0')}`; } } });
-  const cs = chart.addCandlestickSeries({ upColor: '#7fd6b4', downColor: '#f29aa6', borderVisible: false, wickUpColor: '#7fd6b4', wickDownColor: '#f29aa6' });
+    timeScale: { borderColor: 'rgba(255,255,255,.08)', timeVisible: true, tickMarkFormatter: (s) => { const w = wall(new Date(s * 1000), NY); return `${String(w.h).padStart(2, '0')}:${String(w.mi).padStart(2, '0')}`; } } });
+  const cs = chart.addCandlestickSeries({ upColor: '#4cc38a', downColor: '#f0616d', borderVisible: false, wickUpColor: '#4cc38a', wickDownColor: '#f0616d' });
   cs.setData(rows);
   const vs = chart.addHistogramSeries({ priceFormat: { type: 'volume' }, priceScaleId: 'v' });
   chart.priceScale('v').applyOptions({ scaleMargins: { top: 0.8, bottom: 0 } });
-  vs.setData(rows.map((x) => ({ time: x.time, value: x.v, color: x.close >= x.open ? 'rgba(127,214,180,.28)' : 'rgba(242,154,166,.28)' })));
+  vs.setData(rows.map((x) => ({ time: x.time, value: x.v, color: x.close >= x.open ? 'rgba(76,195,138,.28)' : 'rgba(240,97,109,.28)' })));
   // VWAP of the latest session
   const lastDay = wall(new Date(rows[rows.length - 1].time * 1000), NY).ymd;
   let pv = 0, vv = 0; const vw = [];
   for (const x of rows) { if (wall(new Date(x.time * 1000), NY).ymd !== lastDay) continue; pv += ((x.high + x.low + x.close) / 3) * x.v; vv += x.v; if (vv) vw.push({ time: x.time, value: pv / vv }); }
   chart.addLineSeries({ color: '#f3d38a', lineWidth: 1, priceLineVisible: false, lastValueVisible: false }).setData(vw);
   const f = S.byT[t];
-  if (f?.high) { cs.createPriceLine({ price: f.high, color: '#8fb6ff', lineStyle: 2, title: 'prev high' }); cs.createPriceLine({ price: f.low, color: '#8fb6ff', lineStyle: 2, title: 'prev low' }); }
+  if (f?.high) { cs.createPriceLine({ price: f.high, color: '#8b93ff', lineStyle: 2, title: 'prev high' }); cs.createPriceLine({ price: f.low, color: '#8b93ff', lineStyle: 2, title: 'prev low' }); }
   chart.timeScale().fitContent();
   new ResizeObserver(() => chart.applyOptions({ width: el.clientWidth })).observe(el);
 }
@@ -293,17 +293,17 @@ async function cNetwork(body, c) {
   body.querySelector('#netside').innerHTML = card('Shared links with your other stocks', shared.map((s) => `<div class="row">${entity(s.id, s.name)} <span class="dim small">${esc(s.kind)}</span> ${s.companies.map((x) => tk(x)).join(' ')}</div>`).join('') || '<div class="dim">None found yet</div>');
 }
 
-const KCOL = { company: '#2a4470', private: '#243a5e', government: '#4b3f7a', person: '#8fb6ff' };
-const ECOL = { supplier: '#7fd6b4', customer: '#7fd6b4', partner: '#f3d38a', investor: '#8fb6ff', competitor: '#f29aa6', regulator: '#c7b8ff', peer: '#3a4d6e', person: '#4e6d9e' };
+const KCOL = { company: '#2a2c33', private: '#22242a', government: '#3a3566', person: '#8b93ff' };
+const ECOL = { supplier: '#4cc38a', customer: '#4cc38a', partner: '#f3d38a', investor: '#8b93ff', competitor: '#f0616d', regulator: '#c7b8ff', peer: '#3a3d45', person: '#5e6ad2' };
 
 function drawGraph(el, g, keep, focus, edgeFilter = () => true) {
   if (!window.vis) { el.innerHTML = '<div class="dim pad">Graph library missing</div>'; return; }
   const nodes = g.nodes.filter(keep).map((n) => ({
     id: n.id, label: n.kind === 'person' ? n.label.split(' ').slice(0, 3).join(' ') : n.label, title: `${n.name}${n.kind === 'person' ? ' (person)' : ''}`,
     shape: n.kind === 'person' ? 'dot' : 'box', size: n.kind === 'person' ? 8 : 12,
-    color: { background: n.watch ? (n.id === focus ? '#ffffff' : '#8fb6ff') : KCOL[n.kind] || '#2a4470', border: n.id === focus ? '#8fb6ff' : '#0000', highlight: { background: '#b9d0ff', border: '#fff' } },
+    color: { background: n.watch ? (n.id === focus ? '#ffffff' : '#8b93ff') : KCOL[n.kind] || '#2a2c33', border: n.id === focus ? '#8b93ff' : '#0000', highlight: { background: '#c4c8ff', border: '#fff' } },
     shapeProperties: { borderRadius: 6 }, margin: 7,
-    font: { color: n.kind === 'person' ? '#b9d0ff' : n.watch ? '#08111f' : '#dbe6f7', face: 'Inter, sans-serif', size: n.kind === 'person' ? 11 : 13 },
+    font: { color: n.kind === 'person' ? '#c4c8ff' : n.watch ? '#08090a' : '#d0d6e0', face: 'Inter, sans-serif', size: n.kind === 'person' ? 11 : 13 },
   }));
   const ids = new Set(nodes.map((n) => n.id));
   const edges = g.edges.filter((e) => ids.has(e.from) && ids.has(e.to) && edgeFilter(e)).map((e) => ({
@@ -466,7 +466,7 @@ export async function corr(el) {
   liveHook = null;
   const c = await lazy('corr', 'correlations.json');
   if (!c.order) { el.innerHTML = '<div class="pad dim">Not enough price history yet.</div>'; return; }
-  const col = (v) => v == null ? '#111' : v >= 0 ? `rgba(255,140,0,${Math.min(1, v) * 0.9})` : `rgba(63,167,255,${Math.min(1, -v) * 0.9})`;
+  const col = (v) => v == null ? '#111' : v >= 0 ? `rgba(240,97,109,${Math.min(1, v) * 0.9})` : `rgba(139,147,255,${Math.min(1, -v) * 0.9})`;
   el.innerHTML = `<h2>Correlations <span class="dim small">${esc(c.window)} · as of ${day(c.asOf)}</span></h2>
     <p class="dim small">1.0 = move exactly together, 0 = unrelated, negative = opposite. Two stocks above ~0.7 are nearly the same bet.</p>
     <div class="cols2">${card('Do the diversifiers diversify?', table([{ h: 'Stock', f: (d) => tk(d.t) }, { h: 'Avg vs AI names', r: 1, f: (d) => num(d.avgVsAI) },
@@ -488,7 +488,7 @@ export async function eco(el) {
       const o = s.obs; const last = o[o.length - 1]; const prev = o[Math.max(0, o.length - 13)];
       return `<div class="eco"><div class="dim small">${esc(s.label)} <a href="https://fred.stlouisfed.org/series/${esc(s.id)}" target="_blank" rel="noopener">${esc(s.id)} ↗</a></div>
         <div><b>${num(last?.[1], 2)}${esc(s.unit === '%' ? '%' : '')}</b> <span class="dim small">${day(last?.[0])}</span></div>
-        ${spark(o.slice(-60).map((x) => x[1]), { w: 180, h: 34, color: '#f0b90b' })}
+        ${spark(o.slice(-60).map((x) => x[1]), { w: 180, h: 34, color: '#8b93ff' })}
         <div class="dim small">change vs ~1 year ago: ${prev ? num(last[1] - prev[1], 2) : '–'}</div></div>`;
     }).join('') || '<div class="dim">No data yet</div>'}</div>`;
 }
