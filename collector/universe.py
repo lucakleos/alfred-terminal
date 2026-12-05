@@ -148,6 +148,10 @@ AGG = {"pe": ("mcap", "netIncome"), "ps": ("mcap", "revenue"), "pb": ("mcap", "e
        "rndSales": ("rnd", "revenue"), "sbcSales": ("sbc", "revenue"), "capexSales": ("capex", "revenue"), "cashAssets": ("cash", "assets")}
 
 
+# equity-based ratios ignore companies with negative equity (they would flip the sign of the whole group)
+POS_DEN = {"pb", "roe", "debtEquity", "revGrowth"}
+
+
 def aggregate(cos):
     n = len(cos)
     mc = sum(c["mcap"] for c in cos)
@@ -166,7 +170,7 @@ def aggregate(cos):
         if f.get("revenue") is not None and f.get("revenuePrev"):
             vals["revDelta"] = f["revenue"] - f["revenuePrev"]
         for k, (a, b) in AGG.items():
-            if vals.get(a) is not None and vals.get(b) is not None:
+            if vals.get(a) is not None and vals.get(b) is not None and not (k in POS_DEN and vals[b] <= 0):
                 s = sums.setdefault(k, [0.0, 0.0])
                 s[0] += vals[a]
                 s[1] += vals[b]
@@ -194,7 +198,8 @@ def run():
         if cik:
             c["cik"] = cik
             f = fin.get(int(cik))
-            if f:
+            if f:  # drop impossible values (filer unit mistakes), e.g. a "$5 quadrillion" loss
+                f = {k: v for k, v in f.items() if abs(v) < (8e12 if k in INSTANT else 1.5e12)}
                 c["f"] = f
                 c["loc"] = loc.get(int(cik))
         c["size"] = next(label for lim, label in SIZE if c["mcap"] >= lim)

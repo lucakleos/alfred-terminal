@@ -12,7 +12,7 @@ import datetime as dt
 
 from common import BROWSER_UA, DATA, FRED_KEY, cache_get, get, iso, today, write_json
 from config import WATCHLIST
-from prices import yahoo_daily
+from prices import daily as yahoo_daily
 
 IMF = "https://www.imf.org/external/datamapper/api/v1"
 IMF_IND = [("NGDP_RPCH", "Real GDP growth", "%"), ("PCPIPCH", "Inflation", "%"), ("LUR", "Unemployment", "%"),
@@ -24,6 +24,10 @@ COUNTRIES = [("USA", "United States", "US"), ("CHN", "China", "CN"), ("JPN", "Ja
              ("AUS", "Australia", "AU"), ("MEX", "Mexico", "MX"), ("TWN", "Taiwan", "TW"), ("CHE", "Switzerland", "CH"),
              ("NLD", "Netherlands", "NL"), ("SAU", "Saudi Arabia", "SA"), ("TUR", "Turkey", "TR"), ("ZAF", "South Africa", "ZA"),
              ("ISR", "Israel", "IL"), ("SGP", "Singapore", "SG"), ("IDN", "Indonesia", "ID"), ("ARG", "Argentina", "AR")]
+# World Bank equivalents (indicator, scale) used when the IMF API refuses
+WB = {"NGDP_RPCH": ("NY.GDP.MKTP.KD.ZG", 1), "PCPIPCH": ("FP.CPI.TOTL.ZG", 1), "LUR": ("SL.UEM.TOTL.ZS", 1),
+      "GGXWDG_NGDP": ("GC.DOD.TOTL.GD.ZS", 1), "GGXCNL_NGDP": ("GC.NLD.TOTL.GD.ZS", 1), "BCA_NGDPD": ("BN.CAB.XOKA.GD.ZS", 1),
+      "NGDPDPC": ("NY.GDP.PCAP.CD", 1), "NGDPD": ("NY.GDP.MKTP.CD", 1e-9)}
 # FRED: OECD long-term (10y) government bond yields, monthly
 LONG_YIELD = {"US": "IRLTLT01USM156N", "DE": "IRLTLT01DEM156N", "GB": "IRLTLT01GBM156N", "JP": "IRLTLT01JPM156N",
               "FR": "IRLTLT01FRM156N", "IT": "IRLTLT01ITM156N", "ES": "IRLTLT01ESM156N", "CA": "IRLTLT01CAM156N",
@@ -83,6 +87,7 @@ def run():
     errors = {}
     # ---- countries (IMF)
     countries = {code: {"name": name, "iso2": i2, "imf": {}} for code, name, i2 in COUNTRIES}
+    wb_used = set()
     for ind, label, unit in IMF_IND:
         try:
             j = get(f"{IMF}/{ind}/{'/'.join(c for c, _, _ in COUNTRIES)}", headers={"User-Agent": BROWSER_UA}, host_gap=1.0)
@@ -91,7 +96,20 @@ def run():
                 ser = vals.get(code) or {}
                 countries[code]["imf"][ind] = [[int(y), round(v, 2)] for y, v in sorted(ser.items()) if v is not None and int(y) >= today().year - 12 and int(y) <= today().year + 4]
         except Exception as e:
-            errors[f"imf_{ind}"] = str(e)[:120]
+            # IMF sometimes blocks GitHub's servers: fall back to the World Bank (actuals only, no forecasts)
+            try:
+                wb, scale = WB[ind]
+                j = get(f"https://api.worldbank.org/v2/country/{';'.join(c for c, _, _ in COUNTRIES)}/indicator/{wb}",
+                        params={"format": "json", "date": f"{today().year - 12}:{today().year}", "per_page": 2000}, host_gap=0.5)
+                ser = {}
+                for r in (j[1] if isinstance(j, list) and len(j) > 1 and j[1] else []):
+                    if r.get("value") is not None:
+                        ser.setdefault(r["countryiso3code"], []).append([int(r["date"]), round(r["value"] * scale, 2)])
+                for code in countries:
+                    countries[code]["imf"][ind] = sorted(ser.get(code, []))
+                wb_used.add(ind)
+            except Exception as e2:
+                errors[f"imf_{ind}"] = f"{str(e)[:60]} / worldbank: {str(e2)[:60]}"
     # ---- bond yields by country (FRED)
     if FRED_KEY:
         for code, c in countries.items():
@@ -113,7 +131,8 @@ def run():
     for code, c in countries.items():
         c["market"] = etf_by_country.get(c["iso2"])
     write_json(DATA / "macro" / "countries.json", {"generated": iso(), "indicators": [{"k": k, "label": l, "unit": u} for k, l, u in IMF_IND],
-                                                   "countries": countries, "note": "IMF World Economic Outlook (latest years are IMF forecasts)"})
+                                                   "countries": countries,
+                                                   "note": "World Bank (latest reported years)" if wb_used else "IMF World Economic Outlook (latest years are IMF forecasts)"})
     # ---- cross-asset, sectors, factors
     markets = {"generated": iso(), "cross": [], "sectors": []}
     for lst, key in ((CROSS, "cross"), (SECTOR_ETF, "sectors")):

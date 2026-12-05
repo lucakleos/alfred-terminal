@@ -9,8 +9,72 @@ from common import ALPACA_KEY, ALPACA_SECRET, BROWSER_UA, cache_get, cache_put, 
 from config import BENCHMARKS, WATCHLIST, yahoo_symbol
 
 
-def yahoo_daily(sym):
-    j = get(f"https://query1.finance.yahoo.com/v8/finance/chart/{sym}",
+def daily(sym):
+    """2 years of daily bars from the first free source that answers: Yahoo (two hosts), Nasdaq, Stooq."""
+    errs = []
+    for fn in (yahoo_daily, lambda s: yahoo_daily(s, host="query2"), nasdaq_daily, stooq_daily):
+        try:
+            rows = fn(sym)
+            if rows and len(rows) >= 30:
+                return rows
+            errs.append("too few rows")
+        except Exception as e:
+            errs.append(str(e)[:60])
+    raise RuntimeError(" | ".join(errs))
+
+
+NASDAQ_CLASS = {"SPY": "etf", "QQQ": "etf", "IWM": "etf", "RSP": "etf", "TLT": "etf", "HYG": "etf"}
+
+
+def nasdaq_daily(sym):
+    if "^" in sym or "=" in sym or sym.endswith("-USD"):
+        raise RuntimeError("nasdaq: not a stock")
+    end = dt.date.today()
+    for cls in ([NASDAQ_CLASS[sym]] if sym in NASDAQ_CLASS else ["stocks", "etf"]):
+        j = get(f"https://api.nasdaq.com/api/quote/{sym.replace('-', '.')}/historical",
+                params={"assetclass": cls, "fromdate": (end - dt.timedelta(days=740)).isoformat(), "todate": end.isoformat(), "limit": 9999},
+                headers={"User-Agent": BROWSER_UA, "Accept": "application/json", "Origin": "https://www.nasdaq.com",
+                         "Referer": "https://www.nasdaq.com/"}, host_gap=0.6, tries=2)
+        rows = (((j or {}).get("data") or {}).get("tradesTable") or {}).get("rows") or []
+        if rows:
+            n = lambda v: float(str(v).replace("$", "").replace(",", "")) if v not in (None, "", "N/A") else None
+            out = []
+            for r in rows:
+                m, d, y = r["date"].split("/")
+                o, h, l, c = n(r["open"]), n(r["high"]), n(r["low"]), n(r["close"])
+                if None in (o, h, l, c):
+                    continue
+                out.append([f"{y}-{m}-{d}", o, h, l, c, int(n(r.get("volume")) or 0)])
+            return sorted(out)
+    raise RuntimeError("nasdaq: no rows")
+
+
+STOOQ = {"^GSPC": "^spx", "^NDX": "^ndx", "^DJI": "^dji", "^VIX": "^vix", "GC=F": "gc.f", "SI=F": "si.f", "CL=F": "cl.f",
+         "NG=F": "ng.f", "HG=F": "hg.f", "EURUSD=X": "eurusd", "USDJPY=X": "usdjpy", "BTC-USD": "btcusd", "ETH-USD": "ethusd",
+         "^N225": "^nkx", "^FTSE": "^ftm", "^GDAXI": "^dax", "^HSI": "^hsi", "^STOXX50E": "^stx", "^IBEX": "^ibex", "DX-Y.NYB": "dx.f"}
+
+
+def stooq_daily(sym):
+    s = STOOQ.get(sym) or (sym.lower().replace("-", ".") + ".us" if "^" not in sym else None)
+    if not s:
+        raise RuntimeError("stooq: no symbol")
+    txt = get("https://stooq.com/q/d/l/", params={"s": s, "i": "d", "d1": (dt.date.today() - dt.timedelta(days=740)).strftime("%Y%m%d")},
+              headers={"User-Agent": BROWSER_UA}, as_json=False, host_gap=0.5, tries=2)
+    out = []
+    for line in txt.splitlines()[1:]:
+        p = line.split(",")
+        if len(p) >= 5 and p[0][:2] in ("19", "20"):
+            try:
+                out.append([p[0], float(p[1]), float(p[2]), float(p[3]), float(p[4]), int(float(p[5])) if len(p) > 5 and p[5] else 0])
+            except ValueError:
+                pass
+    if not out:
+        raise RuntimeError("stooq: " + txt[:60].replace("\n", " "))
+    return out
+
+
+def yahoo_daily(sym, host="query1"):
+    j = get(f"https://{host}.finance.yahoo.com/v8/finance/chart/{sym}",
             params={"range": "2y", "interval": "1d", "includePrePost": "false"},
             headers={"User-Agent": BROWSER_UA}, host_gap=0.4)
     r = j["chart"]["result"][0]
@@ -53,10 +117,10 @@ def run():
     for t, _, _ in WATCHLIST + [(b[0], b[1], "") for b in BENCHMARKS]:
         print("  ", t, end=" ", flush=True)
         try:
-            bars[t] = yahoo_daily(yahoo_symbol(t))
+            bars[t] = daily(yahoo_symbol(t))
             continue
         except Exception as e:
-            err = f"yahoo: {str(e)[:100]}"
+            err = f"free sources: {str(e)[:200]}"
         if t.startswith("^"):
             errors[t] = err
             continue
