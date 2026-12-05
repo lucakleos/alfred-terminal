@@ -1,0 +1,85 @@
+"""News, earnings dates, analyst trends and peers from Finnhub's free plan (60 calls/minute)."""
+import datetime as dt
+import re
+
+from common import FINNHUB_KEY, cache_get, cache_put, get, today
+from config import WATCHLIST
+
+FH = "https://finnhub.io/api/v1"
+
+# Simple finance word lists (basic sentiment; good enough to spot tone shifts, not a precise score).
+POS = set("""beat beats surge surges soar soars jump jumps rally rallies record upgrade upgraded upgrades outperform
+strong growth gains gain raises raised raise boost boosts approval approved approves wins win won bullish buy
+breakthrough partnership expands expansion profit profitable exceeds exceeded tops topped higher rebound accelerates
+contract awarded award launch launches positive optimistic momentum milestone""".split())
+NEG = set("""miss misses missed plunge plunges plunged fall falls fell drop drops dropped slump slumps downgrade downgraded
+downgrades underperform weak weakness loss losses cut cuts cuts lawsuit sued probe investigation recall recalls
+delay delayed delays bearish sell warning warns warned decline declines declined lower layoffs fraud halt halted
+fine fined penalty resign resigns resigned negative concern concerns risk risks tariff tariffs subpoena short""".split())
+WORD = re.compile(r"[a-z]+")
+
+
+def sentiment(text):
+    words = WORD.findall((text or "").lower())
+    p = sum(w in POS for w in words)
+    n = sum(w in NEG for w in words)
+    if p + n == 0:
+        return 0.0
+    return round((p - n) / (p + n), 2)
+
+
+def fh(path, **params):
+    params["token"] = FINNHUB_KEY
+    return get(f"{FH}/{path}", params=params, host_gap=1.05)
+
+
+def run(weekly=False):
+    if not FINNHUB_KEY:
+        return {"_all": "FINNHUB_KEY not set"}
+    errors = {}
+    news = cache_get("news", {})
+    frm, to = (today() - dt.timedelta(days=7)).isoformat(), today().isoformat()
+    for t, _, _ in WATCHLIST:
+        try:
+            items = fh("company-news", symbol=t, **{"from": frm, "to": to})
+            seen, out = set(), []
+            for it in sorted(items, key=lambda x: -x.get("datetime", 0)):
+                key = (it.get("headline") or "")[:80]
+                if key in seen:
+                    continue
+                seen.add(key)
+                out.append({"ts": it.get("datetime"), "headline": it.get("headline"), "source": it.get("source"),
+                            "url": it.get("url"), "summary": (it.get("summary") or "")[:300],
+                            "related": it.get("related"),
+                            "sent": sentiment(f"{it.get('headline')} {it.get('summary')}")})
+            news[t] = out[:60]
+        except Exception as e:
+            errors[t] = str(e)[:150]
+    cache_put("news", news)
+    try:
+        gen = fh("news", category="general")
+        cache_put("market_news", [{"ts": i.get("datetime"), "headline": i.get("headline"), "source": i.get("source"),
+                                   "url": i.get("url"), "sent": sentiment(i.get("headline", "") + " " + i.get("summary", ""))}
+                                  for i in gen[:60]])
+    except Exception as e:
+        errors["_general"] = str(e)[:150]
+    try:
+        cal = fh("calendar/earnings", **{"from": (today() - dt.timedelta(days=10)).isoformat(),
+                                         "to": (today() + dt.timedelta(days=45)).isoformat()})
+        mine = {t for t, _, _ in WATCHLIST}
+        cache_put("earnings", [e for e in cal.get("earningsCalendar", []) if e.get("symbol") in mine])
+    except Exception as e:
+        errors["_earnings"] = str(e)[:150]
+    if weekly or not cache_get("fh_profiles"):
+        profiles, peers, recs = {}, {}, {}
+        for t, _, _ in WATCHLIST:
+            try:
+                profiles[t] = fh("stock/profile2", symbol=t)
+                peers[t] = fh("stock/peers", symbol=t)
+                recs[t] = (fh("stock/recommendation", symbol=t) or [])[:6]
+            except Exception as e:
+                errors[f"{t}_profile"] = str(e)[:150]
+        cache_put("fh_profiles", profiles)
+        cache_put("fh_peers", peers)
+        cache_put("fh_recs", recs)
+    return errors

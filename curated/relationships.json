@@ -1,0 +1,1173 @@
+{
+ "_readme": "Company relationships that no free database provides. Each link has a source and a 'verified' date. Links with verified=null were seeded from memory and are flagged on the Checks page until Alfred confirms them. Types: supplier (from supplies to), customer (from buys from to), investor, partner, competitor, regulator, peer.",
+ "entities": {
+  "TSMC": {
+   "short": "TSMC",
+   "name": "Taiwan Semiconductor",
+   "kind": "company",
+   "ticker": "TSM",
+   "country": "Taiwan"
+  },
+  "ASML": {
+   "short": "ASML",
+   "name": "ASML Holding",
+   "kind": "company",
+   "ticker": "ASML",
+   "country": "Netherlands"
+  },
+  "SAMSUNG": {
+   "short": "Samsung",
+   "name": "Samsung Electronics",
+   "kind": "company",
+   "ticker": null,
+   "country": "South Korea"
+  },
+  "SKHYNIX": {
+   "short": "SK hynix",
+   "name": "SK hynix",
+   "kind": "company",
+   "ticker": null,
+   "country": "South Korea"
+  },
+  "FOXCONN": {
+   "short": "Foxconn",
+   "name": "Hon Hai Precision (Foxconn)",
+   "kind": "company",
+   "ticker": null,
+   "country": "Taiwan"
+  },
+  "INTC": {
+   "short": "Intel",
+   "name": "Intel",
+   "kind": "company",
+   "ticker": "INTC",
+   "country": "US"
+  },
+  "ARM": {
+   "short": "Arm",
+   "name": "Arm Holdings",
+   "kind": "company",
+   "ticker": "ARM",
+   "country": "UK"
+  },
+  "QCOM": {
+   "short": "Qualcomm",
+   "name": "Qualcomm",
+   "kind": "company",
+   "ticker": "QCOM",
+   "country": "US"
+  },
+  "DELL": {
+   "short": "Dell",
+   "name": "Dell Technologies",
+   "kind": "company",
+   "ticker": "DELL",
+   "country": "US"
+  },
+  "CRWV": {
+   "short": "CoreWeave",
+   "name": "CoreWeave",
+   "kind": "company",
+   "ticker": "CRWV",
+   "country": "US"
+  },
+  "OPENAI": {
+   "short": "OpenAI",
+   "name": "OpenAI",
+   "kind": "private",
+   "ticker": null,
+   "country": "US"
+  },
+  "ANTHROPIC": {
+   "short": "Anthropic",
+   "name": "Anthropic",
+   "kind": "private",
+   "ticker": null,
+   "country": "US"
+  },
+  "XAI": {
+   "short": "xAI",
+   "name": "xAI",
+   "kind": "private",
+   "ticker": null,
+   "country": "US"
+  },
+  "SOFTBANK": {
+   "short": "SoftBank",
+   "name": "SoftBank Group",
+   "kind": "company",
+   "ticker": null,
+   "country": "Japan"
+  },
+  "PANASONIC": {
+   "short": "Panasonic",
+   "name": "Panasonic",
+   "kind": "company",
+   "ticker": null,
+   "country": "Japan"
+  },
+  "CATL": {
+   "short": "CATL",
+   "name": "CATL",
+   "kind": "company",
+   "ticker": null,
+   "country": "China"
+  },
+  "SPACEX": {
+   "short": "SpaceX",
+   "name": "SpaceX",
+   "kind": "private",
+   "ticker": null,
+   "country": "US"
+  },
+  "T": {
+   "short": "AT&T",
+   "name": "AT&T",
+   "kind": "company",
+   "ticker": "T",
+   "country": "US"
+  },
+  "VZ": {
+   "short": "Verizon",
+   "name": "Verizon",
+   "kind": "company",
+   "ticker": "VZ",
+   "country": "US"
+  },
+  "VOD": {
+   "short": "Vodafone",
+   "name": "Vodafone",
+   "kind": "company",
+   "ticker": "VOD",
+   "country": "UK"
+  },
+  "DOD": {
+   "short": "US DoD",
+   "name": "US Department of Defense",
+   "kind": "government",
+   "ticker": null,
+   "country": "US"
+  },
+  "NASA": {
+   "short": "NASA",
+   "name": "NASA",
+   "kind": "government",
+   "ticker": null,
+   "country": "US"
+  },
+  "CMS": {
+   "short": "Medicare/CMS",
+   "name": "Centers for Medicare & Medicaid Services",
+   "kind": "government",
+   "ticker": null,
+   "country": "US"
+  },
+  "NVO": {
+   "short": "Novo Nordisk",
+   "name": "Novo Nordisk",
+   "kind": "company",
+   "ticker": "NVO",
+   "country": "Denmark"
+  },
+  "SANOFI": {
+   "short": "Sanofi",
+   "name": "Sanofi",
+   "kind": "company",
+   "ticker": "SNY",
+   "country": "France"
+  },
+  "CRSP": {
+   "short": "CRISPR Tx",
+   "name": "CRISPR Therapeutics",
+   "kind": "company",
+   "ticker": "CRSP",
+   "country": "Switzerland"
+  },
+  "PFE": {
+   "short": "Pfizer",
+   "name": "Pfizer",
+   "kind": "company",
+   "ticker": "PFE",
+   "country": "US"
+  },
+  "BNTX": {
+   "short": "BioNTech",
+   "name": "BioNTech",
+   "kind": "company",
+   "ticker": "BNTX",
+   "country": "Germany"
+  },
+  "FLR": {
+   "short": "Fluor",
+   "name": "Fluor",
+   "kind": "company",
+   "ticker": "FLR",
+   "country": "US"
+  },
+  "ENTRA1": {
+   "short": "ENTRA1",
+   "name": "ENTRA1 Energy",
+   "kind": "private",
+   "ticker": null,
+   "country": "US"
+  },
+  "TVA": {
+   "short": "TVA",
+   "name": "Tennessee Valley Authority",
+   "kind": "government",
+   "ticker": null,
+   "country": "US"
+  },
+  "KAIROS": {
+   "short": "Kairos",
+   "name": "Kairos Power",
+   "kind": "private",
+   "ticker": null,
+   "country": "US"
+  },
+  "XENERGY": {
+   "short": "X-energy",
+   "name": "X-energy",
+   "kind": "private",
+   "ticker": null,
+   "country": "US"
+  },
+  "TALEN": {
+   "short": "Talen",
+   "name": "Talen Energy",
+   "kind": "company",
+   "ticker": "TLN",
+   "country": "US"
+  },
+  "BNSF": {
+   "short": "BNSF",
+   "name": "BNSF Railway (Berkshire)",
+   "kind": "company",
+   "ticker": null,
+   "country": "US"
+  },
+  "GEICO": {
+   "short": "GEICO",
+   "name": "GEICO (Berkshire)",
+   "kind": "company",
+   "ticker": null,
+   "country": "US"
+  },
+  "AXP": {
+   "short": "AmEx",
+   "name": "American Express",
+   "kind": "company",
+   "ticker": "AXP",
+   "country": "US"
+  },
+  "STELLANTIS": {
+   "short": "Stellantis",
+   "name": "Stellantis",
+   "kind": "company",
+   "ticker": "STLA",
+   "country": "Netherlands"
+  }
+ },
+ "links": [
+  {
+   "from": "TSMC",
+   "to": "NVDA",
+   "type": "supplier",
+   "what": "Manufactures its GPUs",
+   "confidence": "high",
+   "source": "Alfred's knowledge (needs checking)",
+   "verified": null
+  },
+  {
+   "from": "TSMC",
+   "to": "AMD",
+   "type": "supplier",
+   "what": "Manufactures its CPUs/GPUs",
+   "confidence": "high",
+   "source": "Alfred's knowledge (needs checking)",
+   "verified": null
+  },
+  {
+   "from": "TSMC",
+   "to": "AAPL",
+   "type": "supplier",
+   "what": "Manufactures A/M-series chips",
+   "confidence": "high",
+   "source": "Alfred's knowledge (needs checking)",
+   "verified": null
+  },
+  {
+   "from": "TSMC",
+   "to": "AVGO",
+   "type": "supplier",
+   "what": "Manufactures custom chips",
+   "confidence": "high",
+   "source": "Alfred's knowledge (needs checking)",
+   "verified": null
+  },
+  {
+   "from": "TSMC",
+   "to": "QCOM",
+   "type": "supplier",
+   "what": "Manufactures Snapdragon chips",
+   "confidence": "high",
+   "source": "Alfred's knowledge (needs checking)",
+   "verified": null
+  },
+  {
+   "from": "ASML",
+   "to": "TSMC",
+   "type": "supplier",
+   "what": "Lithography machines",
+   "confidence": "high",
+   "source": "Alfred's knowledge (needs checking)",
+   "verified": null
+  },
+  {
+   "from": "ASML",
+   "to": "SAMSUNG",
+   "type": "supplier",
+   "what": "Lithography machines",
+   "confidence": "high",
+   "source": "Alfred's knowledge (needs checking)",
+   "verified": null
+  },
+  {
+   "from": "ASML",
+   "to": "MU",
+   "type": "supplier",
+   "what": "Lithography machines",
+   "confidence": "high",
+   "source": "Alfred's knowledge (needs checking)",
+   "verified": null
+  },
+  {
+   "from": "ASML",
+   "to": "INTC",
+   "type": "supplier",
+   "what": "Lithography machines",
+   "confidence": "high",
+   "source": "Alfred's knowledge (needs checking)",
+   "verified": null
+  },
+  {
+   "from": "SKHYNIX",
+   "to": "NVDA",
+   "type": "supplier",
+   "what": "HBM memory",
+   "confidence": "high",
+   "source": "Alfred's knowledge (needs checking)",
+   "verified": null
+  },
+  {
+   "from": "MU",
+   "to": "NVDA",
+   "type": "supplier",
+   "what": "HBM memory",
+   "confidence": "high",
+   "source": "Alfred's knowledge (needs checking)",
+   "verified": null
+  },
+  {
+   "from": "SAMSUNG",
+   "to": "NVDA",
+   "type": "supplier",
+   "what": "HBM memory",
+   "confidence": "medium",
+   "source": "Alfred's knowledge (needs checking)",
+   "verified": null
+  },
+  {
+   "from": "SKHYNIX",
+   "to": "AMD",
+   "type": "supplier",
+   "what": "HBM memory",
+   "confidence": "medium",
+   "source": "Alfred's knowledge (needs checking)",
+   "verified": null
+  },
+  {
+   "from": "MU",
+   "to": "AMD",
+   "type": "supplier",
+   "what": "HBM memory",
+   "confidence": "medium",
+   "source": "Alfred's knowledge (needs checking)",
+   "verified": null
+  },
+  {
+   "from": "SAMSUNG",
+   "to": "AMD",
+   "type": "supplier",
+   "what": "HBM memory",
+   "confidence": "medium",
+   "source": "Alfred's knowledge (needs checking)",
+   "verified": null
+  },
+  {
+   "from": "MU",
+   "to": "AAPL",
+   "type": "supplier",
+   "what": "Memory chips",
+   "confidence": "medium",
+   "source": "Alfred's knowledge (needs checking)",
+   "verified": null
+  },
+  {
+   "from": "ARM",
+   "to": "NVDA",
+   "type": "supplier",
+   "what": "CPU designs licensed (Grace)",
+   "confidence": "medium",
+   "source": "Alfred's knowledge (needs checking)",
+   "verified": null
+  },
+  {
+   "from": "ARM",
+   "to": "AAPL",
+   "type": "supplier",
+   "what": "Instruction set licence",
+   "confidence": "high",
+   "source": "Alfred's knowledge (needs checking)",
+   "verified": null
+  },
+  {
+   "from": "FOXCONN",
+   "to": "AAPL",
+   "type": "supplier",
+   "what": "Assembles iPhones",
+   "confidence": "high",
+   "source": "Alfred's knowledge (needs checking)",
+   "verified": null
+  },
+  {
+   "from": "FOXCONN",
+   "to": "NVDA",
+   "type": "supplier",
+   "what": "Builds AI servers",
+   "confidence": "high",
+   "source": "Alfred's knowledge (needs checking)",
+   "verified": null
+  },
+  {
+   "from": "AVGO",
+   "to": "AAPL",
+   "type": "supplier",
+   "what": "Wireless/RF components",
+   "confidence": "high",
+   "source": "Alfred's knowledge (needs checking)",
+   "verified": null
+  },
+  {
+   "from": "AVGO",
+   "to": "GOOGL",
+   "type": "supplier",
+   "what": "Co-designs TPU chips",
+   "confidence": "high",
+   "source": "Alfred's knowledge (needs checking)",
+   "verified": null
+  },
+  {
+   "from": "AVGO",
+   "to": "META",
+   "type": "supplier",
+   "what": "Custom AI chips (MTIA)",
+   "confidence": "medium",
+   "source": "Alfred's knowledge (needs checking)",
+   "verified": null
+  },
+  {
+   "from": "AVGO",
+   "to": "OPENAI",
+   "type": "supplier",
+   "what": "Custom AI accelerators deal (2025)",
+   "confidence": "medium",
+   "source": "Alfred's knowledge (needs checking)",
+   "verified": null
+  },
+  {
+   "from": "QCOM",
+   "to": "AAPL",
+   "type": "supplier",
+   "what": "Modems",
+   "confidence": "high",
+   "source": "Alfred's knowledge (needs checking)",
+   "verified": null
+  },
+  {
+   "from": "NVDA",
+   "to": "MSFT",
+   "type": "supplier",
+   "what": "AI GPUs (top customer)",
+   "confidence": "high",
+   "source": "Alfred's knowledge (needs checking)",
+   "verified": null
+  },
+  {
+   "from": "NVDA",
+   "to": "META",
+   "type": "supplier",
+   "what": "AI GPUs",
+   "confidence": "high",
+   "source": "Alfred's knowledge (needs checking)",
+   "verified": null
+  },
+  {
+   "from": "NVDA",
+   "to": "AMZN",
+   "type": "supplier",
+   "what": "AI GPUs",
+   "confidence": "high",
+   "source": "Alfred's knowledge (needs checking)",
+   "verified": null
+  },
+  {
+   "from": "NVDA",
+   "to": "GOOGL",
+   "type": "supplier",
+   "what": "AI GPUs",
+   "confidence": "high",
+   "source": "Alfred's knowledge (needs checking)",
+   "verified": null
+  },
+  {
+   "from": "NVDA",
+   "to": "ORCL",
+   "type": "supplier",
+   "what": "AI GPUs for OCI / Stargate",
+   "confidence": "high",
+   "source": "Alfred's knowledge (needs checking)",
+   "verified": null
+  },
+  {
+   "from": "NVDA",
+   "to": "TSLA",
+   "type": "supplier",
+   "what": "AI GPUs for training",
+   "confidence": "medium",
+   "source": "Alfred's knowledge (needs checking)",
+   "verified": null
+  },
+  {
+   "from": "NVDA",
+   "to": "SMCI",
+   "type": "supplier",
+   "what": "GPUs for its servers",
+   "confidence": "high",
+   "source": "Alfred's knowledge (needs checking)",
+   "verified": null
+  },
+  {
+   "from": "NVDA",
+   "to": "DELL",
+   "type": "supplier",
+   "what": "GPUs for its servers",
+   "confidence": "high",
+   "source": "Alfred's knowledge (needs checking)",
+   "verified": null
+  },
+  {
+   "from": "NVDA",
+   "to": "CRWV",
+   "type": "supplier",
+   "what": "GPUs (also an investor)",
+   "confidence": "high",
+   "source": "Alfred's knowledge (needs checking)",
+   "verified": null
+  },
+  {
+   "from": "NVDA",
+   "to": "XAI",
+   "type": "supplier",
+   "what": "GPUs (Colossus)",
+   "confidence": "medium",
+   "source": "Alfred's knowledge (needs checking)",
+   "verified": null
+  },
+  {
+   "from": "AMD",
+   "to": "SMCI",
+   "type": "supplier",
+   "what": "CPUs/GPUs for servers",
+   "confidence": "high",
+   "source": "Alfred's knowledge (needs checking)",
+   "verified": null
+  },
+  {
+   "from": "AMD",
+   "to": "MSFT",
+   "type": "supplier",
+   "what": "MI300 GPUs",
+   "confidence": "medium",
+   "source": "Alfred's knowledge (needs checking)",
+   "verified": null
+  },
+  {
+   "from": "AMD",
+   "to": "META",
+   "type": "supplier",
+   "what": "MI300 GPUs",
+   "confidence": "medium",
+   "source": "Alfred's knowledge (needs checking)",
+   "verified": null
+  },
+  {
+   "from": "AMD",
+   "to": "ORCL",
+   "type": "supplier",
+   "what": "MI-series GPUs",
+   "confidence": "medium",
+   "source": "Alfred's knowledge (needs checking)",
+   "verified": null
+  },
+  {
+   "from": "SMCI",
+   "to": "XAI",
+   "type": "supplier",
+   "what": "AI servers",
+   "confidence": "medium",
+   "source": "Alfred's knowledge (needs checking)",
+   "verified": null
+  },
+  {
+   "from": "CRWV",
+   "to": "MSFT",
+   "type": "supplier",
+   "what": "Rents GPU cloud capacity",
+   "confidence": "high",
+   "source": "Alfred's knowledge (needs checking)",
+   "verified": null
+  },
+  {
+   "from": "CRWV",
+   "to": "OPENAI",
+   "type": "supplier",
+   "what": "GPU cloud contracts",
+   "confidence": "high",
+   "source": "Alfred's knowledge (needs checking)",
+   "verified": null
+  },
+  {
+   "from": "MSFT",
+   "to": "OPENAI",
+   "type": "investor",
+   "what": "Major investor and cloud partner",
+   "confidence": "high",
+   "source": "Alfred's knowledge (needs checking)",
+   "verified": null
+  },
+  {
+   "from": "NVDA",
+   "to": "OPENAI",
+   "type": "investor",
+   "what": "Investment/partnership (2025)",
+   "confidence": "medium",
+   "source": "Alfred's knowledge (needs checking)",
+   "verified": null
+  },
+  {
+   "from": "AMD",
+   "to": "OPENAI",
+   "type": "partner",
+   "what": "6GW GPU supply deal with warrants (2025)",
+   "confidence": "medium",
+   "source": "Alfred's knowledge (needs checking)",
+   "verified": null
+  },
+  {
+   "from": "ORCL",
+   "to": "OPENAI",
+   "type": "partner",
+   "what": "Stargate data centers",
+   "confidence": "high",
+   "source": "Alfred's knowledge (needs checking)",
+   "verified": null
+  },
+  {
+   "from": "SOFTBANK",
+   "to": "OPENAI",
+   "type": "investor",
+   "what": "Stargate + major investor",
+   "confidence": "high",
+   "source": "Alfred's knowledge (needs checking)",
+   "verified": null
+  },
+  {
+   "from": "AMZN",
+   "to": "ANTHROPIC",
+   "type": "investor",
+   "what": "Major investor, AWS partner",
+   "confidence": "high",
+   "source": "Alfred's knowledge (needs checking)",
+   "verified": null
+  },
+  {
+   "from": "GOOGL",
+   "to": "ANTHROPIC",
+   "type": "investor",
+   "what": "Investor, TPU cloud deal",
+   "confidence": "high",
+   "source": "Alfred's knowledge (needs checking)",
+   "verified": null
+  },
+  {
+   "from": "AAPL",
+   "to": "OPENAI",
+   "type": "partner",
+   "what": "ChatGPT in Apple Intelligence",
+   "confidence": "medium",
+   "source": "Alfred's knowledge (needs checking)",
+   "verified": null
+  },
+  {
+   "from": "GOOGL",
+   "to": "AAPL",
+   "type": "partner",
+   "what": "Default search deal payments",
+   "confidence": "high",
+   "source": "Alfred's knowledge (needs checking)",
+   "verified": null
+  },
+  {
+   "from": "PLTR",
+   "to": "ORCL",
+   "type": "partner",
+   "what": "Cloud partnership",
+   "confidence": "medium",
+   "source": "Alfred's knowledge (needs checking)",
+   "verified": null
+  },
+  {
+   "from": "DOD",
+   "to": "PLTR",
+   "type": "customer",
+   "what": "Major contracts (Maven, Army)",
+   "confidence": "high",
+   "source": "Alfred's knowledge (needs checking)",
+   "verified": null
+  },
+  {
+   "from": "DOD",
+   "to": "LMT",
+   "type": "customer",
+   "what": "Largest customer (F-35 etc.)",
+   "confidence": "high",
+   "source": "Alfred's knowledge (needs checking)",
+   "verified": null
+  },
+  {
+   "from": "DOD",
+   "to": "RKLB",
+   "type": "customer",
+   "what": "Space Development Agency satellites",
+   "confidence": "medium",
+   "source": "Alfred's knowledge (needs checking)",
+   "verified": null
+  },
+  {
+   "from": "NASA",
+   "to": "RKLB",
+   "type": "customer",
+   "what": "Launch and spacecraft",
+   "confidence": "medium",
+   "source": "Alfred's knowledge (needs checking)",
+   "verified": null
+  },
+  {
+   "from": "CMS",
+   "to": "UNH",
+   "type": "customer",
+   "what": "Medicare Advantage payer",
+   "confidence": "high",
+   "source": "Alfred's knowledge (needs checking)",
+   "verified": null
+  },
+  {
+   "from": "CMS",
+   "to": "HIMS",
+   "type": "regulator",
+   "what": "Telehealth rules",
+   "confidence": "medium",
+   "source": "Alfred's knowledge (needs checking)",
+   "verified": null
+  },
+  {
+   "from": "CMS",
+   "to": "LLY",
+   "type": "regulator",
+   "what": "Drug price negotiation",
+   "confidence": "medium",
+   "source": "Alfred's knowledge (needs checking)",
+   "verified": null
+  },
+  {
+   "from": "T",
+   "to": "ASTS",
+   "type": "partner",
+   "what": "Investor and launch carrier",
+   "confidence": "high",
+   "source": "Alfred's knowledge (needs checking)",
+   "verified": null
+  },
+  {
+   "from": "VZ",
+   "to": "ASTS",
+   "type": "partner",
+   "what": "Investor and carrier deal",
+   "confidence": "high",
+   "source": "Alfred's knowledge (needs checking)",
+   "verified": null
+  },
+  {
+   "from": "VOD",
+   "to": "ASTS",
+   "type": "partner",
+   "what": "Investor and partner",
+   "confidence": "high",
+   "source": "Alfred's knowledge (needs checking)",
+   "verified": null
+  },
+  {
+   "from": "GOOGL",
+   "to": "ASTS",
+   "type": "investor",
+   "what": "Strategic investor (2024)",
+   "confidence": "medium",
+   "source": "Alfred's knowledge (needs checking)",
+   "verified": null
+  },
+  {
+   "from": "SPACEX",
+   "to": "ASTS",
+   "type": "supplier",
+   "what": "Launches its satellites; also a rival (Starlink)",
+   "confidence": "medium",
+   "source": "Alfred's knowledge (needs checking)",
+   "verified": null
+  },
+  {
+   "from": "SPACEX",
+   "to": "RKLB",
+   "type": "competitor",
+   "what": "Launch rival",
+   "confidence": "high",
+   "source": "Alfred's knowledge (needs checking)",
+   "verified": null
+  },
+  {
+   "from": "IONQ",
+   "to": "AMZN",
+   "type": "partner",
+   "what": "Available on AWS Braket",
+   "confidence": "medium",
+   "source": "Alfred's knowledge (needs checking)",
+   "verified": null
+  },
+  {
+   "from": "IONQ",
+   "to": "MSFT",
+   "type": "partner",
+   "what": "Available on Azure Quantum",
+   "confidence": "medium",
+   "source": "Alfred's knowledge (needs checking)",
+   "verified": null
+  },
+  {
+   "from": "SOUN",
+   "to": "STELLANTIS",
+   "type": "supplier",
+   "what": "Voice AI in cars",
+   "confidence": "medium",
+   "source": "Alfred's knowledge (needs checking)",
+   "verified": null
+  },
+  {
+   "from": "CEG",
+   "to": "MSFT",
+   "type": "supplier",
+   "what": "Crane (Three Mile Island) nuclear power deal",
+   "confidence": "high",
+   "source": "Alfred's knowledge (needs checking)",
+   "verified": null
+  },
+  {
+   "from": "CEG",
+   "to": "META",
+   "type": "supplier",
+   "what": "Clinton nuclear plant power deal (2025)",
+   "confidence": "medium",
+   "source": "Alfred's knowledge (needs checking)",
+   "verified": null
+  },
+  {
+   "from": "TALEN",
+   "to": "AMZN",
+   "type": "supplier",
+   "what": "Susquehanna nuclear power deal",
+   "confidence": "high",
+   "source": "Alfred's knowledge (needs checking)",
+   "verified": null
+  },
+  {
+   "from": "VST",
+   "to": "META",
+   "type": "supplier",
+   "what": "Nuclear power deal (2026) - recheck",
+   "confidence": "low",
+   "source": "Alfred's knowledge (needs checking)",
+   "verified": null
+  },
+  {
+   "from": "KAIROS",
+   "to": "GOOGL",
+   "type": "supplier",
+   "what": "Small nuclear reactors deal",
+   "confidence": "high",
+   "source": "Alfred's knowledge (needs checking)",
+   "verified": null
+  },
+  {
+   "from": "AMZN",
+   "to": "XENERGY",
+   "type": "investor",
+   "what": "Small reactor developer",
+   "confidence": "high",
+   "source": "Alfred's knowledge (needs checking)",
+   "verified": null
+  },
+  {
+   "from": "FLR",
+   "to": "SMR",
+   "type": "investor",
+   "what": "Major shareholder",
+   "confidence": "high",
+   "source": "Alfred's knowledge (needs checking)",
+   "verified": null
+  },
+  {
+   "from": "SMR",
+   "to": "ENTRA1",
+   "type": "partner",
+   "what": "Program with ENTRA1/TVA (2025)",
+   "confidence": "medium",
+   "source": "Alfred's knowledge (needs checking)",
+   "verified": null
+  },
+  {
+   "from": "ENTRA1",
+   "to": "TVA",
+   "type": "supplier",
+   "what": "Up to 6GW NuScale plants (2025)",
+   "confidence": "medium",
+   "source": "Alfred's knowledge (needs checking)",
+   "verified": null
+  },
+  {
+   "from": "CEG",
+   "to": "VST",
+   "type": "competitor",
+   "what": "Nuclear/power generators",
+   "confidence": "high",
+   "source": "Alfred's knowledge (needs checking)",
+   "verified": null
+  },
+  {
+   "from": "PANASONIC",
+   "to": "TSLA",
+   "type": "supplier",
+   "what": "Battery cells",
+   "confidence": "high",
+   "source": "Alfred's knowledge (needs checking)",
+   "verified": null
+  },
+  {
+   "from": "CATL",
+   "to": "TSLA",
+   "type": "supplier",
+   "what": "Battery cells",
+   "confidence": "high",
+   "source": "Alfred's knowledge (needs checking)",
+   "verified": null
+  },
+  {
+   "from": "NVO",
+   "to": "LLY",
+   "type": "competitor",
+   "what": "Obesity/diabetes drugs (GLP-1)",
+   "confidence": "high",
+   "source": "Alfred's knowledge (needs checking)",
+   "verified": null
+  },
+  {
+   "from": "VKTX",
+   "to": "LLY",
+   "type": "competitor",
+   "what": "Obesity drug in trials",
+   "confidence": "high",
+   "source": "Alfred's knowledge (needs checking)",
+   "verified": null
+  },
+  {
+   "from": "AMGN",
+   "to": "LLY",
+   "type": "competitor",
+   "what": "Obesity drug MariTide in trials",
+   "confidence": "medium",
+   "source": "Alfred's knowledge (needs checking)",
+   "verified": null
+  },
+  {
+   "from": "HIMS",
+   "to": "LLY",
+   "type": "competitor",
+   "what": "Sells compounded GLP-1s",
+   "confidence": "medium",
+   "source": "Alfred's knowledge (needs checking)",
+   "verified": null
+  },
+  {
+   "from": "CRSP",
+   "to": "VRTX",
+   "type": "partner",
+   "what": "Casgevy gene editing partner",
+   "confidence": "high",
+   "source": "Alfred's knowledge (needs checking)",
+   "verified": null
+  },
+  {
+   "from": "SANOFI",
+   "to": "REGN",
+   "type": "partner",
+   "what": "Dupixent partnership",
+   "confidence": "high",
+   "source": "Alfred's knowledge (needs checking)",
+   "verified": null
+  },
+  {
+   "from": "PFE",
+   "to": "MRNA",
+   "type": "competitor",
+   "what": "COVID vaccines",
+   "confidence": "high",
+   "source": "Alfred's knowledge (needs checking)",
+   "verified": null
+  },
+  {
+   "from": "BNTX",
+   "to": "MRNA",
+   "type": "competitor",
+   "what": "mRNA vaccines",
+   "confidence": "high",
+   "source": "Alfred's knowledge (needs checking)",
+   "verified": null
+  },
+  {
+   "from": "BEAM",
+   "to": "CRSP",
+   "type": "competitor",
+   "what": "Gene editing",
+   "confidence": "medium",
+   "source": "Alfred's knowledge (needs checking)",
+   "verified": null
+  },
+  {
+   "from": "KO",
+   "to": "MCD",
+   "type": "supplier",
+   "what": "Long-standing soft drink supplier",
+   "confidence": "high",
+   "source": "Alfred's knowledge (needs checking)",
+   "verified": null
+  },
+  {
+   "from": "PG",
+   "to": "WMT",
+   "type": "supplier",
+   "what": "WMT is PG's biggest customer",
+   "confidence": "high",
+   "source": "Alfred's knowledge (needs checking)",
+   "verified": null
+  },
+  {
+   "from": "KO",
+   "to": "WMT",
+   "type": "supplier",
+   "what": "Major retail customer",
+   "confidence": "medium",
+   "source": "Alfred's knowledge (needs checking)",
+   "verified": null
+  },
+  {
+   "from": "AMZN",
+   "to": "WMT",
+   "type": "competitor",
+   "what": "Retail rival",
+   "confidence": "high",
+   "source": "Alfred's knowledge (needs checking)",
+   "verified": null
+  },
+  {
+   "from": "BRK.B",
+   "to": "AAPL",
+   "type": "investor",
+   "what": "Large shareholder",
+   "confidence": "high",
+   "source": "Alfred's knowledge (needs checking)",
+   "verified": null
+  },
+  {
+   "from": "BRK.B",
+   "to": "KO",
+   "type": "investor",
+   "what": "~9% shareholder",
+   "confidence": "high",
+   "source": "Alfred's knowledge (needs checking)",
+   "verified": null
+  },
+  {
+   "from": "BRK.B",
+   "to": "AXP",
+   "type": "investor",
+   "what": "Large shareholder",
+   "confidence": "high",
+   "source": "Alfred's knowledge (needs checking)",
+   "verified": null
+  },
+  {
+   "from": "BRK.B",
+   "to": "BNSF",
+   "type": "investor",
+   "what": "Owns it",
+   "confidence": "high",
+   "source": "Alfred's knowledge (needs checking)",
+   "verified": null
+  },
+  {
+   "from": "BRK.B",
+   "to": "GEICO",
+   "type": "investor",
+   "what": "Owns it",
+   "confidence": "high",
+   "source": "Alfred's knowledge (needs checking)",
+   "verified": null
+  },
+  {
+   "from": "GEICO",
+   "to": "PGR",
+   "type": "competitor",
+   "what": "Car insurance rival",
+   "confidence": "high",
+   "source": "Alfred's knowledge (needs checking)",
+   "verified": null
+  },
+  {
+   "from": "BNSF",
+   "to": "UNP",
+   "type": "competitor",
+   "what": "Western US railroad rival",
+   "confidence": "high",
+   "source": "Alfred's knowledge (needs checking)",
+   "verified": null
+  }
+ ]
+}
