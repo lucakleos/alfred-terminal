@@ -6,6 +6,7 @@
   python collector/run.py sample     # fill the site with made-up sample data (for previews)
 """
 import sys
+import time
 import traceback
 
 import build
@@ -17,6 +18,8 @@ def main(mode):
     sources = meta.get("sources", {})
 
     def step(name, fn):
+        t0 = time.time()
+        print(f"[{name}] starting", flush=True)
         try:
             errs = fn() or {}
             s = sources.setdefault(name, {})
@@ -25,7 +28,7 @@ def main(mode):
             if bad == 0 or not errs.get("_all"):
                 s["ok"] = iso()
             s["errors"] = dict(list(errs.items())[:15])
-            print(f"[{name}] done, {bad} problems")
+            print(f"[{name}] done in {time.time() - t0:.0f}s, {bad} problems: {list(errs)[:8]}", flush=True)
         except Exception:
             traceback.print_exc()
             sources.setdefault(name, {})["tried"] = iso()
@@ -34,7 +37,9 @@ def main(mode):
     if mode == "sample":
         import sample
         sample.make()
-        for s in ("prices", "sec", "news", "macro", "politics"):
+        import sample_macro
+        step("world", sample_macro.make)
+        for s in ("prices", "sec", "news", "macro", "politics", "universe"):
             sources[s] = {"ok": iso(), "tried": iso(), "errors": {}}
     else:
         import macro
@@ -47,6 +52,10 @@ def main(mode):
         step("news", lambda: news.run(weekly=(mode == "weekly")))
         if mode in ("daily", "weekly"):
             step("macro", macro.run)
+            import universe
+            import world
+            step("universe", universe.run)
+            step("world", world.run)
         if mode == "weekly":
             step("politics", politics.run)
 

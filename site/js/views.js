@@ -38,7 +38,7 @@ export async function home(el) {
   const earn = ov.tickers.filter((f) => f.earnings && f.earnings.days <= 14).sort((a, b) => a.earnings.days - b.earnings.days);
   const vibeCls = /on/i.test(v.label) ? 'up' : /off/i.test(v.label) ? 'dn' : 'neu';
   el.innerHTML = `
-  <div class="vibe ${vibeCls}"><div><div class="dim small">SESSION VIBE ${help('Blend of: how many watchlist stocks are up, how many are above their 50-day average, the S&P 500 trend, news tone and the VIX. A starting point for the day, not a prediction.')}</div>
+  <div class="vibe ${vibeCls}"><div><div class="dim small">Session vibe ${help('Blend of: how many watchlist stocks are up, how many are above their 50-day average, the S&P 500 trend, news tone and the VIX. A starting point for the day, not a prediction.')}</div>
     <div class="big">${esc(v.label || '–')} <span class="small">(${v.score ?? ''})</span></div></div>
     <div class="vstats">
       <div><span class="dim">Up today</span><b>${v.upPct ?? '–'}%</b></div>
@@ -69,7 +69,7 @@ function newsRow(n, withT) {
   const s = n.sent || 0;
   return `<div class="news"><span class="sent ${s > 0.2 ? 'up' : s < -0.2 ? 'dn' : 'dim'}" title="tone ${s}">${s > 0.2 ? '▲' : s < -0.2 ? '▼' : '■'}</span>
     ${withT && n.t ? tk(n.t) + ' ' : ''}<a href="${esc(n.url)}" target="_blank" rel="noopener">${esc(n.headline)}</a>
-    <span class="dim small">${esc(n.source || '')} · ${both(n.ts)}</span></div>`;
+    <span class="dim small meta">${esc(n.source || '')} · ${both(n.ts)}</span></div>`;
 }
 
 async function reportTeaser() {
@@ -84,11 +84,11 @@ async function reportTeaser() {
 export async function heat(el) {
   liveHook = () => heat(el);
   const ov = S.overview;
-  el.innerHTML = `<h2>Heatmap <span class="dim small">today's move · live when the price feed is on</span></h2>` +
+  el.innerHTML = `<h2>Heatmap</h2><p class="lede">Today's move for each stock in your watchlist, grouped by theme. It updates live when the price feed is on.</p>` +
     Object.entries(ov.groups).map(([g, label]) => `<div class="heatg"><div class="dim small">${esc(label)}</div><div class="heatrow">${
       ov.tickers.filter((f) => f.group === g).map((f) => {
         const c = px(f.t).chg ?? 0; const a = Math.min(Math.abs(c) / 4, 1);
-        return `<a href="#/c/${encodeURIComponent(f.t)}" class="ht" style="background:${c >= 0 ? `rgba(0,200,120,${0.15 + a * 0.75})` : `rgba(240,60,60,${0.15 + a * 0.75})`}"><b>${f.t}</b><span>${c >= 0 ? '+' : ''}${c.toFixed(2)}%</span><span class="small">${rvolCell(volPace(f.t) ?? f.rvol)}</span></a>`;
+        return `<a href="#/c/${encodeURIComponent(f.t)}" class="ht" style="background:${c >= 0 ? `rgba(84,170,140,${0.18 + a * 0.62})` : `rgba(206,96,116,${0.18 + a * 0.62})`}"><b>${f.t}</b><span>${c >= 0 ? '+' : ''}${c.toFixed(2)}%</span><span class="small">${rvolCell(volPace(f.t) ?? f.rvol)}</span></a>`;
       }).join('')}</div></div>`).join('');
 }
 
@@ -190,9 +190,9 @@ function groupRels(c) {
 
 const chartOpts = (el) => ({
   width: el.clientWidth, height: el.clientHeight || 340,
-  layout: { background: { color: '#0b0e13' }, textColor: '#9aa4b2', fontFamily: 'inherit' },
-  grid: { vertLines: { color: '#161b22' }, horzLines: { color: '#161b22' } },
-  rightPriceScale: { borderColor: '#222a35' }, timeScale: { borderColor: '#222a35' }, crosshair: { mode: 0 },
+  layout: { background: { color: '#0f1d33' }, textColor: '#8394b2', fontFamily: 'Inter, -apple-system, sans-serif' },
+  grid: { vertLines: { color: 'rgba(150,175,215,.06)' }, horzLines: { color: 'rgba(150,175,215,.06)' } },
+  rightPriceScale: { borderColor: 'rgba(150,175,215,.15)' }, timeScale: { borderColor: 'rgba(150,175,215,.15)' }, crosshair: { mode: 0 },
 });
 
 async function drawDaily(el, t) {
@@ -201,12 +201,12 @@ async function drawDaily(el, t) {
   if (!LC) { el.innerHTML = '<div class="dim pad">Chart library missing</div>'; return; }
   const b = await bars(t);
   const chart = LC.createChart(el, chartOpts(el));
-  const cs = chart.addCandlestickSeries({ upColor: '#16c784', downColor: '#ea3943', borderVisible: false, wickUpColor: '#16c784', wickDownColor: '#ea3943' });
+  const cs = chart.addCandlestickSeries({ upColor: '#7fd6b4', downColor: '#f29aa6', borderVisible: false, wickUpColor: '#7fd6b4', wickDownColor: '#f29aa6' });
   cs.setData(b.map((x) => ({ time: x[0], open: x[1], high: x[2], low: x[3], close: x[4] })));
   const vs = chart.addHistogramSeries({ priceFormat: { type: 'volume' }, priceScaleId: 'v' });
   chart.priceScale('v').applyOptions({ scaleMargins: { top: 0.8, bottom: 0 } });
-  vs.setData(b.map((x) => ({ time: x[0], value: x[5], color: x[4] >= x[1] ? 'rgba(22,199,132,.35)' : 'rgba(234,57,67,.35)' })));
-  for (const [n, col] of [[20, '#f0b90b'], [50, '#3fa7ff'], [200, '#b37feb']]) {
+  vs.setData(b.map((x) => ({ time: x[0], value: x[5], color: x[4] >= x[1] ? 'rgba(127,214,180,.28)' : 'rgba(242,154,166,.28)' })));
+  for (const [n, col] of [[20, '#f3d38a'], [50, '#8fb6ff'], [200, '#c7b8ff']]) {
     const s = chart.addLineSeries({ color: col, lineWidth: 1, priceLineVisible: false, lastValueVisible: false });
     const d = [];
     for (let i = n - 1; i < b.length; i++) { let sum = 0; for (let k = i - n + 1; k <= i; k++) sum += b[k][4]; d.push({ time: b[i][0], value: sum / n }); }
@@ -248,19 +248,19 @@ async function drawIntraday(el, t, tf, note) {
   note.textContent = `${tf} candles · New York time · ${src}`;
   if (!rows.length) { el.innerHTML = '<div class="dim pad">No intraday data yet.</div>'; return; }
   const chart = LC.createChart(el, { ...chartOpts(el), localization: { timeFormatter: (s) => { const w = wall(new Date(s * 1000), NY); return `${w.d}/${w.m} ${String(w.h).padStart(2, '0')}:${String(w.mi).padStart(2, '0')} NY`; } },
-    timeScale: { borderColor: '#222a35', timeVisible: true, tickMarkFormatter: (s) => { const w = wall(new Date(s * 1000), NY); return `${String(w.h).padStart(2, '0')}:${String(w.mi).padStart(2, '0')}`; } } });
-  const cs = chart.addCandlestickSeries({ upColor: '#16c784', downColor: '#ea3943', borderVisible: false, wickUpColor: '#16c784', wickDownColor: '#ea3943' });
+    timeScale: { borderColor: 'rgba(150,175,215,.15)', timeVisible: true, tickMarkFormatter: (s) => { const w = wall(new Date(s * 1000), NY); return `${String(w.h).padStart(2, '0')}:${String(w.mi).padStart(2, '0')}`; } } });
+  const cs = chart.addCandlestickSeries({ upColor: '#7fd6b4', downColor: '#f29aa6', borderVisible: false, wickUpColor: '#7fd6b4', wickDownColor: '#f29aa6' });
   cs.setData(rows);
   const vs = chart.addHistogramSeries({ priceFormat: { type: 'volume' }, priceScaleId: 'v' });
   chart.priceScale('v').applyOptions({ scaleMargins: { top: 0.8, bottom: 0 } });
-  vs.setData(rows.map((x) => ({ time: x.time, value: x.v, color: x.close >= x.open ? 'rgba(22,199,132,.35)' : 'rgba(234,57,67,.35)' })));
+  vs.setData(rows.map((x) => ({ time: x.time, value: x.v, color: x.close >= x.open ? 'rgba(127,214,180,.28)' : 'rgba(242,154,166,.28)' })));
   // VWAP of the latest session
   const lastDay = wall(new Date(rows[rows.length - 1].time * 1000), NY).ymd;
   let pv = 0, vv = 0; const vw = [];
   for (const x of rows) { if (wall(new Date(x.time * 1000), NY).ymd !== lastDay) continue; pv += ((x.high + x.low + x.close) / 3) * x.v; vv += x.v; if (vv) vw.push({ time: x.time, value: pv / vv }); }
-  chart.addLineSeries({ color: '#f0b90b', lineWidth: 1, priceLineVisible: false, lastValueVisible: false }).setData(vw);
+  chart.addLineSeries({ color: '#f3d38a', lineWidth: 1, priceLineVisible: false, lastValueVisible: false }).setData(vw);
   const f = S.byT[t];
-  if (f?.high) { cs.createPriceLine({ price: f.high, color: '#3fa7ff', lineStyle: 2, title: 'prev high' }); cs.createPriceLine({ price: f.low, color: '#3fa7ff', lineStyle: 2, title: 'prev low' }); }
+  if (f?.high) { cs.createPriceLine({ price: f.high, color: '#8fb6ff', lineStyle: 2, title: 'prev high' }); cs.createPriceLine({ price: f.low, color: '#8fb6ff', lineStyle: 2, title: 'prev low' }); }
   chart.timeScale().fitContent();
   new ResizeObserver(() => chart.applyOptions({ width: el.clientWidth })).observe(el);
 }
@@ -293,16 +293,17 @@ async function cNetwork(body, c) {
   body.querySelector('#netside').innerHTML = card('Shared links with your other stocks', shared.map((s) => `<div class="row">${entity(s.id, s.name)} <span class="dim small">${esc(s.kind)}</span> ${s.companies.map((x) => tk(x)).join(' ')}</div>`).join('') || '<div class="dim">None found yet</div>');
 }
 
-const KCOL = { company: '#8a94a6', private: '#6b7685', government: '#a970ff', person: '#3fa7ff' };
-const ECOL = { supplier: '#16c784', customer: '#16c784', partner: '#f0b90b', investor: '#3fa7ff', competitor: '#ea3943', regulator: '#a970ff', peer: '#444c58', person: '#2b5f8a' };
+const KCOL = { company: '#2a4470', private: '#243a5e', government: '#4b3f7a', person: '#8fb6ff' };
+const ECOL = { supplier: '#7fd6b4', customer: '#7fd6b4', partner: '#f3d38a', investor: '#8fb6ff', competitor: '#f29aa6', regulator: '#c7b8ff', peer: '#3a4d6e', person: '#4e6d9e' };
 
 function drawGraph(el, g, keep, focus, edgeFilter = () => true) {
   if (!window.vis) { el.innerHTML = '<div class="dim pad">Graph library missing</div>'; return; }
   const nodes = g.nodes.filter(keep).map((n) => ({
     id: n.id, label: n.kind === 'person' ? n.label.split(' ').slice(0, 3).join(' ') : n.label, title: `${n.name}${n.kind === 'person' ? ' (person)' : ''}`,
     shape: n.kind === 'person' ? 'dot' : 'box', size: n.kind === 'person' ? 8 : 12,
-    color: { background: n.watch ? (n.id === focus ? '#ffb000' : '#b36b00') : KCOL[n.kind] || '#8a94a6', border: n.id === focus ? '#fff' : '#0000' },
-    font: { color: n.kind === 'person' ? '#9cc9ff' : '#0b0e13', face: 'monospace', size: n.kind === 'person' ? 11 : 13 },
+    color: { background: n.watch ? (n.id === focus ? '#ffffff' : '#8fb6ff') : KCOL[n.kind] || '#2a4470', border: n.id === focus ? '#8fb6ff' : '#0000', highlight: { background: '#b9d0ff', border: '#fff' } },
+    shapeProperties: { borderRadius: 6 }, margin: 7,
+    font: { color: n.kind === 'person' ? '#b9d0ff' : n.watch ? '#08111f' : '#dbe6f7', face: 'Inter, sans-serif', size: n.kind === 'person' ? 11 : 13 },
   }));
   const ids = new Set(nodes.map((n) => n.id));
   const edges = g.edges.filter((e) => ids.has(e.from) && ids.has(e.to) && edgeFilter(e)).map((e) => ({
@@ -586,3 +587,5 @@ export function helpView(el) {
     <b>Trend</b>: bar to the right/green = uptrend, left/red = downtrend.<br><b>Att</b>: attention score, how much is happening (0-100). The dot after a ticker means there's a technical setup (hover it).</p>`)}
   ${card('Times', '<p>Every time shows New York (NY) and Spain (ES). The clocks follow summer/winter time automatically, including the few weeks a year when the US and Europe switch on different dates (then the gap is 5 hours instead of 6).</p>')}`;
 }
+
+export { markets, economy, sectors, screener, tools, watchTable } from './macro.js';

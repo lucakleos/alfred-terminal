@@ -51,6 +51,7 @@ def run():
     bars = cache_get("bars", {})
     errors = {}
     for t, _, _ in WATCHLIST + [(b[0], b[1], "") for b in BENCHMARKS]:
+        print("  ", t, end=" ", flush=True)
         try:
             bars[t] = yahoo_daily(yahoo_symbol(t))
             continue

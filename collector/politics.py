@@ -57,6 +57,7 @@ def run():
     data = cache_get("politics", {})
     errors = {}
     for t, short, _ in WATCHLIST:
+        print("  ", t, end=" ", flush=True)
         name = SEARCH_NAME.get(t, re.sub(r"\s+(Inc|Corp|Corporation)\.?$", "", short))
         entry = data.get(t, {})
         try:

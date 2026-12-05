@@ -39,9 +39,14 @@ def today():
     return now_utc().date()
 
 
-def get(url, *, params=None, headers=None, host_gap=0.0, tries=3, timeout=30, as_json=True, method="GET", body=None):
-    """HTTP with polite spacing per host and simple retries."""
+_fails = {}  # host -> consecutive failures; a host that keeps failing is skipped for the rest of the run
+
+
+def get(url, *, params=None, headers=None, host_gap=0.0, tries=3, timeout=20, as_json=True, method="GET", body=None):
+    """HTTP with polite spacing per host, simple retries and a per-host circuit breaker."""
     host = url.split("/")[2]
+    if _fails.get(host, 0) >= 6:
+        raise RuntimeError(f"{host} skipped: failed too often this run")
     for attempt in range(tries):
         wait = host_gap - (time.time() - _last.get(host, 0))
         if wait > 0:
@@ -52,12 +57,21 @@ def get(url, *, params=None, headers=None, host_gap=0.0, tries=3, timeout=30, as
             if r.status_code == 429 or r.status_code >= 500:
                 time.sleep(2 + attempt * 5)
                 continue
+            if r.status_code == 404:
+                _fails[host] = 0
             r.raise_for_status()
+            _fails[host] = 0
             return r.json() if as_json else r.text
+        except requests.HTTPError:
+            if r.status_code in (401, 403):
+                _fails[host] = _fails.get(host, 0) + 1
+            raise
         except requests.RequestException:
             if attempt == tries - 1:
+                _fails[host] = _fails.get(host, 0) + 1
                 raise
             time.sleep(2 + attempt * 3)
+    _fails[host] = _fails.get(host, 0) + 1
     raise RuntimeError(f"gave up on {url}")
 
 

@@ -40,6 +40,7 @@ def run(weekly=False):
     news = cache_get("news", {})
     frm, to = (today() - dt.timedelta(days=7)).isoformat(), today().isoformat()
     for t, _, _ in WATCHLIST:
+        print("  ", t, end=" ", flush=True)
         try:
             items = fh("company-news", symbol=t, **{"from": frm, "to": to})
             seen, out = set(), []

@@ -217,6 +217,7 @@ def run(full=True):
     fins = cache_get("sec_financials", {})
     errors = {}
     for t, _, _ in WATCHLIST:
+        print("  ", t, end=" ", flush=True)
         cik = cmap.get(sec_symbol(t).upper())
         if not cik:
             errors[t] = "no SEC id found"

@@ -1,0 +1,195 @@
+"""World & markets: country economies, cross-asset prices, sector / country ETFs, yield curve,
+credit spreads, Reddit buzz and daily short-sale volume. All free.
+
+- IMF DataMapper (no key): GDP growth, inflation, unemployment, debt, deficits, current account,
+  history + IMF forecasts, ~190 countries.
+- FRED (free key): 10-year government bond yields by country, US curve, credit spreads, liquidity.
+- Yahoo (no key, from GitHub's servers): ETFs and cross-asset daily history.
+- ApeWisdom (no key): most-mentioned tickers on Reddit (r/wallstreetbets, r/stocks...).
+- FINRA (no key): daily short-sale volume for every US stock.
+"""
+import datetime as dt
+
+from common import BROWSER_UA, DATA, FRED_KEY, cache_get, get, iso, today, write_json
+from config import WATCHLIST
+from prices import yahoo_daily
+
+IMF = "https://www.imf.org/external/datamapper/api/v1"
+IMF_IND = [("NGDP_RPCH", "Real GDP growth", "%"), ("PCPIPCH", "Inflation", "%"), ("LUR", "Unemployment", "%"),
+           ("GGXWDG_NGDP", "Gov. debt / GDP", "%"), ("GGXCNL_NGDP", "Gov. budget balance / GDP", "%"),
+           ("BCA_NGDPD", "Current account / GDP", "%"), ("NGDPDPC", "GDP per person", "$"), ("NGDPD", "GDP (US$ bn)", "$bn")]
+COUNTRIES = [("USA", "United States", "US"), ("CHN", "China", "CN"), ("JPN", "Japan", "JP"), ("DEU", "Germany", "DE"),
+             ("GBR", "United Kingdom", "GB"), ("FRA", "France", "FR"), ("ITA", "Italy", "IT"), ("ESP", "Spain", "ES"),
+             ("CAN", "Canada", "CA"), ("IND", "India", "IN"), ("BRA", "Brazil", "BR"), ("KOR", "South Korea", "KR"),
+             ("AUS", "Australia", "AU"), ("MEX", "Mexico", "MX"), ("TWN", "Taiwan", "TW"), ("CHE", "Switzerland", "CH"),
+             ("NLD", "Netherlands", "NL"), ("SAU", "Saudi Arabia", "SA"), ("TUR", "Turkey", "TR"), ("ZAF", "South Africa", "ZA"),
+             ("ISR", "Israel", "IL"), ("SGP", "Singapore", "SG"), ("IDN", "Indonesia", "ID"), ("ARG", "Argentina", "AR")]
+# FRED: OECD long-term (10y) government bond yields, monthly
+LONG_YIELD = {"US": "IRLTLT01USM156N", "DE": "IRLTLT01DEM156N", "GB": "IRLTLT01GBM156N", "JP": "IRLTLT01JPM156N",
+              "FR": "IRLTLT01FRM156N", "IT": "IRLTLT01ITM156N", "ES": "IRLTLT01ESM156N", "CA": "IRLTLT01CAM156N",
+              "AU": "IRLTLT01AUM156N", "KR": "IRLTLT01KRM156N", "CH": "IRLTLT01CHM156N", "NL": "IRLTLT01NLM156N",
+              "MX": "IRLTLT01MXM156N", "IN": "INDIRLTLT01STM", "ZA": "IRLTLT01ZAM156N"}
+US_EXTRA = [("DGS1MO", "1 month"), ("DGS3MO", "3 month"), ("DGS6MO", "6 month"), ("DGS1", "1 year"), ("DGS2", "2 year"),
+            ("DGS5", "5 year"), ("DGS7", "7 year"), ("DGS10", "10 year"), ("DGS20", "20 year"), ("DGS30", "30 year")]
+US_RISK = [("BAMLH0A0HYM2", "High-yield credit spread", "%"), ("BAMLC0A0CM", "Investment-grade credit spread", "%"),
+           ("NFCI", "Chicago Fed financial conditions (below 0 = loose)", ""), ("T5YIE", "5y inflation expectation", "%"),
+           ("DFII10", "10y real yield", "%"), ("WALCL", "Fed balance sheet ($M)", ""), ("M2SL", "M2 money supply ($bn)", ""),
+           ("RRPONTSYD", "Reverse repo ($bn)", ""), ("UMCSENT", "Consumer sentiment (UMich)", ""), ("INDPRO", "Industrial production", ""),
+           ("RSAFS", "Retail sales ($M)", ""), ("HOUST", "Housing starts (thousands)", ""), ("PCEPILFE", "Core PCE price index", ""),
+           ("SAHMREALTIME", "Sahm recession indicator", ""), ("MORTGAGE30US", "30y mortgage rate", "%"), ("ECBDFR", "ECB deposit rate", "%")]
+CROSS = [("^GSPC", "S&P 500"), ("^NDX", "Nasdaq 100"), ("^RUT", "Russell 2000"), ("^DJI", "Dow Jones"), ("RSP", "S&P 500 equal weight"),
+         ("^VIX", "VIX"), ("^VIX9D", "VIX 9-day"), ("^VIX3M", "VIX 3-month"), ("^TNX", "US 10y yield"), ("DX-Y.NYB", "US dollar index"),
+         ("EURUSD=X", "EUR/USD"), ("USDJPY=X", "USD/JPY"), ("GC=F", "Gold"), ("SI=F", "Silver"), ("CL=F", "WTI oil"),
+         ("NG=F", "Natural gas"), ("HG=F", "Copper"), ("BTC-USD", "Bitcoin"), ("ETH-USD", "Ether"), ("TLT", "20y+ Treasuries ETF"),
+         ("HYG", "High-yield bond ETF"), ("^STOXX50E", "Euro Stoxx 50"), ("^IBEX", "IBEX 35"), ("^N225", "Nikkei 225"),
+         ("^HSI", "Hang Seng"), ("^FTSE", "FTSE 100"), ("^GDAXI", "DAX")]
+SECTOR_ETF = [("XLK", "Technology"), ("XLC", "Communication"), ("XLY", "Consumer discretionary"), ("XLP", "Consumer staples"),
+              ("XLF", "Financials"), ("XLV", "Health care"), ("XLI", "Industrials"), ("XLE", "Energy"), ("XLB", "Materials"),
+              ("XLU", "Utilities"), ("XLRE", "Real estate"), ("SMH", "Semiconductors"), ("IGV", "Software"), ("XBI", "Biotech"),
+              ("ITA", "Aerospace & defense"), ("KRE", "Regional banks"), ("XHB", "Homebuilders"), ("URA", "Uranium/nuclear"),
+              ("ARKK", "Innovation (ARK)"), ("IWM", "Small caps"), ("MTUM", "Momentum factor"), ("QUAL", "Quality factor"),
+              ("VLUE", "Value factor"), ("USMV", "Low volatility factor")]
+COUNTRY_ETF = [("SPY", "US"), ("EWJ", "JP"), ("EWG", "DE"), ("EWU", "GB"), ("EWQ", "FR"), ("EWI", "IT"), ("EWP", "ES"),
+               ("EWC", "CA"), ("INDA", "IN"), ("EWZ", "BR"), ("EWY", "KR"), ("EWA", "AU"), ("EWW", "MX"), ("EWT", "TW"),
+               ("EWL", "CH"), ("EWN", "NL"), ("KSA", "SA"), ("TUR", "TR"), ("EZA", "ZA"), ("EIS", "IL"), ("EWS", "SG"),
+               ("EIDO", "ID"), ("ARGT", "AR"), ("FXI", "CN"), ("MCHI", "CN")]
+
+
+def _perf(rows):
+    if not rows or len(rows) < 30:
+        return None
+    c = [r[4] for r in rows]
+    last = c[-1]
+    p = lambda n: round((last / c[-1 - n] - 1) * 100, 2) if len(c) > n else None
+    ytd_base = next((r[4] for r in reversed(rows) if r[0] < f"{today().year}-01-01"), None)
+    hi = max(r[2] for r in rows[-252:])
+    return {"last": last, "d1": p(1), "w1": p(5), "m1": p(21), "m3": p(63), "m6": p(126), "y1": p(252),
+            "ytd": round((last / ytd_base - 1) * 100, 2) if ytd_base else None, "fromHigh": round((last / hi - 1) * 100, 2),
+            "spark": [round(x, 4) for x in c[-130:][::2]]}
+
+
+def fred(sid, start_years=6):
+    j = get("https://api.stlouisfed.org/fred/series/observations",
+            params={"series_id": sid, "api_key": FRED_KEY, "file_type": "json",
+                    "observation_start": (today() - dt.timedelta(days=365 * start_years)).isoformat()}, host_gap=0.55)
+    obs = [[o["date"], float(o["value"])] for o in j["observations"] if o["value"] not in (".", "")]
+    if len(obs) > 300:
+        step = max(1, len(obs) // 300)
+        obs = obs[::step] + ([obs[-1]] if obs[-1] != obs[::step][-1] else [])
+    return obs
+
+
+def run():
+    errors = {}
+    # ---- countries (IMF)
+    countries = {code: {"name": name, "iso2": i2, "imf": {}} for code, name, i2 in COUNTRIES}
+    for ind, label, unit in IMF_IND:
+        try:
+            j = get(f"{IMF}/{ind}/{'/'.join(c for c, _, _ in COUNTRIES)}", headers={"User-Agent": BROWSER_UA}, host_gap=1.0)
+            vals = j.get("values", {}).get(ind, {})
+            for code in countries:
+                ser = vals.get(code) or {}
+                countries[code]["imf"][ind] = [[int(y), round(v, 2)] for y, v in sorted(ser.items()) if v is not None and int(y) >= today().year - 12 and int(y) <= today().year + 4]
+        except Exception as e:
+            errors[f"imf_{ind}"] = str(e)[:120]
+    # ---- bond yields by country (FRED)
+    if FRED_KEY:
+        for code, c in countries.items():
+            sid = LONG_YIELD.get(c["iso2"])
+            if sid:
+                try:
+                    c["yield10"] = fred(sid, 6)
+                except Exception as e:
+                    errors[f"yield_{code}"] = str(e)[:100]
+    # ---- country stock markets (ETFs, in US$)
+    etf_by_country = {}
+    for sym, i2 in COUNTRY_ETF:
+        try:
+            pf = _perf(yahoo_daily(sym))
+            if pf:
+                etf_by_country.setdefault(i2, {"etf": sym, **pf})
+        except Exception as e:
+            errors[f"etf_{sym}"] = str(e)[:80]
+    for code, c in countries.items():
+        c["market"] = etf_by_country.get(c["iso2"])
+    write_json(DATA / "macro" / "countries.json", {"generated": iso(), "indicators": [{"k": k, "label": l, "unit": u} for k, l, u in IMF_IND],
+                                                   "countries": countries, "note": "IMF World Economic Outlook (latest years are IMF forecasts)"})
+    # ---- cross-asset, sectors, factors
+    markets = {"generated": iso(), "cross": [], "sectors": []}
+    for lst, key in ((CROSS, "cross"), (SECTOR_ETF, "sectors")):
+        for sym, label in lst:
+            try:
+                pf = _perf(yahoo_daily(sym))
+                if pf:
+                    markets[key].append({"t": sym, "name": label, **pf})
+            except Exception as e:
+                errors[f"y_{sym}"] = str(e)[:80]
+    # relative-rotation style numbers for sectors: strength vs S&P and its momentum
+    spx = next((x for x in markets["cross"] if x["t"] == "^GSPC"), None)
+    if spx:
+        for s in markets["sectors"]:
+            s["rsVsSpx1m"] = round((s["m1"] or 0) - (spx["m1"] or 0), 2)
+            s["rsVsSpx3m"] = round((s["m3"] or 0) - (spx["m3"] or 0), 2)
+            s["quadrant"] = ("Leading" if s["rsVsSpx3m"] >= 0 and s["rsVsSpx1m"] >= 0 else "Weakening" if s["rsVsSpx3m"] >= 0
+                             else "Improving" if s["rsVsSpx1m"] >= 0 else "Lagging")
+    vix = {x["t"]: x["last"] for x in markets["cross"] if x["t"].startswith("^VIX")}
+    if len(vix) == 3:
+        markets["vixTerm"] = {"9d": vix["^VIX9D"], "30d": vix["^VIX"], "3m": vix["^VIX3M"],
+                              "state": "Backwardation (stress)" if vix["^VIX"] > vix["^VIX3M"] else "Contango (normal)"}
+    # ---- US curve + risk gauges (FRED)
+    if FRED_KEY:
+        curve = []
+        for sid, label in US_EXTRA:
+            try:
+                o = fred(sid, 2)
+                ago = lambda days: next((v for d, v in reversed(o) if d <= (today() - dt.timedelta(days=days)).isoformat()), None)
+                curve.append({"id": sid, "label": label, "now": o[-1][1], "m1": ago(30), "y1": ago(365), "date": o[-1][0]})
+            except Exception as e:
+                errors[sid] = str(e)[:80]
+        markets["curve"] = curve
+        risk = []
+        for sid, label, unit in US_RISK:
+            try:
+                risk.append({"id": sid, "label": label, "unit": unit, "obs": fred(sid, 5)})
+            except Exception as e:
+                errors[sid] = str(e)[:80]
+        markets["risk"] = risk
+    # ---- Reddit buzz (ApeWisdom)
+    try:
+        j = get("https://apewisdom.io/api/v1.0/filter/all-stocks/page/1", headers={"User-Agent": BROWSER_UA}, host_gap=1.0)
+        mine = {t for t, _, _ in WATCHLIST}
+        markets["reddit"] = [{"t": r["ticker"], "name": r.get("name"), "rank": r.get("rank"), "rank24hAgo": r.get("rank_24h_ago"),
+                              "mentions": r.get("mentions"), "mentions24hAgo": r.get("mentions_24h_ago"), "upvotes": r.get("upvotes"),
+                              "mine": r["ticker"] in mine} for r in j.get("results", [])[:50]]
+    except Exception as e:
+        errors["reddit"] = str(e)[:100]
+    # ---- FINRA daily short-sale volume (last trading day available)
+    try:
+        markets["shortVolume"] = short_volume()
+    except Exception as e:
+        errors["finra"] = str(e)[:100]
+    write_json(DATA / "macro" / "markets.json", markets)
+    return errors
+
+
+def short_volume():
+    mine = {t.replace(".", "") for t, _, _ in WATCHLIST} | {t for t, _, _ in WATCHLIST}
+    d = today()
+    for _ in range(7):
+        d -= dt.timedelta(days=1)
+        if d.weekday() >= 5:
+            continue
+        try:
+            txt = get(f"https://cdn.finra.org/equity/regsho/daily/CNMSshvol{d:%Y%m%d}.txt", as_json=False, host_gap=0.5,
+                      headers={"User-Agent": BROWSER_UA}, tries=1)
+        except Exception:
+            continue
+        out = {}
+        for line in txt.splitlines()[1:]:
+            p = line.split("|")
+            if len(p) >= 5 and p[1] in mine:
+                short, total = float(p[2]), float(p[4])
+                out[p[1]] = {"short": short, "total": total, "pct": round(short / total * 100, 1) if total else None}
+        return {"date": d.isoformat(), "data": out,
+                "note": "Share of reported volume that was short sales (FINRA). ~40-50% is normal; very high or rising can mean pressure or a squeeze setup."}
+    return None

@@ -6,10 +6,37 @@ import * as V from './views.js';
 
 const $ = (s) => document.querySelector(s);
 
+
+// ---------------------------------------------------------------- side navigation
+const ICON = {
+  today: '<path d="M3 12l9-8 9 8"/><path d="M5 10v10h14V10"/>', list: '<path d="M8 6h13M8 12h13M8 18h13"/><circle cx="4" cy="6" r="1"/><circle cx="4" cy="12" r="1"/><circle cx="4" cy="18" r="1"/>',
+  heat: '<rect x="3" y="3" width="8" height="8" rx="2"/><rect x="13" y="3" width="8" height="8" rx="2"/><rect x="3" y="13" width="8" height="8" rx="2"/><rect x="13" y="13" width="8" height="8" rx="2"/>',
+  markets: '<path d="M3 17l6-6 4 4 8-8"/><path d="M15 7h6v6"/>', globe: '<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/>',
+  sectors: '<path d="M12 3v9l7 4"/><circle cx="12" cy="12" r="9"/>', screen: '<path d="M4 5h16M7 12h10M10 19h4"/>',
+  net: '<circle cx="5" cy="6" r="2"/><circle cx="19" cy="6" r="2"/><circle cx="12" cy="18" r="2"/><path d="M7 6h10M6 8l5 8M18 8l-5 8"/>',
+  corr: '<path d="M4 20L20 4"/><circle cx="7" cy="14" r="1.5"/><circle cx="12" cy="10" r="1.5"/><circle cx="16" cy="7" r="1.5"/>',
+  news: '<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M7 8h10M7 12h10M7 16h6"/>', bell: '<path d="M6 16V11a6 6 0 1 1 12 0v5l2 2H4z"/><path d="M10 20a2 2 0 0 0 4 0"/>',
+  check: '<path d="M4 12l5 5L20 6"/>', people: '<circle cx="9" cy="8" r="3"/><path d="M3 20c0-3 3-5 6-5s6 2 6 5"/><circle cx="17" cy="9" r="2"/><path d="M15 15c3 0 6 1.5 6 4"/>',
+  doc: '<path d="M6 3h9l4 4v14H6z"/><path d="M14 3v5h5M9 13h7M9 17h7"/>', tools: '<path d="M14 6l4 4-8 8H6v-4z"/>', gear: '<circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M5 19l2-2M17 7l2-2"/>',
+  help: '<circle cx="12" cy="12" r="9"/><path d="M9.5 9a2.5 2.5 0 1 1 3.5 2.3c-.8.4-1 1-1 1.7M12 17h.01"/>',
+};
+const NAV = [['Trading', [['#/', 'Today', 'today'], ['#/watchlist', 'Watchlist', 'list'], ['#/heat', 'Heatmap', 'heat'], ['#/alerts', 'Alerts', 'bell'], ['#/report', 'Daily report', 'doc']]],
+  ['Macro', [['#/markets', 'Markets', 'markets'], ['#/economy', 'Economy', 'globe'], ['#/sectors', 'Sectors', 'sectors'], ['#/screener', 'Screener', 'screen']]],
+  ['Research', [['#/net', 'Connections', 'net'], ['#/people', 'People', 'people'], ['#/corr', 'Correlations', 'corr'], ['#/news', 'News', 'news'], ['#/checks', 'Checks', 'check']]],
+  ['', [['#/tools', 'Tools', 'tools'], ['#/settings', 'Settings', 'gear'], ['#/help', 'Help', 'help']]]];
+function renderNav() {
+  const cur = location.hash || '#/';
+  $('#nav').innerHTML = `<div class="brand"><span class="logo">A</span><div>Alfred<small>Market terminal</small></div></div>` +
+    NAV.map(([sect, items]) => (sect ? `<div class="sect">${sect}</div>` : '<div class="sect"></div>') + items.map(([h, l, ic]) =>
+      `<a href="${h}" class="${(h === '#/' ? cur === '#/' || cur === '' || cur === '#' : cur.startsWith(h)) ? 'on' : ''}"><svg viewBox="0 0 24 24">${ICON[ic]}</svg><span>${l}</span></a>`).join('')).join('');
+}
+
 // ---------------------------------------------------------------- command line
 const GLOBAL = { HOME: '#/', H: '#/', CORR: '#/corr', NET: '#/net', MAP: '#/net', ECO: '#/eco', NEWS: '#/news', N: '#/news',
   ALRT: '#/alerts', ALERTS: '#/alerts', CHK: '#/checks', CHECKS: '#/checks', RPT: '#/report', REPORT: '#/report',
-  SET: '#/settings', SETTINGS: '#/settings', HELP: '#/help', OPP: '#/', HEAT: '#/heat', PPL: '#/people' };
+  SET: '#/settings', SETTINGS: '#/settings', HELP: '#/help', OPP: '#/', HEAT: '#/heat', PPL: '#/people',
+  MKT: '#/markets', MARKETS: '#/markets', WEI: '#/markets', ECON: '#/economy', COUNTRY: '#/economy/countries', SECT: '#/sectors', SECTORS: '#/sectors',
+  SCRN: '#/screener', EQS: '#/screener', WL: '#/watchlist', TOOLS: '#/tools', SIZE: '#/tools' };
 const FUNCS = { DES: 'overview', GO: 'overview', GP: 'overview', FA: 'fin', FIN: 'fin', PPL: 'people', MGMT: 'people', BOARD: 'people',
   NET: 'network', REL: 'network', SPLC: 'network', FIL: 'filings', SEC: 'filings', INS: 'insiders', N: 'news', NEWS: 'news',
   POL: 'politics', CHK: 'checks' };
@@ -38,16 +65,17 @@ function flash(msg) {
 function tickHeader() {
   const now = new Date();
   const s = session(now);
-  $('#clocks').innerHTML = `${both(now, { secs: true, date: false })}<span class="dim small">ES = NY +${offsets(now)}h</span>`;
+  $('#clocks').innerHTML = `${both(now, { secs: true, date: false })}<span class="dim small" title="Spain is ahead of New York by this many hours">+${offsets(now)}h</span>`;
   $('#session').className = `session ${s.state}`;
-  $('#session').innerHTML = `<b>${s.label}</b>${s.holiday ? ' (holiday)' : ''}${s.early ? ' (early close 13:00 NY)' : ''}
-    <span class="dim">${s.nextLabel} in</span> ${countdown(s.ms)} <span class="dim">at</span> ${both(s.next, { date: 'auto' })}`;
+  $('#session').innerHTML = `<b>${s.label.charAt(0) + s.label.slice(1).toLowerCase()}</b>${s.holiday ? ' holiday' : ''}${s.early ? ' early close' : ''}
+    <span>${s.nextLabel.toLowerCase()} in ${countdown(s.ms)}</span>`;
+  $('#session').title = `${s.nextLabel} at ${new Date(s.next).toUTCString()}`;
   const f = S.feed;
   $('#feed').className = `feed ${f.state}`;
   $('#feed').innerHTML = `<span class="dot"></span>${esc(f.msg)}`;
   if (S.meta) {
     const age = Math.round((now - new Date(S.meta.generated)) / 60000);
-    $('#dataage').innerHTML = `Data ${age < 90 ? age + ' min' : Math.round(age / 60) + ' h'} old`;
+    $('#dataage').innerHTML = `Updated ${age < 90 ? age + 'm' : Math.round(age / 60) + 'h'} ago`;
   }
 }
 
@@ -57,7 +85,7 @@ function renderWatch() {
   const ov = S.overview; if (!ov) return;
   const rows = [...ov.tickers];
   const val = (f) => ({ chg: -(px(f.t).chg ?? -99), att: -(f.attention || 0), rvol: -((volPace(f.t) ?? f.rvol) || 0), trend: -(f.trend || 0), t: f.t })[sortBy];
-  let html = `<div class="wl-head"><span>WATCHLIST</span><select id="sort">${[['group', 'By group'], ['chg', 'Biggest move'], ['att', 'Attention'], ['rvol', 'Volume'], ['trend', 'Trend']]
+  let html = `<div class="wl-head"><span>${ov.tickers.length} stocks · <a href="#/watchlist">full table</a></span><select id="sort">${[['group', 'By group'], ['chg', 'Biggest move'], ['att', 'Attention'], ['rvol', 'Volume'], ['trend', 'Trend']]
     .map(([k, l]) => `<option value="${k}" ${k === sortBy ? 'selected' : ''}>${l}</option>`).join('')}</select></div>
     <table class="wl"><thead><tr><th>Tkr</th><th class="r">Last</th><th class="r">Chg</th><th class="r" title="Volume vs normal. During the session: today's volume vs what's normal by this time of day">Vol</th><th title="Trend score: left red = down, right green = up">Trend</th><th class="r" title="Attention score 0-100: how much is going on today">Att</th></tr></thead><tbody>`;
   const row = (f) => {
@@ -102,7 +130,8 @@ function renderAlerts() {
   const kinds = [['all', 'All'], ['high', 'Important'], ['live', 'Live'], ['insider', 'Insiders'], ['filing', 'Filings'], ['price', 'Price/vol'], ['macro', 'Macro']];
   const f = list.filter((a) => alertFilter === 'all' || (alertFilter === 'high' ? a.sev === 'high' : alertFilter === 'price' ? ['price', 'volume', 'setup', 'live'].includes(a.kind) : a.kind === alertFilter));
   const unread = list.filter((a) => !read[a.id]).length;
-  $('#alerts').innerHTML = `<div class="al-head"><span>ALERTS <b class="badge">${unread}</b></span><a href="#/alerts" class="dim small">all ›</a></div>
+  $('#alertcount').textContent = unread || '';
+  $('#alerts').innerHTML = `<div class="al-head"><span>${unread} unread</span><a href="#/alerts" class="small">See all</a></div>
     <div class="chips">${kinds.map(([k, l]) => `<button data-k="${k}" class="${k === alertFilter ? 'on' : ''}">${l}</button>`).join('')}</div>
     <div class="al-list">${f.slice(0, 120).map((a) => V.alertItem(a, read)).join('') || '<div class="dim pad">Nothing yet.</div>'}</div>
     <div class="al-foot"><button id="markall">Mark all as read</button></div>`;
@@ -131,6 +160,12 @@ async function route() {
       case 'report': await V.report(view, parts[1]); break;
       case 'people': await V.peopleIndex(view); break;
       case 'heat': await V.heat(view); break;
+      case 'watchlist': await V.watchTable(view); break;
+      case 'markets': await V.markets(view, parts[1]); break;
+      case 'economy': await V.economy(view, parts[1]); break;
+      case 'sectors': await V.sectors(view, parts[1], parts[2]); break;
+      case 'screener': await V.screener(view); break;
+      case 'tools': await V.tools(view); break;
       case 'settings': await V.settingsView(view, startLive); break;
       case 'help': V.helpView(view); break;
       default: view.innerHTML = '<div class="pad">Unknown page.</div>';
@@ -140,7 +175,7 @@ async function route() {
     view.innerHTML = `<div class="pad err">Couldn't load this page: ${esc(e.message)}</div>`;
   }
   renderWatch();
-  document.querySelectorAll('#fkeys a').forEach((a) => a.classList.toggle('on', location.hash === a.getAttribute('href') || (a.getAttribute('href') === '#/' && !location.hash.replace('#/', ''))));
+  renderNav();
 }
 
 // ---------------------------------------------------------------- start
@@ -150,6 +185,12 @@ async function start() {
     if (e.key === '/' && document.activeElement.tagName !== 'INPUT') { e.preventDefault(); $('#cmd').focus(); }
     if (e.key === 'Escape') $('#cmd').blur();
   });
+  renderNav();
+  $('#railseg').onclick = (e) => {
+    const b = e.target.closest('button'); if (!b) return;
+    $('#railseg').querySelectorAll('button').forEach((x) => x.classList.toggle('on', x === b));
+    $('#watch').hidden = b.dataset.r !== 'watch'; $('#alerts').hidden = b.dataset.r !== 'alerts';
+  };
   setInterval(tickHeader, 1000); tickHeader();
   try {
     await loadCore();
@@ -158,7 +199,7 @@ async function start() {
       Once the GitHub "Collect data" job has run, refresh this page.</p><p class="dim">${esc(e.message)}</p></div>`;
     return;
   }
-  if (S.meta?.sample) $('#banner').innerHTML = 'SAMPLE DATA: everything you see is made up to preview the layout. Real data appears after the robots run.';
+  if (S.meta?.sample) $('#banner').innerHTML = 'Sample data: the numbers on this preview are made up to show the layout. Real data appears once the robots have run.';
   on((what) => {
     if (what === 'live') liveTick();
     if (what === 'feed') tickHeader();
