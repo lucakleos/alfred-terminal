@@ -249,9 +249,9 @@ export function calItem(e) {
   const out = e.actual != null && e.actual !== '';
   const nums = [
     out ? ['Actual', `<b class="hl">${esc(e.actual)}</b>`] : null,
-    e.consensus ? ['Estimate', `${esc(e.consensus)}${e.analysts ? ` <span class="dim">(${e.analysts} analysts)</span>` : ''}`] : null,
+    e.consensus ? [e.kind === 'dividend' ? 'Dividend' : 'Estimate', `${esc(e.consensus)}${e.analysts ? ` <span class="dim">(${e.analysts} analysts)</span>` : ''}`] : null,
     e.revenueEst ? ['Revenue estimate', `$${(e.revenueEst / 1e9).toFixed(2)}B`] : null,
-    e.previous ? ['Previous', esc(e.previous)] : null,
+    e.previous ? [e.kind === 'dividend' ? 'Payment' : 'Previous', esc(e.previous)] : null,
     e.last ? ['Last time', `${esc(e.last.actual)}${e.last.consensus ? ` vs ${esc(e.last.consensus)} expected` : ''} on ${esc(e.last.date)}${e.last.spy != null ? ` · S&P <span class="${cls(e.last.spy)}">${signed(e.last.spy, 2)}</span> that day` : ''}`] : null,
   ].filter(Boolean);
   const facts = [
