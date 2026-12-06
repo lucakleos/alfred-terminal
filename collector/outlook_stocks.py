@@ -25,7 +25,7 @@ import outlook as O
 from common import DATA, SEC_UA, cache_get, cache_put, get, iso, read_json, safe_name, sec_get, today, write_json
 from config import WATCHLIST, sec_symbol
 
-VERSION = 2             # bump when the stock models change, so the next run recomputes even without a new bar
+VERSION = 3             # bump when the stock models change, so the next run recomputes even without a new bar
 STK_START = "2014-01-01"
 MIN_ROWS = O.WARM + 300
 CHRONOS_ROWS = 750      # Chronos is replayed on the last ~3 years per stock (CPU time on the free robot)
@@ -101,7 +101,12 @@ def _sec_days(page, since):
     return e8, q
 
 
-def _fts_202(cik, start):
+# Companies whose SEC id changed when they re-incorporated: their older reports sit under the old id.
+# The name check guards against a wrong id pulling in another company's filings.
+OLD_CIKS = {"XOM": [("0000034088", "exxon")], "AVGO": [("0001649338", "broadcom")]}
+
+
+def _fts_202(cik, start, name=None):
     """Days with an 8-K item 2.02 from SEC full-text search (reaches back to 2001, unlike the per-company pages for big filers)."""
     ck, out, seen = str(cik).zfill(10), set(), set()
     for frm in range(0, 1500, 100):
@@ -114,6 +119,8 @@ def _fts_202(cik, start):
             a = s.get("adsh") or (h.get("_id") or "").split(":")[0]
             if a in seen or ck not in (s.get("ciks") or []):
                 continue
+            if name and not any(name in str(x).lower() for x in (s.get("display_names") or [])):
+                continue
             seen.add(a)
             if any(str(i).startswith("2.02") for i in (s.get("items") or [])) and s.get("file_date"):
                 out.add(s["file_date"])
@@ -122,11 +129,13 @@ def _fts_202(cik, start):
     return out
 
 
-def _xbrl_q(cik):
+def _xbrl_q(cik, name=None):
     """10-Q/10-K filing days from the company's XBRL cover-page facts (one small file, back to ~2009)."""
     try:
         j = sec_get(f"https://data.sec.gov/api/xbrl/companyconcept/CIK{str(cik).zfill(10)}/dei/EntityCommonStockSharesOutstanding.json")
     except Exception:   # some filers have no such fact: the submissions pages still give their 10-Q/10-K days
+        return set()
+    if name and name not in str((j or {}).get("entityName") or "").lower():
         return set()
     out = set()
     for rows in ((j or {}).get("units") or {}).values():
@@ -168,10 +177,14 @@ def earnings_days(errors):
         if not cik:
             errors[f"earn {sym}"] = "no SEC id"
             continue
-        if e.get("full") and not e.get("filled"):
+        want = [(cik, None)] + OLD_CIKS.get(sym, [])
+        if e.get("full") and (not e.get("filled") or (e.get("fillciks") or [cik]) != [c for c, _ in want]):
             try:
-                e["e8fts"] = sorted(_fts_202(cik, EARN_FROM))
-                e["qx"] = sorted(_xbrl_q(cik))
+                e8f, qxf = set(), set()
+                for c, nm in want:
+                    e8f |= _fts_202(c, EARN_FROM, nm)
+                    qxf |= _xbrl_q(c, nm)
+                e["e8fts"], e["qx"], e["fillciks"] = sorted(e8f), sorted(qxf), [c for c, _ in want]
                 e["filled"] = bool(e["e8fts"] or e["qx"])   # nothing at all: try again next run
                 e["e8"] = sorted(set(e.get("e8") or []) | set(e["e8fts"]))
                 e["q"] = sorted(set(e.get("q") or []) | set(d for d in e["qx"] if d >= EARN_FROM))
