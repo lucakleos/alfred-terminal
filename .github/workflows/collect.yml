@@ -70,7 +70,13 @@ jobs:
           git add site/data state
           git diff --cached --quiet && exit 0
           git commit -q -m "data: ${{ steps.mode.outputs.mode }} $(date -u +%F' '%H:%M)"
-          for i in 1 2 3; do git pull -q --rebase && git push -q && break; sleep 5; done
+          # another run may have saved in the meantime: on a clash keep this run's files (they are newer), and fail loudly if the push never lands
+          ok=0
+          for i in 1 2 3 4; do
+            if git pull -q --rebase -X theirs; then git push -q && { ok=1; break; }; else git rebase --abort || true; fi
+            sleep 5
+          done
+          [ "$ok" = 1 ] || { echo "::error::could not save the results to the repository"; exit 1; }
 
       - name: Archive today's data (one file per day in a monthly GitHub Release; not counted in repo size)
         # once a day: after the close (22:30 UTC run) or a manual daily run; skips the morning run
