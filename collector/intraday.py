@@ -1,7 +1,7 @@
 """Intraday 5-minute bars for the watchlist, built up day by day (so 1h / 4h charts have history).
 
 Source: Nasdaq's public quote chart (minute prices + volume for the current/last session). Free, no key.
-Each run merges the latest session into data/intraday/<T>.json and keeps ~30 sessions.
+Each run merges the latest session into data/intraday/<T>.json and keeps ~60 sessions.
 """
 import datetime as dt
 from zoneinfo import ZoneInfo
@@ -10,7 +10,7 @@ from common import BROWSER_UA, DATA, get, read_json, safe_name, write_json
 from config import BENCHMARKS, WATCHLIST
 
 NY = ZoneInfo("America/New_York")
-KEEP_SESSIONS = 30
+KEEP_SESSIONS = 60
 
 
 def _num(s):

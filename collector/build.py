@@ -5,6 +5,7 @@ insider activity, catalysts, correlations, alerts, consistency checks).
 """
 import datetime as dt
 import math
+import re
 from zoneinfo import ZoneInfo
 
 import numpy as np
@@ -14,6 +15,8 @@ from common import CURATED, DATA, STATE, cache_get, iso, now_utc, read_json, saf
 from config import AI_GROUPS, BENCHMARKS, GROUPS, WATCHLIST
 
 TICKERS = [t for t, _, _ in WATCHLIST]
+ALERT_KEEP_DAYS = 120       # alerts kept 4 months (Luca: more context)
+SITE_NEWS_DAYS = 90         # company pages show 3 months of news (6 months kept in state for Alfred)
 NAME = {t: n for t, n, _ in WATCHLIST}
 GROUP = {t: g for t, _, g in WATCHLIST}
 
@@ -414,9 +417,9 @@ def make_alerts(over, filings, insiders_txn, macro_events, prev):
             add(f"macro:{ev['name']}:{ev['date']}", "high" if ev["kind"] == "fomc" else "med", "macro", None,
                 f"{ev['name']} {'today' if ev['date'] == d else 'tomorrow'}: {ev['nyTime']} NY / {es:%H:%M} Spain",
                 "Expect volatility around the release", None)
-    cutoff = iso(now_utc() - dt.timedelta(days=14))
+    cutoff = iso(now_utc() - dt.timedelta(days=ALERT_KEEP_DAYS))
     out = sorted([a for a in hist.values() if a["ts"] >= cutoff], key=lambda a: a["ts"], reverse=True)
-    return out[:400], new
+    return out[:5000], new
 
 
 def _accepted(x):
@@ -518,6 +521,55 @@ def change_checks(profiles, people_by_t, filings, curated, fh_profiles, fins, so
 
 
 # ---------------------------------------------------------------- main build
+# ---------------------------------------------------------------- daily report library
+REPORT_RX_T = re.compile(r"\$([A-Z]{1,5}(?:\.[A-Z])?)\b")
+
+
+def report_index(bars):
+    """Rebuild data/report/index.json from the report files so every report stays listed forever.
+    Each entry: date, title, summary, tickers mentioned, and - when the report has a sidecar
+    YYYY-MM-DD.json with picks - how each call did 1, 5 and 20 trading days later (the scorecard)."""
+    rdir = DATA / "report"
+    if not rdir.exists():
+        return []
+    out = []
+    for f in sorted(rdir.glob("????-??-??.md")):
+        d = f.stem
+        md = f.read_text(encoding="utf-8", errors="replace")
+        lines = [x.strip() for x in md.splitlines()]
+        title = next((x.lstrip("# ").strip() for x in lines if x.startswith("# ")), f"Report {d}")
+        summ = next((x.lstrip("> ").strip() for x in lines if x and not x.startswith("#") and not x.startswith("|") and not x.startswith("-")), "")
+        tick = sorted({t for t in REPORT_RX_T.findall(md) if t in TICKERS} | {t for t in TICKERS if f"**{t}**" in md})
+        e = {"date": d, "title": title[:140], "summary": summ[:300], "tickers": tick, "words": len(md.split())}
+        side = read_json(rdir / f"{d}.json", None)
+        if isinstance(side, dict):
+            e["vibe"] = side.get("vibe")
+            picks = []
+            for pk in side.get("picks", [])[:30]:
+                t = pk.get("t"); b = bars.get(t) or []
+                idx = next((i for i, r in enumerate(b) if r[0] >= d), None)
+                res = {"t": t, "bias": pk.get("bias"), "why": (pk.get("why") or "")[:200]}
+                if idx is not None:
+                    base = b[idx - 1][4] if idx > 0 else None
+                    # reference = last close BEFORE the report's session (reports come out before the open)
+                    for n, k in ((1, "r1"), (5, "r5"), (20, "r20")):
+                        j = idx + n - 1
+                        if base and j < len(b):
+                            res[k] = _r((b[j][4] / base - 1) * 100, 2)
+                    sgn = 1 if "bull" in (pk.get("bias") or "").lower() else -1 if "bear" in (pk.get("bias") or "").lower() else 0
+                    if sgn and res.get("r5") is not None:
+                        res["right5"] = (res["r5"] * sgn) > 0
+                picks.append(res)
+            e["picks"] = picks
+            graded = [x for x in picks if "right5" in x]
+            if graded:
+                e["hit5"] = {"right": sum(x["right5"] for x in graded), "of": len(graded)}
+        out.append(e)
+    out.sort(key=lambda e: e["date"], reverse=True)
+    write_json(rdir / "index.json", out)
+    return out
+
+
 def build(sources):
     bars = cache_get("bars", {})
     profiles = cache_get("sec_profiles", {})
@@ -525,6 +577,7 @@ def build(sources):
     insiders = cache_get("sec_insiders", {})
     fins = cache_get("sec_financials", {})
     news = cache_get("news", {})
+    news_cut = (now_utc() - dt.timedelta(days=SITE_NEWS_DAYS)).timestamp()
     market_news = cache_get("market_news", [])
     earnings = cache_get("earnings", [])
     fhp = cache_get("fh_profiles", {})
@@ -615,7 +668,7 @@ def build(sources):
             "t": t, "name": NAME[t], "group": GROUP[t], "profile": prof,
             "factors": next(f for f in over if f["t"] == t),
             "people": ppl, "insiderTxns": ins_txn.get(t, []), "filings": (filings.get(t) or [])[:200],
-            "financials": fins.get(t) or {}, "news": news.get(t, []), "politics": politics.get(t) or {},
+            "financials": fins.get(t) or {}, "news": [x for x in news.get(t, []) if (x.get("ts") or 0) >= news_cut][:250], "politics": politics.get(t) or {},
             "recs": recs.get(t) or [], "relationships": rel, "peers": peers.get(t) or [],
             "checks": [c for c in flags if c["t"] == t], "metrics": metrics.get(t) or {}, "earningsHist": ehist.get(t) or [],
             "congress": [x for x in congress.get("trades", []) if x.get("t") == t][:150],
@@ -641,8 +694,12 @@ def build(sources):
     write_json(DATA / "macro.json", macro)
     write_json(DATA / "alerts.json", alerts)
     write_json(DATA / "checks.json", flags)
-    allnews = sorted([dict(i, t=t) for t in TICKERS for i in news.get(t, [])[:15]], key=lambda x: -(x["ts"] or 0))[:150]
+    allnews = sorted([dict(i, t=t) for t in TICKERS for i in news.get(t, [])[:60]], key=lambda x: -(x["ts"] or 0))[:800]
     write_json(DATA / "news.json", {"market": market_news, "watchlist": allnews})
     write_json(STATE / "alerts.json", alerts)
     write_json(STATE / "facts.json", facts)
+    try:
+        report_index(bars)
+    except Exception as e:  # never let the report library break the data run
+        print("report index:", e)
     return {"alerts_new": len(new_alerts), "checks": len(flags)}

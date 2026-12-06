@@ -20,13 +20,25 @@ export function alertItem(a, read = seen()) {
     ${a.detail ? `<div class="al-detail">${esc(a.detail)}</div>` : ''}</div>`;
 }
 
+let alQ = { days: 7, q: '', n: 80 };
 export async function alertsView(el) {
   liveHook = null;
-  const list = allAlerts();
+  const all = allAlerts();
   const read = seen();
-  el.innerHTML = `<h2>Alerts <span class="dim small">last 14 days · collected by the robots + live ones from this browser</span></h2>
-    <div class="cols2">${['high', 'med', 'low'].map((s) => card({ high: 'Important', med: 'Worth a look', low: 'FYI' }[s],
-    list.filter((a) => a.sev === s).slice(0, 80).map((a) => alertItem(a, read)).join('') || '<div class="dim">None</div>')).join('')}</div>`;
+  const draw = () => {
+    const cut = new Date(Date.now() - alQ.days * 864e5).toISOString(), q = alQ.q.trim().toUpperCase();
+    const list = all.filter((a) => (a.ts || '') >= cut && (!q || (a.t || '').toUpperCase() === q || (a.title || a.msg || '').toUpperCase().includes(q)));
+    el.innerHTML = `<h2>Alerts <span class="dim small">kept 4 months · collected by the robots + live ones from this browser</span></h2>
+      <div class="filters"><input type="text" id="alq" placeholder="Ticker or word" value="${esc(alQ.q)}">
+        <div class="seg2">${[[1, 'Today'], [7, '7 days'], [30, '30 days'], [120, '4 months']].map(([d, l]) => `<button data-d="${d}" class="${alQ.days === d ? 'on' : ''}">${l}</button>`).join('')}</div>
+        <span class="dim">${list.length.toLocaleString()} alerts</span></div>
+      <div class="cols2">${['high', 'med', 'low'].map((s) => { const sub = list.filter((a) => a.sev === s); return card(`${{ high: 'Important', med: 'Worth a look', low: 'FYI' }[s]} (${sub.length})`,
+        (sub.slice(0, alQ.n).map((a) => alertItem(a, read)).join('') || '<div class="dim">None</div>') + (sub.length > alQ.n ? '<button class="btn more" style="margin-top:10px">Show more</button>' : '')); }).join('')}</div>`;
+    el.querySelectorAll('[data-d]').forEach((b) => (b.onclick = () => { alQ = { ...alQ, days: +b.dataset.d, n: 80 }; draw(); }));
+    el.querySelectorAll('.more').forEach((b) => (b.onclick = () => { alQ.n += 200; draw(); }));
+    const inp = el.querySelector('#alq'); inp.onchange = () => { alQ = { ...alQ, q: inp.value, n: 80 }; draw(); };
+  };
+  draw();
 }
 
 // ---------------------------------------------------------------- home / market
@@ -402,7 +414,13 @@ async function cInsiders(body, c) {
 }
 
 async function cNews(body, c) {
-  body.innerHTML = card(`News (7 days) ${help('Tone is a simple word-based score from -1 (negative) to +1 (positive). Alfred reads the important stories properly in the daily report.')}`, c.news.map((n) => newsRow(n)).join('') || '<div class="dim">No news</div>');
+  let n = 60;
+  const draw = () => {
+    body.innerHTML = card(`News, last 3 months (${c.news.length}) ${help('Stories that mention this company, kept 3 months here (6 months in the robots\' memory for Alfred). Tone is a simple word-based score from -1 (negative) to +1 (positive).')}`,
+      (c.news.slice(0, n).map((x) => newsRow(x)).join('') || '<div class="dim">No news</div>') + (c.news.length > n ? '<button class="btn more" style="margin-top:10px">Show older</button>' : ''));
+    const m = body.querySelector('.more'); if (m) m.onclick = () => { n += 100; draw(); };
+  };
+  draw();
 }
 
 async function cPolitics(body, c) {
@@ -516,10 +534,22 @@ export async function eco(el) {
     }).join('') || '<div class="dim">No data yet</div>'}</div>`;
 }
 
+let nwQ = { q: '', n: 80 };
 export async function newsView(el) {
   liveHook = null;
   const n = await lazy('news', 'news.json');
-  el.innerHTML = `<h2>News</h2><div class="cols2">${card('Watchlist', (n.watchlist || []).map((x) => newsRow(x, true)).join(''))}${card('Market', (n.market || []).map((x) => newsRow(x)).join(''))}</div>`;
+  const draw = () => {
+    const q = nwQ.q.trim().toLowerCase();
+    const match = (x) => !q || (x.t || '').toLowerCase() === q || (x.headline || '').toLowerCase().includes(q);
+    const wl = (n.watchlist || []).filter(match), mk = (n.market || []).filter(match);
+    const more = (len) => (len > nwQ.n ? '<button class="btn more" style="margin-top:10px">Show older</button>' : '');
+    el.innerHTML = `<h2>News <span class="dim small">watchlist stories from the last weeks, market stories from the last 2 months</span></h2>
+      <div class="filters"><input type="text" id="nwq" placeholder="Ticker or word" value="${esc(nwQ.q)}"><span class="dim">${wl.length} watchlist · ${mk.length} market</span></div>
+      <div class="cols2">${card('Watchlist', (wl.slice(0, nwQ.n).map((x) => newsRow(x, true)).join('') || '<div class="dim">None</div>') + more(wl.length))}${card('Market', (mk.slice(0, nwQ.n).map((x) => newsRow(x)).join('') || '<div class="dim">None</div>') + more(mk.length))}</div>`;
+    el.querySelectorAll('.more').forEach((b) => (b.onclick = () => { nwQ.n += 150; draw(); }));
+    const inp = el.querySelector('#nwq'); inp.onchange = () => { nwQ = { q: inp.value, n: 80 }; draw(); };
+  };
+  draw();
 }
 
 // ---------------------------------------------------------------- change detection
@@ -541,15 +571,103 @@ export async function checksView(el) {
 }
 
 // ---------------------------------------------------------------- report
-export async function report(el, which) {
-  liveHook = null;
+// ---------------------------------------------------------------- daily report library
+const DOW = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+const rNotes = () => JSON.parse(localStorage.getItem('tt.rnotes') || '{}');
+let rQ = { q: '', t: '' };
+async function reportIndex() {
   let idx = [];
   try { idx = await (await fetch('data/report/index.json?v=' + Date.now())).json(); } catch { /* none yet */ }
-  const file = which ? `data/report/${which}.md` : 'data/report/latest.md';
-  let md = '';
-  try { const r = await fetch(file + '?v=' + Date.now()); if (r.ok) md = await r.text(); } catch { /* none */ }
-  el.innerHTML = `<h2>Alfred's daily report</h2><div class="cols-r"><div class="md card">${md ? markdown(md) : '<p class="dim">No report yet. Once the data robots are running, Alfred writes one every trading day around 14:00 Spain time (08:00 New York), before the open.</p>'}</div>
-    <div class="card"><h3>Archive</h3>${idx.map((d) => `<div><a href="#/report/${esc(d)}">${day(d)}</a></div>`).join('') || '<div class="dim">Empty</div>'}</div></div>`;
+  return (idx || []).map((e) => (typeof e === 'string' ? { date: e, title: `Report ${e}`, tickers: [] } : e)).sort((a, b) => (a.date < b.date ? 1 : -1));
+}
+const fetchMd = async (d) => { try { const r = await fetch(`data/report/${d}.md?v=${Date.now()}`); return r.ok ? await r.text() : ''; } catch { return ''; } };
+function download(name, text, type = 'text/markdown') {
+  const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([text], { type })); a.download = name;
+  document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 500);
+}
+const hitBadge = (h) => (h && h.of ? `<span class="pill ${h.right / h.of >= 0.5 ? 'up' : 'dn'}" title="Calls that went the right way 5 trading days later">${h.right}/${h.of} right</span>` : '');
+
+export async function report(el, which) {
+  liveHook = null;
+  const idx = await reportIndex();
+  const cur = which || idx[0]?.date;
+  const md = cur ? await fetchMd(cur) : await (async () => { try { const r = await fetch('data/report/latest.md?v=' + Date.now()); return r.ok ? r.text() : ''; } catch { return ''; } })();
+  const pos = idx.findIndex((e) => e.date === cur), e = idx[pos] || {};
+  const prev = idx[pos + 1], next = pos > 0 ? idx[pos - 1] : null;
+  const graded = idx.flatMap((x) => x.picks || []).filter((p) => 'right5' in p);
+  const right = graded.filter((p) => p.right5).length;
+  const notes = rNotes();
+  const dlabel = (d) => { const x = new Date(d + 'T12:00:00Z'); return `${DOW[x.getUTCDay()]} ${day(d)}`; };
+  const allT = [...new Set(idx.flatMap((x) => x.tickers || []))].sort();
+  const listHtml = () => {
+    const q = rQ.q.trim().toLowerCase();
+    const f = idx.filter((x) => (!rQ.t || (x.tickers || []).includes(rQ.t) || (x.picks || []).some((p) => p.t === rQ.t)) &&
+      (!q || `${x.title} ${x.summary || ''} ${(x.tickers || []).join(' ')} ${notes[x.date] || ''}`.toLowerCase().includes(q)));
+    const months = {}; f.forEach((x) => (months[x.date.slice(0, 7)] = months[x.date.slice(0, 7)] || []).push(x));
+    return Object.entries(months).map(([m, xs]) => `<div class="rmonth">${new Date(m + '-15T12:00:00Z').toLocaleString('en-GB', { month: 'long', year: 'numeric', timeZone: 'UTC' })} <span class="dim">(${xs.length})</span></div>` +
+      xs.map((x) => `<a class="ritem ${x.date === cur ? 'on' : ''}" href="#/report/${esc(x.date)}"><span class="rd">${dlabel(x.date)}${notes[x.date] ? ' <span title="You wrote notes">✎</span>' : ''}</span>
+        <span class="rt">${esc(x.title)}</span><span class="rx">${(x.tickers || []).slice(0, 6).map((t) => `<i>${esc(t)}</i>`).join('')}${hitBadge(x.hit5)}</span></a>`).join('')).join('') || '<div class="dim small">No reports match.</div>';
+  };
+  el.innerHTML = `<h2>Alfred's daily reports</h2>
+    <p class="lede">Every report is kept for good: here, and in the daily archive on GitHub. Search them, see how each call turned out, add your own notes, and download everything to review or to train Alfred.</p>
+    <div class="kpis"><div class="kpi"><span class="l">Reports</span><span class="v">${idx.length}</span></div>
+      <div class="kpi"><span class="l">Since</span><span class="v" style="font-size:16px">${idx.length ? day(idx[idx.length - 1].date) : '–'}</span></div>
+      <div class="kpi"><span class="l">Calls graded ${help('Each report lists its calls (bullish or bearish on a stock). The robots check the price 1, 5 and 20 trading days later. A call is right if the stock moved its way after 5 days.')}</span><span class="v">${graded.length}</span></div>
+      <div class="kpi"><span class="l">Right after 5 days</span><span class="v ${graded.length ? (right / graded.length >= 0.5 ? 'up' : 'dn') : ''}">${graded.length ? Math.round((right / graded.length) * 100) + '%' : '–'}</span></div></div>
+    <div class="rlib">
+      <div>
+        <section class="card">
+          <div class="rbar"><b>${cur ? dlabel(cur) : 'Latest'}</b>${hitBadge(e.hit5)}<span style="margin-left:auto"></span>
+            ${prev ? `<a class="btn ghost" href="#/report/${prev.date}">‹ Older</a>` : ''}${next ? `<a class="btn ghost" href="#/report/${next.date}">Newer ›</a>` : ''}
+            ${md ? '<button class="btn ghost" id="rcopy">Copy</button><button class="btn ghost" id="rdl">Download</button>' : ''}</div>
+          <div class="md">${md ? markdown(md) : '<p class="dim">No report yet. Alfred writes one every trading day around 2:00 PM Spain time, before the New York open, and every one is kept here.</p>'}</div>
+        </section>
+        ${(e.picks || []).length ? card(`How these calls did ${help('Change from the close before the report to the close 1, 5 and 20 trading days later. Green = moved the way Alfred expected.')}`,
+          table([{ h: 'Stock', f: (p) => tk(p.t) }, { h: 'Call', f: (p) => `<span class="${/bull/i.test(p.bias) ? 'up' : /bear/i.test(p.bias) ? 'dn' : 'dim'}">${esc(p.bias || '')}</span>` },
+            { h: 'Why', f: (p) => `<span class="small">${esc(p.why || '')}</span>` },
+            ...[['r1', '1 day'], ['r5', '5 days'], ['r20', '20 days']].map(([k, h]) => ({ h, r: 1, f: (p) => (p[k] == null ? '<span class="dim">later</span>' : pct(p[k])) })),
+            { h: '', f: (p) => ('right5' in p ? (p.right5 ? '<span class="up">✓</span>' : '<span class="dn">✗</span>') : '') }], e.picks)) : ''}
+        ${cur ? card(`Your notes on this report ${help('Saved in this browser. Write what was right, wrong or missing; your notes are included when you download the reports, so you can hand them back to Alfred.')}`,
+          `<textarea id="rnote" rows="4" placeholder="What did Alfred get right or wrong? What should he look at next time?">${esc(notes[cur] || '')}</textarea><div class="dim small" id="rnsaved"></div>`) : ''}
+      </div>
+      <section class="card rside"><h3>Library</h3>
+        <div class="filters" style="margin:0 0 10px"><input type="text" id="rq" placeholder="Search titles, tickers, notes" value="${esc(rQ.q)}">
+          <select id="rt"><option value="">All stocks</option>${allT.map((t) => `<option ${rQ.t === t ? 'selected' : ''}>${esc(t)}</option>`).join('')}</select></div>
+        <div id="rlist">${listHtml()}</div>
+        <div class="rdl"><button class="btn ghost" id="rall">Download all reports</button><button class="btn ghost" id="rcsv">Download scorecard (CSV)</button></div>
+      </section>
+    </div>`;
+  const $ = (q) => el.querySelector(q);
+  const rq = $('#rq'), rt = $('#rt');
+  rq.oninput = () => { rQ.q = rq.value; $('#rlist').innerHTML = listHtml(); };
+  rt.onchange = () => { rQ.t = rt.value; $('#rlist').innerHTML = listHtml(); };
+  if ($('#rcopy')) $('#rcopy').onclick = async () => { try { await navigator.clipboard.writeText(md); $('#rcopy').textContent = 'Copied'; } catch { $('#rcopy').textContent = 'Copy failed'; } };
+  if ($('#rdl')) $('#rdl').onclick = () => download(`alfred-report-${cur}.md`, md + (notes[cur] ? `\n\n---\n## Luca's notes\n${notes[cur]}\n` : ''));
+  if ($('#rnote')) { let tm; $('#rnote').oninput = () => { clearTimeout(tm); tm = setTimeout(() => { const n = rNotes(); n[cur] = $('#rnote').value; if (!n[cur]) delete n[cur]; localStorage.setItem('tt.rnotes', JSON.stringify(n)); $('#rnsaved').textContent = 'Saved in this browser'; }, 400); }; }
+  $('#rall').onclick = async () => {
+    const b = $('#rall'); b.disabled = true; const n = rNotes(); const parts = [];
+    for (let i = 0; i < idx.length; i++) { b.textContent = `Collecting ${i + 1}/${idx.length}…`; const t = await fetchMd(idx[i].date); parts.push(`\n\n# ===== ${idx[i].date} =====\n\n${t}${n[idx[i].date] ? `\n\n## Luca's notes\n${n[idx[i].date]}` : ''}`); }
+    download(`alfred-reports-${idx[idx.length - 1]?.date || ''}-to-${idx[0]?.date || ''}.md`, `# Alfred's daily reports (${idx.length})\n` + parts.join('\n'));
+    b.disabled = false; b.textContent = 'Download all reports';
+  };
+  $('#rcsv').onclick = () => {
+    const rows = [['report_date', 'ticker', 'call', 'why', 'chg_1d_pct', 'chg_5d_pct', 'chg_20d_pct', 'right_after_5d']];
+    idx.forEach((x) => (x.picks || []).forEach((p) => rows.push([x.date, p.t, p.bias || '', (p.why || '').replace(/"/g, "'"), p.r1 ?? '', p.r5 ?? '', p.r20 ?? '', 'right5' in p ? (p.right5 ? 'yes' : 'no') : ''])));
+    download('alfred-scorecard.csv', rows.map((r) => r.map((c) => `"${c}"`).join(',')).join('\n'), 'text/csv');
+  };
+}
+
+// past calls on one stock, for the company page
+export async function pastCalls(t) {
+  const idx = await reportIndex().catch(() => []);
+  const rows = idx.flatMap((x) => (x.picks || []).filter((p) => p.t === t).map((p) => ({ ...p, date: x.date })));
+  const mentions = idx.filter((x) => (x.tickers || []).includes(t) && !(x.picks || []).some((p) => p.t === t));
+  if (!rows.length && !mentions.length) return '';
+  return card(`Alfred's past views on ${esc(t)} ${help('From the daily reports. Change = close before the report to 5 trading days later.')}`,
+    (rows.length ? table([{ h: 'Report', f: (p) => `<a href="#/report/${p.date}">${day(p.date)}</a>` }, { h: 'Call', f: (p) => `<span class="${/bull/i.test(p.bias) ? 'up' : /bear/i.test(p.bias) ? 'dn' : 'dim'}">${esc(p.bias || '')}</span>` },
+      { h: 'Why', f: (p) => `<span class="small">${esc(p.why || '')}</span>` }, { h: '5 days', r: 1, f: (p) => (p.r5 == null ? '<span class="dim">later</span>' : pct(p.r5)) },
+      { h: '', f: (p) => ('right5' in p ? (p.right5 ? '<span class="up">✓</span>' : '<span class="dn">✗</span>') : '') }], rows.slice(0, 12)) : '') +
+    (mentions.length ? `<div class="small dim" style="margin-top:8px">Also mentioned in: ${mentions.slice(0, 10).map((x) => `<a href="#/report/${x.date}">${day(x.date)}</a>`).join(', ')}</div>` : ''));
 }
 
 // tiny markdown renderer (headings, bold, italics, links, lists, tables, tickers like $NVDA)

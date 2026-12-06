@@ -4,7 +4,7 @@ import { S, allAlerts, bars, lazy, volPace } from './store.js';
 import { big, esc, help, niceName, num, pct, person, rvolCell, table, tk } from './ui.js';
 import { priceChart } from './pchart.js';
 import { barChart, fmtBig, groupBars, hbars, lineChart, ACC, DN, UP } from './charts.js';
-import { alertItem, factorTiles, groupRels, recBar } from './views.js';
+import { alertItem, factorTiles, groupRels, pastCalls, recBar } from './views.js';
 
 const card = (title, body, extra = '') => `<section class="card ${extra}">${title ? `<h3>${title}</h3>` : ''}${body}</section>`;
 const P = (v, d = 1) => (v == null || isNaN(v) ? '<span class="dim">–</span>' : `${Number(v).toFixed(d)}%`);
@@ -104,7 +104,8 @@ export async function cOverview(body, c, f) {
     <div class="cols2e">
       ${card('Connections', rels || '<div class="dim">No mapped connections yet</div>', 'tight')}
       ${card('Recent alerts', tAlerts.map((a) => alertItem(a)).join('') || '<div class="dim">None</div>', 'tight')}
-    </div>`;
+    </div><div id="pastcalls"></div>`;
+  pastCalls(c.t).then((h) => { const el = body.querySelector('#pastcalls'); if (el) el.innerHTML = h; });
   priceChart(body.querySelector('#pchart'), c.t);
   vsSector(c).then((h) => { const el = body.querySelector('#vssector'); if (el) el.innerHTML = h; });
   wiki(pr.name ? (c.name || pr.name) : c.name).then((w) => {
@@ -439,16 +440,17 @@ export async function congressPage(el, who) {
 export async function insidersPage(el) {
   let d;
   try { d = await lazy('insmkt', 'insiders_market.json'); } catch { el.innerHTML = '<h2>Insider trades</h2><div class="card"><p class="dim">Appears after the next daily data run.</p></div>'; return; }
-  let tab = sessionStorage.getItem('tt.ins') || 'buys';
+  let tab = sessionStorage.getItem('tt.ins') || 'buys', per = +(sessionStorage.getItem('tt.insper') || 30);
   const draw = () => {
-    sessionStorage.setItem('tt.ins', tab);
-    const tx = (d.txns || []).map((x) => (/^(NONE|N\/?A|-+)$/i.test(x.t || '') ? { ...x, t: '' } : x));
+    sessionStorage.setItem('tt.ins', tab); sessionStorage.setItem('tt.insper', per);
+    const cutP = new Date(Date.now() - per * 864e5).toISOString().slice(0, 10);
+    const tx = (d.txns || []).filter((x) => (x.filed || '') >= cutP).map((x) => (/^(NONE|N\/?A|-+)$/i.test(x.t || '') ? { ...x, t: '' } : x));
     const buys = tx.filter((x) => x.code === 'P').sort((a, b) => b.value - a.value);
     const sells = tx.filter((x) => x.code === 'S' && !x.plan).sort((a, b) => b.value - a.value);
     const mine = tx.filter((x) => S.byT[x.t]);
     const byT = (arr) => { const m = {}; for (const x of arr) { const k = x.t || x.co || '?'; const o = m[k] || (m[k] = { label: x.t || (x.co || '?').slice(0, 14), sub: (x.co || '').slice(0, 26), v: 0, href: S.byT[x.t] ? `#/c/${x.t}` : null }); o.v += x.value; } return Object.values(m).sort((a, b) => b.v - a.v).slice(0, 12); };
     const days = {}; for (const x of tx) { const k = x.filed; const o = days[k] || (days[k] = { b: 0, s: 0 }); if (x.code === 'P') o.b += x.value; else o.s += x.value; }
-    const dk = Object.keys(days).sort().slice(-20);
+    const dk = Object.keys(days).sort().slice(-40);
     const cols = [{ h: 'Filed', f: (x) => day(x.filed) }, { h: 'Stock', f: (x) => (S.byT[x.t] ? tk(x.t) : `<b>${esc(x.t)}</b>`) + ` <span class="dim small">${esc((x.co || '').slice(0, 28))}</span>` },
       { h: 'Insider', f: (x) => `${esc(x.who || '')} <span class="dim small">${esc(x.role || '')}</span>` },
       { h: 'Type', f: (x) => `<span class="${x.code === 'P' ? 'up' : 'dn'}">${x.code === 'P' ? 'Buy' : 'Sell'}</span>${x.plan ? ' <span class="pill">planned</span>' : ''}` },
@@ -456,7 +458,8 @@ export async function insidersPage(el) {
       { h: 'Stake change', r: 1, f: (x) => x.after ? pct((x.code === 'P' ? 1 : -1) * x.shares / Math.max(1, x.after - (x.code === 'P' ? x.shares : -x.shares)) * 100, 0) : '' },
       { h: '', f: (x) => `<a href="${esc(x.url)}" target="_blank" rel="noopener">SEC ↗</a>` }];
     const lists = { buys: ['Biggest open-market buys', buys], clusters: null, sells: ['Biggest unplanned sales', sells], mine: ['Your 40 stocks', mine], all: ['Everything', tx] };
-    el.innerHTML = `<h2>Insider trades</h2><p class="lede">Every open-market buy and sale that company insiders filed with the SEC in the last 30 days, across all US-listed companies. Buys matter most: insiders buy for one reason.</p>
+    el.innerHTML = `<h2>Insider trades</h2><p class="lede">Every open-market buy and sale that company insiders filed with the SEC, across all US-listed companies (kept 4 months). Buys matter most: insiders buy for one reason.</p>
+      <div class="filters"><div class="seg2">${[[7, '7 days'], [30, '30 days'], [120, '4 months']].map(([k, l]) => `<button data-per="${k}" class="${per === k ? 'on' : ''}">${l}</button>`).join('')}</div><span class="dim">${tx.length.toLocaleString()} trades</span></div>
       <div class="kpis"><div class="kpi"><span class="l">Insider buys</span><span class="v up">${buys.length}</span></div><div class="kpi"><span class="l">$ bought</span><span class="v up">${big(buys.reduce((s, x) => s + x.value, 0), '$')}</span></div>
         <div class="kpi"><span class="l">Insider sales</span><span class="v dn">${tx.filter((x) => x.code === 'S').length}</span></div><div class="kpi"><span class="l">$ sold</span><span class="v dn">${big(tx.filter((x) => x.code === 'S').reduce((s, x) => s + x.value, 0), '$')}</span></div>
         <div class="kpi"><span class="l">Cluster buys ${help('3 or more different insiders buying the same stock: one of the strongest insider signals')}</span><span class="v">${(d.clusters || []).length}</span></div></div>
@@ -467,6 +470,7 @@ export async function insidersPage(el) {
         : card(lists[tab][0], `<div class="scrollx">${table(cols, lists[tab][1].slice(0, 300))}</div>`)}
       <p class="dim small">Source: SEC Form 4 filings (daily index). Updated ${esc(d.generated || '')}. "Planned" = 10b5-1 plan, scheduled in advance.</p>`;
     el.querySelector('.tabs').onclick = (e) => { const a = e.target.closest('a[data-k]'); if (a) { tab = a.dataset.k; draw(); } };
+    el.querySelectorAll('[data-per]').forEach((b) => (b.onclick = () => { per = +b.dataset.per; draw(); }));
   };
   draw();
 }

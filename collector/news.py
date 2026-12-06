@@ -33,6 +33,10 @@ def fh(path, **params):
     return get(f"{FH}/{path}", params=params, host_gap=1.05)
 
 
+NEWS_KEEP_DAYS = 180          # company news kept for Alfred's context (6 months)
+NEWS_KEEP_PER_STOCK = 400
+MARKET_NEWS_KEEP_DAYS = 60
+
 ALIASES = {"GOOGL": ["google", "alphabet", "waymo", "youtube"], "META": ["meta", "facebook", "instagram", "zuckerberg"],
            "BRK.B": ["berkshire", "buffett"], "TSLA": ["tesla", "musk"], "AMZN": ["amazon", "aws"], "MSFT": ["microsoft", "azure", "openai"],
            "AAPL": ["apple", "iphone"], "NVDA": ["nvidia", "jensen huang"], "LLY": ["lilly"], "UNH": ["unitedhealth", "optum"],
@@ -63,6 +67,7 @@ def run(weekly=False, full=False):
     errors = {}
     news = cache_get("news", {})
     frm, to = (today() - dt.timedelta(days=7)).isoformat(), today().isoformat()
+    cut_ts = (dt.datetime.now(dt.timezone.utc) - dt.timedelta(days=NEWS_KEEP_DAYS)).timestamp()
     for t, cname, _ in WATCHLIST:
         print("  ", t, end=" ", flush=True)
         try:
@@ -79,15 +84,21 @@ def run(weekly=False, full=False):
                             "url": it.get("url"), "summary": (it.get("summary") or "")[:300],
                             "related": it.get("related"),
                             "sent": sentiment(f"{it.get('headline')} {it.get('summary')}")})
-            news[t] = out[:60]
+            # keep history: merge with what we already had (6 months, up to 400 stories per stock)
+            old = [x for x in news.get(t, []) if (x.get("ts") or 0) >= cut_ts and (x.get("headline") or "")[:80] not in seen and _about(x, t, cname)]
+            news[t] = sorted(out + old, key=lambda x: -(x.get("ts") or 0))[:NEWS_KEEP_PER_STOCK]
         except Exception as e:
             errors[t] = str(e)[:150]
     cache_put("news", news)
     try:
         gen = fh("news", category="general")
-        cache_put("market_news", [{"ts": i.get("datetime"), "headline": i.get("headline"), "source": i.get("source"),
-                                   "url": i.get("url"), "sent": sentiment(i.get("headline", "") + " " + i.get("summary", ""))}
-                                  for i in gen if _markety(i)][:60])
+        fresh = [{"ts": i.get("datetime"), "headline": i.get("headline"), "source": i.get("source"),
+                  "url": i.get("url"), "sent": sentiment(i.get("headline", "") + " " + i.get("summary", ""))}
+                 for i in gen if _markety(i)]
+        keys = {(x["headline"] or "")[:80] for x in fresh}
+        mcut = (dt.datetime.now(dt.timezone.utc) - dt.timedelta(days=MARKET_NEWS_KEEP_DAYS)).timestamp()
+        older = [x for x in cache_get("market_news", []) if (x.get("ts") or 0) >= mcut and (x.get("headline") or "")[:80] not in keys and _markety(x)]
+        cache_put("market_news", sorted(fresh + older, key=lambda x: -(x.get("ts") or 0))[:600])
     except Exception as e:
         errors["_general"] = str(e)[:150]
     try:

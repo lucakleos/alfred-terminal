@@ -25,7 +25,7 @@ const ICON = {
   doc: '<path d="M6 3h9l4 4v14H6z"/><path d="M14 3v5h5M9 13h7M9 17h7"/>', tools: '<path d="M14 6l4 4-8 8H6v-4z"/>', gear: '<circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M5 19l2-2M17 7l2-2"/>',
   help: '<circle cx="12" cy="12" r="9"/><path d="M9.5 9a2.5 2.5 0 1 1 3.5 2.3c-.8.4-1 1-1 1.7M12 17h.01"/>',
 };
-const NAV = [['Trading', [['#/', 'Today', 'today'], ['#/watchlist', 'Watchlist', 'list'], ['#/heat', 'Heatmap', 'heat'], ['#/volume', 'Volume', 'vol'], ['#/alerts', 'Alerts', 'bell'], ['#/report', 'Daily report', 'doc']]],
+const NAV = [['Trading', [['#/', 'Today', 'today'], ['#/watchlist', 'Watchlist', 'list'], ['#/heat', 'Heatmap', 'heat'], ['#/volume', 'Volume', 'vol'], ['#/alerts', 'Alerts', 'bell'], ['#/report', 'Reports', 'doc']]],
   ['Macro', [['#/markets', 'Markets', 'markets'], ['#/economy', 'Economy', 'globe'], ['#/sectors', 'Sectors', 'sectors'], ['#/screener', 'Screener', 'screen']]],
   ['Research', [['#/insiders', 'Insider trades', 'ins'], ['#/congress', 'Congress trades', 'cap'], ['#/net', 'Connections', 'net'], ['#/people', 'People', 'people'], ['#/corr', 'Correlations', 'corr'], ['#/news', 'News', 'news'], ['#/checks', 'Checks', 'check']]],
   ['', [['#/tools', 'Tools', 'tools'], ['#/settings', 'Settings', 'gear'], ['#/help', 'Help', 'help']]]];
@@ -131,13 +131,15 @@ function liveTick() {
 // ---------------------------------------------------------------- alerts panel (right)
 let alertFilter = 'all';
 function renderAlerts() {
-  const list = allAlerts();
+  // the side panel shows the last 7 days; the Alerts page has the full 4-month history
+  const cut7 = new Date(Date.now() - 7 * 864e5).toISOString();
+  const list = allAlerts().filter((a) => (a.ts || '') >= cut7);
   const read = seen();
   const kinds = [['all', 'All'], ['high', 'Important'], ['live', 'Live'], ['insider', 'Insiders'], ['filing', 'Filings'], ['price', 'Price/vol'], ['macro', 'Macro']];
   const f = list.filter((a) => alertFilter === 'all' || (alertFilter === 'high' ? a.sev === 'high' : alertFilter === 'price' ? ['price', 'volume', 'setup', 'live'].includes(a.kind) : a.kind === alertFilter));
   const unread = list.filter((a) => !read[a.id]).length;
   $('#alertcount').textContent = unread || '';
-  $('#alerts').innerHTML = `<div class="al-head"><span>${unread} unread</span><a href="#/alerts" class="small">See all</a></div>
+  $('#alerts').innerHTML = `<div class="al-head"><span>${unread} unread · 7 days</span><a href="#/alerts" class="small">All 4 months</a></div>
     <div class="chips">${kinds.map(([k, l]) => `<button data-k="${k}" class="${k === alertFilter ? 'on' : ''}">${l}</button>`).join('')}</div>
     <div class="al-list">${f.slice(0, 120).map((a) => V.alertItem(a, read)).join('') || '<div class="dim pad">Nothing yet.</div>'}</div>
     <div class="al-foot"><button id="markall">Mark all as read</button></div>`;

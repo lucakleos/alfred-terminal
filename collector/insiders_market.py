@@ -10,7 +10,7 @@ from common import cache_get, cache_put, iso, sec_get, today
 from sec import parse_ownership_xml
 
 MAX_PER_RUN = 900
-KEEP_DAYS = 30
+KEEP_DAYS = 120  # market-wide insider trades kept 4 months
 
 
 def _index(d):
@@ -73,12 +73,13 @@ def run():
                              "url": f"https://www.sec.gov/Archives/{path}"})
     cut = (today() - dt.timedelta(days=KEEP_DAYS)).isoformat()
     txns = [x for x in txns if (x["filed"] or "") >= cut]
-    # cluster buys: 3+ different insiders buying the same stock in the window
+    # cluster buys: 3+ different insiders buying the same stock within 30 days
     buyers = {}
+    cut30 = (today() - dt.timedelta(days=30)).isoformat()
     for x in txns:
-        if x["code"] == "P":
+        if x["code"] == "P" and (x["filed"] or "") >= cut30:
             buyers.setdefault(x["t"], set()).add(x["cik"])
-    clusters = sorted([{"t": t, "buyers": len(c), "value": sum(x["value"] for x in txns if x["t"] == t and x["code"] == "P"),
+    clusters = sorted([{"t": t, "buyers": len(c), "value": sum(x["value"] for x in txns if x["t"] == t and x["code"] == "P" and (x["filed"] or "") >= cut30),
                         "co": next(x["co"] for x in txns if x["t"] == t)} for t, c in buyers.items() if len(c) >= 3 and t],
                       key=lambda x: -x["value"])
     cache_put("market_insiders", {"generated": iso(), "done": sorted(done)[-20000:], "txns": sorted(txns, key=lambda x: x["filed"], reverse=True),
