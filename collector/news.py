@@ -56,9 +56,16 @@ MARKET_WORDS = re.compile(r"stock|market|shares|wall street|fed\b|federal reserv
                           r"profit|deal|merger|acqui|chip|semiconductor|\bai\b|tech|ceo|company|companies|sec\b|fund|yield|recession|consumer|retail", re.I)
 
 
+# personal-finance columns and life stories ("I told my cousin...", "My husband and I...") are not market news
+PERSONAL = re.compile(r"^(i|i'm|i've|my|we|we're|should i|can i|how do i|dear)\b|\bmy (husband|wife|cousin|mother|father|mom|dad|son|daughter|parents|brother|sister|boyfriend|girlfriend|partner)\b|\bunclaimed\b|\bretire(ment)? (at|early)\b", re.I)
+
+
 def _markety(i):
     """The 'general' feed mixes in world news (wars, crime). Keep business and market stories only."""
-    return bool(MARKET_WORDS.search(f"{i.get('headline') or ''} {i.get('summary') or ''}"))
+    h = (i.get("headline") or "").strip()
+    if PERSONAL.search(h):
+        return False
+    return bool(MARKET_WORDS.search(f"{h} {i.get('summary') or ''}"))
 
 
 def run(weekly=False, full=False):
