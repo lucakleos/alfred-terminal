@@ -267,7 +267,7 @@ export function wrapTables(root) {
     // freeze the first column when it is a short label (a ticker, a name); measured when visible, else judged by its text
     const firsts = [...tbl.querySelectorAll('tbody tr td:first-child')].slice(0, 30);
     const fw = firsts[0] ? firsts[0].getBoundingClientRect().width : 0;
-    const short = fw ? fw <= Math.min(190, Math.max(box.clientWidth, 300) * 0.42) : firsts.length && Math.max(...firsts.map((td) => td.textContent.trim().length)) <= 24;
+    const short = fw ? fw <= (innerWidth <= 760 ? Math.max(box.clientWidth, 300) * 0.52 : Math.min(190, Math.max(box.clientWidth, 300) * 0.42)) : firsts.length && Math.max(...firsts.map((td) => td.textContent.trim().length)) <= 24;
     if (short && !tbl.classList.contains('nofreeze')) wrap.classList.add('frz');
     const nRows = tbl.tBodies[0]?.rows.length || 0;
     if (nRows > 22 && innerWidth > 760 && tbl.tHead) wrap.classList.add('tall');

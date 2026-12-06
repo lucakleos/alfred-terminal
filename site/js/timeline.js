@@ -339,7 +339,7 @@ export async function comingPage(el) {
       <p class="lede">What is fixed, what is likely and what might happen, with the estimate, the previous number and what usually happens to prices on such days.</p>
       ${next ? `<div class="ev-next"><span class="dim small">Next big event</span><b>${esc(next.title)}</b><span>${dayHead(next.date)} · ${nc.ny} New York · ${nc.es} Spain</span><span class="cd">${until(next.ts * 1000)}</span></div>` : ''}
       <section class="card tight"><h3>Two weeks at a glance ${help('One box per trading day. Brighter boxes have more high-impact events (bold). Click a day to jump to its details below.')}</h3>${weekStrip(ev)}</section>
-      <div class="ev-legend2">${Object.values(CERT).map(([l, c2, t]) => `<span><span class="cb ${c2}">${l}</span> <span class="dim small">${t}</span></span>`).join('')}</div>
+      <details class="ev-legend"><summary>What <span class="cb c-sch">✓ Scheduled</span> <span class="cb c-exp">≈ Expected</span> <span class="cb c-pos">? Possible</span> mean</summary><div class="ev-legend2">${Object.values(CERT).map(([l, c2, t]) => `<span><span class="cb ${c2}">${l}</span> <span class="dim small">${t}</span></span>`).join('')}</div></details>
       <div class="ev-bar">
         <div class="seg2">${C_RANGE.map(([k, l]) => chip('r', k, l, cq.range)).join('')}</div>
         <div class="chips flat">${C_KIND.map(([k, l]) => chip('k', k, l, cq.kind)).join('')}</div>

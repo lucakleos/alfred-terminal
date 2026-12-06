@@ -106,11 +106,11 @@ async function preTrade(c, f) {
   const mine = evs.find((e) => (e.tickers || []).includes(t));
   const nx = x.earn?.next;
   if (nx?.date && (!mine || nx.date <= mine.date) && nx.k) rows.push([nx.k <= 3 ? 'warn' : nx.k <= 10 ? 'watch' : 'ok', 'Earnings', `${esc(dayName(nx.date, { year: false }))}${/after|amc/i.test(nx.when || '') ? ' after the close' : /before|bmo/i.test(nx.when || '') ? ' before the open' : ''}${nx.est ? ' <span class="dim">(estimated)</span>' : ''} · ${nx.k === 1 ? '<b class="warm">reacts next session</b>' : `${nx.k} sessions away`}${x.earn?.summ?.medAbs ? ` · usual reaction ±${num(x.earn.summ.medAbs * 100, 1)}%` : ''}`]);
-  else if (mine) rows.push([mine.date <= soon ? 'warn' : 'watch', 'Next event', `<a href="#/coming">${esc(mine.title)}</a> · ${esc(dayName(mine.date, { year: false }))}${mine.nyTime ? ` · ${bothWall(mine.date, mine.nyTime)}` : ''}`]);
+  else if (mine) rows.push([mine.date <= soon ? 'warn' : 'watch', 'Next event', `<a href="#/calendar">${esc(mine.title)}</a> · ${esc(dayName(mine.date, { year: false }))}${mine.nyTime ? ` · ${bothWall(mine.date, mine.nyTime)}` : ''}`]);
   const mkt = evs.filter((e) => e.impact === 'high' && e.date <= soon && !(e.tickers || []).length).slice(0, 3);
-  rows.push([mkt.length ? 'watch' : 'ok', 'Market events', mkt.length ? mkt.map((e) => `<a href="#/coming">${esc(e.title.replace(/\s*\(.*?\)\s*$/, ''))}</a> <span class="dim">${e.nyTime ? bothWall(e.date, e.nyTime) : esc(dayName(e.date, { year: false }))}</span>`).join(' · ') : 'No high-impact data or Fed events in the next 3 sessions']);
+  rows.push([mkt.length ? 'watch' : 'ok', 'Market events', mkt.length ? mkt.map((e) => `<a href="#/calendar">${esc(e.title.replace(/\s*\(.*?\)\s*$/, ''))}</a> <span class="dim">${e.nyTime ? bothWall(e.date, e.nyTime) : esc(dayName(e.date, { year: false }))}</span>`).join(' · ') : 'No high-impact data or Fed events in the next 3 sessions']);
   const idx = evs.filter((e) => /rebalance|reconstitution|witching|options expiry/i.test(e.title) && e.date <= sessionsAhead(sess, 5))[0];
-  if (idx) rows.push(['watch', 'Busy close', `<a href="#/coming">${esc(idx.title)}</a> · ${esc(dayName(idx.date, { year: false }))}: expect heavy volume at 16:00 NY / 22:00 Spain`]);
+  if (idx) rows.push(['watch', 'Busy close', `<a href="#/calendar">${esc(idx.title)}</a> · ${esc(dayName(idx.date, { year: false }))}: expect heavy volume at 16:00 NY / 22:00 Spain`]);
   // 2) how much it normally moves
   if (f?.atrPct != null || x.range?.move != null) rows.push([(x.range?.pctile || 0) >= 0.8 ? 'watch' : 'ok', 'Normal move', `${x.range?.move != null ? `next session ±${num(x.range.move * 100, 1)}% open to close${x.range.word ? ` (${esc(x.range.word)})` : ''}` : ''}${f?.atrPct != null ? ` · daily range (ATR 14) ${num(f.atr, 2)} = ${num(f.atrPct, 1)}% of price` : ''} · <a href="#/tools">size the position</a>`]);
   // 3) what moves with it
@@ -118,7 +118,7 @@ async function preTrade(c, f) {
   if (i >= 0) {
     const row = cor.matrix[i], pairs = o.map((u, j) => [u, row[j]]).filter(([u]) => u !== t && u !== 'SPY' && u !== 'QQQ').sort((a, b) => b[1] - a[1]).slice(0, 3);
     const spy = row[o.indexOf('SPY')], qqq = row[o.indexOf('QQQ')];
-    rows.push(['ok', 'Moves with', `${pairs.map(([u, r]) => `${tk(u)} <span class="dim">${num(r, 2)}</span>`).join(' · ')}${spy != null ? ` · S&P 500 <span class="dim">${num(spy, 2)}</span>` : ''}${qqq != null ? ` · Nasdaq 100 <span class="dim">${num(qqq, 2)}</span>` : ''} <a href="#/correlations" class="dim small">(60 days)</a>`]);
+    rows.push(['ok', 'Moves with', `${pairs.map(([u, r]) => `${tk(u)} <span class="dim">${num(r, 2)}</span>`).join(' · ')}${spy != null ? ` · S&P 500 <span class="dim">${num(spy, 2)}</span>` : ''}${qqq != null ? ` · Nasdaq 100 <span class="dim">${num(qqq, 2)}</span>` : ''} <a href="#/corr" class="dim small">(60 days)</a>`]);
   }
   // 4) fresh primary-source filings (company's own SEC filings, last 5 days)
   const cut = (d) => { const z = new Date(d + 'T12:00:00Z'); z.setUTCDate(z.getUTCDate() - 5); return z.toISOString().slice(0, 10); };
