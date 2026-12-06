@@ -313,9 +313,57 @@ const RATIOS = [
 
 let finState = { per: 'annual', stmt: 'is', pick: 'revenue', pct: true };
 
+// ---------------------------------------------------------------- 10-minute earnings check (Financials tab)
+// The latest quarter in SEC data against the same quarter a year earlier: the few numbers worth checking after a report.
+async function earnCheck(c) {
+  const q = (c.financials?.quarterly || []).filter((x) => x.revenue != null);
+  if (q.length < 5) return '';
+  const L = q[q.length - 1], Y = q[q.length - 5], P0 = q[q.length - 2];
+  const chg = (a, b) => (a != null && b ? ((a - b) / Math.abs(b)) * 100 : null);
+  const mg = (x, k) => (x[k] != null && x.revenue ? (x[k] / x.revenue) * 100 : null);
+  const sg = (v, d = 1) => (v == null ? '–' : `<span class="${v >= 0 ? 'up' : 'dn'}">${v >= 0 ? '+' : ''}${num(v, d)}%</span>`);
+  const pp = (v) => (v == null ? '–' : `<span class="${v >= 0 ? 'up' : 'dn'}">${v >= 0 ? '+' : ''}${num(v, 1)} pts</span>`);
+  const rows = [];
+  const eh = (c.earningsHist || [])[0];
+  if (eh?.actual != null) {
+    const s2 = eh.surprisePercent;
+    rows.push([s2 >= 0 ? 'good' : 'warn', 'EPS vs expected', `Q${eh.quarter} ${eh.year}: <b>${num(eh.actual, 2)}</b> vs ${num(eh.estimate, 2)} expected · ${s2 >= 0 ? `<span class="up">beat ${num(s2, 1)}%</span>` : `<span class="dn">missed ${num(-s2, 1)}%</span>`}`]);
+  }
+  const ry = chg(L.revenue, Y.revenue), rq = chg(L.revenue, P0.revenue), ry0 = q.length >= 6 ? chg(P0.revenue, q[q.length - 6].revenue) : null;
+  rows.push([ry == null ? 'ok' : ry < 0 ? 'warn' : ry0 != null && ry < ry0 - 5 ? 'watch' : 'good', 'Sales growth', `${sg(ry)} vs a year ago · ${sg(rq)} vs the quarter before${ry0 != null ? ` · <span class="dim">previous quarter grew ${num(ry0, 1)}% a year</span>` : ''}`]);
+  const gmL = mg(L, 'grossProfit'), gmY = mg(Y, 'grossProfit'), omL = mg(L, 'operatingIncome'), omY = mg(Y, 'operatingIncome');
+  if (gmL != null) rows.push([gmY != null && gmL < gmY - 2 ? 'watch' : 'ok', 'Gross margin', `${num(gmL, 1)}% · ${pp(gmY != null ? gmL - gmY : null)} vs a year ago`]);
+  if (omL != null) rows.push([omY != null && omL < omY - 3 ? 'watch' : omL < 0 ? 'warn' : 'ok', 'Operating margin', `${num(omL, 1)}% · ${pp(omY != null ? omL - omY : null)} vs a year ago`]);
+  const iy = chg(L.inventory, Y.inventory), ay = chg(L.receivables, Y.receivables);
+  if (iy != null || ay != null) {
+    const flag = ry != null && ((iy != null && iy > ry + 15) || (ay != null && ay > ry + 15));
+    rows.push([flag ? 'watch' : 'ok', 'Stock & unpaid bills', `inventory ${sg(iy, 0)} · receivables ${sg(ay, 0)} vs sales ${sg(ry, 0)} a year${flag ? ' <span class="warm">(growing faster than sales)</span>' : ''}`]);
+  }
+  const lastCF = [...q].reverse().find((x) => x.opCashFlow != null && x.netIncome != null);
+  if (lastCF) {
+    const fcf = lastCF.opCashFlow - (lastCF.capex || 0), r = lastCF.netIncome ? lastCF.opCashFlow / lastCF.netIncome : null;
+    rows.push([r != null && r < 0.8 && lastCF.netIncome > 0 ? 'watch' : 'ok', 'Cash vs profit', `cash from operations ${big(lastCF.opCashFlow, '$')} vs profit ${big(lastCF.netIncome, '$')}${r != null ? ` (${num(r, 2)}×)` : ''} · free cash flow ${big(fcf, '$')} <span class="dim">(${esc(qLabel(lastCF.end))})</span>`]);
+  }
+  const sh = chg(L.sharesDiluted, Y.sharesDiluted);
+  if (sh != null) rows.push([sh > 2 ? 'watch' : 'ok', 'Share count', `${sg(sh)} in a year ${sh > 2 ? '<span class="warm">(dilution: each share owns less)</span>' : sh < -0.5 ? '<span class="dim">(buybacks)</span>' : ''}`]);
+  const cashT = (L.cash || 0) + (L.shortInvest || 0), debt = (L.shortDebt || 0) + (L.longTermDebt || 0);
+  if (cashT || debt) rows.push([debt > cashT * 3 ? 'watch' : 'ok', 'Cash vs debt', `cash and short-term investments ${big(cashT, '$')} · debt ${big(debt, '$')}`]);
+  try {
+    const o = await lazy(`ol_${c.t}`, `outlook/${safe(c.t)}.json`), r = [...(o?.earnings?.rows || [])].sort((a, b) => (b.d || '').localeCompare(a.d || ''))[0];
+    if (r) rows.push([Math.abs(r.day) >= 0.05 ? 'watch' : 'ok', 'Price reaction', `${esc(dayName(r.d, { year: false }))}: ${pct(r.day * 100, 1)} (opened ${pct(r.gap * 100, 1)})${r.vol ? ` on ${num(r.vol, 1)}× normal volume` : ''}`]);
+  } catch { /* no reaction history */ }
+  const rep = (c.filings || []).find((g) => /^10-[QK]$/.test(g.form));
+  const behind = eh?.period && (new Date(eh.period) - new Date(L.end)) / 864e5 > 45;
+  return `<section class="card tight pretrade"><h3>10-minute earnings check <span class="small dim" style="text-transform:none;letter-spacing:0">quarter ending ${esc(dayName(L.end))} vs a year earlier</span> ${help('The handful of numbers worth checking after a report, from the company\'s own SEC filings: did it beat, is growth speeding up or slowing, are margins holding, is cash coming in like the profits say, are shares being diluted. Yellow = worth a look.')}</h3>
+    ${behind ? `<p class="small warm" style="margin:0 0 6px">The newest report is not in the SEC numbers yet${(c.filings || []).some((g) => /^NT 10-/.test(g.form)) ? ' (the company filed a late-filing notice)' : ''}; the lines below use the last quarter that is.</p>` : ''}
+    <div class="pt-list">${rows.map(([k, l, v]) => `<div class="pt-row"><i class="pt-dot ${k}"></i><span class="pt-l">${l}</span><span class="pt-v">${v}</span></div>`).join('')}</div>
+    ${rep ? `<p class="small dim" style="margin:8px 0 0">Source: <a href="${esc(rep.url)}" target="_blank" rel="noopener">${esc(rep.form)} filed ${esc(dayName(rep.date, { year: true }))} ↗</a></p>` : ''}</section>`;
+}
+
 export async function cFin(body, c) {
   const fin = c.financials || {};
   if (!(fin.quarterly || []).length && !(fin.annual || []).length) { body.innerHTML = '<div class="dim pad">No XBRL financial data from the SEC yet.</div>'; return; }
+  const ECK = { html: await earnCheck(c).catch(() => '') };
   const draw = () => {
     const raw = finState.per === 'annual' ? (fin.annual || []).slice(-5) : (fin.quarterly || []).slice(-8);
     const all = (finState.per === 'annual' ? fin.annual : fin.quarterly) || [];
@@ -364,7 +412,7 @@ export async function cFin(body, c) {
     };
     const pickDef = [...IS, ...BS, ...CF].find((r) => r[0] === finState.pick) || IS[1];
     const chartVals = P_.map((p) => p[finState.pick]);
-    body.innerHTML = `<div class="filters">
+    body.innerHTML = `<div id="echeck">${ECK.html || ''}</div><div class="filters">
         <div class="seg2" id="fper"><button data-v="annual" class="${finState.per === 'annual' ? 'on' : ''}">Annual</button><button data-v="quarterly" class="${finState.per === 'quarterly' ? 'on' : ''}">Quarterly</button></div>
         <div class="seg2" id="fstmt">${Object.entries(titles).map(([k, l]) => `<button data-v="${k}" class="${finState.stmt === k ? 'on' : ''}">${l}</button>`).join('')}</div>
         <button class="tgl ${finState.pct ? 'on' : ''}" id="fpct">Show margins</button>
