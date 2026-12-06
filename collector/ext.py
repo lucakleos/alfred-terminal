@@ -154,7 +154,7 @@ def cluster(items, theme_fn, keep_days=14, max_out=700):
                 hit = s
                 break
         lvl, why, tier = trust(it["pub"], it["title"])
-        src = {"pub": it["pub"] or "unknown", "url": it["url"], "ts": it["ts"], "tier": tier, "title": it["title"]}
+        src = {"pub": re.sub(r"^https?://(www\.)?|/+$", "", it["pub"] or "") or "unknown", "url": it["url"], "ts": it["ts"], "tier": tier, "title": it["title"]}
         if hit:
             if all(x["pub"] != src["pub"] for x in hit["sources"]):
                 hit["sources"].append(src)
