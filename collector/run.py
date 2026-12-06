@@ -39,6 +39,7 @@ def main(mode):
         sample.make()
         import sample_macro
         step("world", sample_macro.make)
+        sample_macro.sample_intraday()
         for s in ("prices", "sec", "news", "macro", "politics", "universe"):
             sources[s] = {"ok": iso(), "tried": iso(), "errors": {}}
     else:
@@ -49,13 +50,19 @@ def main(mode):
         import sec
         step("prices", prices.run)
         step("sec", lambda: sec.run(full=(mode != "intraday")))
-        step("news", lambda: news.run(weekly=(mode == "weekly")))
+        import intraday
+        step("intraday", intraday.run)
+        step("news", lambda: news.run(weekly=(mode == "weekly"), full=(mode != "intraday")))
         if mode in ("daily", "weekly"):
             step("macro", macro.run)
             import universe
             import world
             step("universe", universe.run)
             step("world", world.run)
+            import congress
+            import insiders_market
+            step("insiders_market", insiders_market.run)
+            step("congress", congress.run)
         if mode == "weekly":
             step("politics", politics.run)
 

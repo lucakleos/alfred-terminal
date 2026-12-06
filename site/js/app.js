@@ -10,6 +10,9 @@ const $ = (s) => document.querySelector(s);
 
 // ---------------------------------------------------------------- side navigation
 const ICON = {
+  vol: '<path d="M5 20V12M10 20V6M15 20v-9M20 20V9"/>',
+  ins: '<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.8-3.6 3.4-5.5 6.5-5.5s5.7 1.9 6.5 5.5M17 7v6M14 10h6"/>',
+  cap: '<path d="M3 21h18M5 21V11M9.5 21V11M14.5 21V11M19 21V11M2 11h20L12 4z"/>',
   today: '<path d="M3 12l9-8 9 8"/><path d="M5 10v10h14V10"/>', list: '<path d="M8 6h13M8 12h13M8 18h13"/><circle cx="4" cy="6" r="1"/><circle cx="4" cy="12" r="1"/><circle cx="4" cy="18" r="1"/>',
   heat: '<rect x="3" y="3" width="8" height="8" rx="2"/><rect x="13" y="3" width="8" height="8" rx="2"/><rect x="3" y="13" width="8" height="8" rx="2"/><rect x="13" y="13" width="8" height="8" rx="2"/>',
   markets: '<path d="M3 17l6-6 4 4 8-8"/><path d="M15 7h6v6"/>', globe: '<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/>',
@@ -21,9 +24,9 @@ const ICON = {
   doc: '<path d="M6 3h9l4 4v14H6z"/><path d="M14 3v5h5M9 13h7M9 17h7"/>', tools: '<path d="M14 6l4 4-8 8H6v-4z"/>', gear: '<circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M5 19l2-2M17 7l2-2"/>',
   help: '<circle cx="12" cy="12" r="9"/><path d="M9.5 9a2.5 2.5 0 1 1 3.5 2.3c-.8.4-1 1-1 1.7M12 17h.01"/>',
 };
-const NAV = [['Trading', [['#/', 'Today', 'today'], ['#/watchlist', 'Watchlist', 'list'], ['#/heat', 'Heatmap', 'heat'], ['#/alerts', 'Alerts', 'bell'], ['#/report', 'Daily report', 'doc']]],
+const NAV = [['Trading', [['#/', 'Today', 'today'], ['#/watchlist', 'Watchlist', 'list'], ['#/heat', 'Heatmap', 'heat'], ['#/volume', 'Volume', 'vol'], ['#/alerts', 'Alerts', 'bell'], ['#/report', 'Daily report', 'doc']]],
   ['Macro', [['#/markets', 'Markets', 'markets'], ['#/economy', 'Economy', 'globe'], ['#/sectors', 'Sectors', 'sectors'], ['#/screener', 'Screener', 'screen']]],
-  ['Research', [['#/net', 'Connections', 'net'], ['#/people', 'People', 'people'], ['#/corr', 'Correlations', 'corr'], ['#/news', 'News', 'news'], ['#/checks', 'Checks', 'check']]],
+  ['Research', [['#/insiders', 'Insider trades', 'ins'], ['#/congress', 'Congress trades', 'cap'], ['#/net', 'Connections', 'net'], ['#/people', 'People', 'people'], ['#/corr', 'Correlations', 'corr'], ['#/news', 'News', 'news'], ['#/checks', 'Checks', 'check']]],
   ['', [['#/tools', 'Tools', 'tools'], ['#/settings', 'Settings', 'gear'], ['#/help', 'Help', 'help']]]];
 function renderNav() {
   const cur = location.hash || '#/';
@@ -37,8 +40,8 @@ const GLOBAL = { HOME: '#/', H: '#/', CORR: '#/corr', NET: '#/net', MAP: '#/net'
   ALRT: '#/alerts', ALERTS: '#/alerts', CHK: '#/checks', CHECKS: '#/checks', RPT: '#/report', REPORT: '#/report',
   SET: '#/settings', SETTINGS: '#/settings', HELP: '#/help', OPP: '#/', HEAT: '#/heat', PPL: '#/people',
   MKT: '#/markets', MARKETS: '#/markets', WEI: '#/markets', ECON: '#/economy', COUNTRY: '#/economy/countries', SECT: '#/sectors', SECTORS: '#/sectors',
-  SCRN: '#/screener', EQS: '#/screener', WL: '#/watchlist', TOOLS: '#/tools', SIZE: '#/tools' };
-const FUNCS = { DES: 'overview', GO: 'overview', GP: 'overview', FA: 'fin', FIN: 'fin', PPL: 'people', MGMT: 'people', BOARD: 'people',
+  SCRN: '#/screener', INSIDER: '#/insiders', INS: '#/insiders', CONGRESS: '#/congress', CONG: '#/congress', VOL: '#/volume', EQS: '#/screener', WL: '#/watchlist', TOOLS: '#/tools', SIZE: '#/tools' };
+const FUNCS = { DES: 'overview', GO: 'overview', GP: 'overview', FA: 'fin', FIN: 'fin', IS: 'fin', BS: 'fin', CF: 'fin', VOL: 'volume', HP: 'volume', CONG: 'politics', PPL: 'people', MGMT: 'people', BOARD: 'people',
   NET: 'network', REL: 'network', SPLC: 'network', FIL: 'filings', SEC: 'filings', INS: 'insiders', N: 'news', NEWS: 'news',
   POL: 'politics', CHK: 'checks' };
 
@@ -168,6 +171,9 @@ async function route() {
       case 'sectors': await V.sectors(view, parts[1], parts[2]); break;
       case 'screener': await V.screener(view); break;
       case 'tools': await V.tools(view); break;
+      case 'insiders': await V.insidersPage(view); break;
+      case 'congress': await V.congressPage(view, parts[1]); break;
+      case 'volume': await V.volumePage(view); break;
       case 'settings': await V.settingsView(view, startLive); break;
       case 'help': V.helpView(view); break;
       default: view.innerHTML = '<div class="pad">Unknown page.</div>';

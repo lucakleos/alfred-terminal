@@ -33,7 +33,7 @@ def fh(path, **params):
     return get(f"{FH}/{path}", params=params, host_gap=1.05)
 
 
-def run(weekly=False):
+def run(weekly=False, full=False):
     if not FINNHUB_KEY:
         return {"_all": "FINNHUB_KEY not set"}
     errors = {}
@@ -71,6 +71,17 @@ def run(weekly=False):
         cache_put("earnings", [e for e in cal.get("earningsCalendar", []) if e.get("symbol") in mine])
     except Exception as e:
         errors["_earnings"] = str(e)[:150]
+    if full or not cache_get("fh_metrics"):
+        # key statistics (valuation, margins, growth, 52w, volume averages...) + last earnings surprises
+        metrics, ehist = cache_get("fh_metrics", {}), cache_get("fh_earnhist", {})
+        for t, _, _ in WATCHLIST:
+            try:
+                metrics[t] = (fh("stock/metric", symbol=t, metric="all") or {}).get("metric") or {}
+                ehist[t] = fh("stock/earnings", symbol=t) or []
+            except Exception as e:
+                errors[f"{t}_metric"] = str(e)[:150]
+        cache_put("fh_metrics", metrics)
+        cache_put("fh_earnhist", ehist)
     if weekly or not cache_get("fh_profiles"):
         profiles, peers, recs = {}, {}, {}
         for t, _, _ in WATCHLIST:

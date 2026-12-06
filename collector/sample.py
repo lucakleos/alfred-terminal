@@ -29,7 +29,7 @@ def bdays(n):
 def make():
     rnd = random.Random(7)
     np.random.seed(7)
-    days = bdays(520)
+    days = bdays(1260)
     n = len(days)
     mkt = np.random.normal(0.0004, 0.010, n)
     grp = {g: np.random.normal(0.0003, 0.009, n) for g in GROUP_VOL}

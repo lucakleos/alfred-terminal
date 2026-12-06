@@ -187,6 +187,10 @@ def run():
         markets["shortVolume"] = short_volume()
     except Exception as e:
         errors["finra"] = str(e)[:100]
+    try:
+        short_history()
+    except Exception as e:
+        errors["finra_hist"] = str(e)[:100]
     write_json(DATA / "macro" / "markets.json", markets)
     return errors
 
@@ -212,3 +216,30 @@ def short_volume():
         return {"date": d.isoformat(), "data": out,
                 "note": "Share of reported volume that was short sales (FINRA). ~40-50% is normal; very high or rising can mean pressure or a squeeze setup."}
     return None
+
+
+def short_history(days=45, max_new=25):
+    """Daily short-sale % per watchlist stock for the last ~2 months (FINRA), kept in the cache."""
+    from common import cache_put
+    mine = {t.replace(".", "") for t, _, _ in WATCHLIST}
+    hist = cache_get("short_hist", {}) or {}
+    have = {r[0] for rows in hist.values() for r in rows}
+    d, fetched = today(), 0
+    for _ in range(days + 20):
+        d -= dt.timedelta(days=1)
+        if d.weekday() >= 5 or d.isoformat() in have or fetched >= max_new:
+            continue
+        try:
+            txt = get(f"https://cdn.finra.org/equity/regsho/daily/CNMSshvol{d:%Y%m%d}.txt", as_json=False, host_gap=0.4,
+                      headers={"User-Agent": BROWSER_UA}, tries=1)
+        except Exception:
+            continue
+        fetched += 1
+        for line in txt.splitlines()[1:]:
+            p = line.split("|")
+            if len(p) >= 5 and p[1] in mine and float(p[4] or 0) > 0:
+                hist.setdefault(p[1], []).append([d.isoformat(), round(float(p[2]) / float(p[4]) * 100, 1), int(float(p[2])), int(float(p[4]))])
+    cut = (today() - dt.timedelta(days=days * 1.5)).isoformat()
+    for k in hist:
+        hist[k] = sorted({r[0]: r for r in hist[k] if r[0] >= cut}.values())
+    cache_put("short_hist", hist)

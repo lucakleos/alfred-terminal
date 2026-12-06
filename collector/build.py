@@ -66,6 +66,16 @@ def price_factors(bars, spy):
         "hi52": _r(hi52), "lo52": _r(lo52), "fromHi52": _r((last / hi52 - 1) * 100), "fromLo52": _r((last / lo52 - 1) * 100),
         "vol20": _r(rets[-20:].std() * math.sqrt(252) * 100, 1),
     }
+    # volume: trend, buying vs selling pressure (up-day vs down-day volume), on-balance volume direction
+    up = c[1:] > c[:-1]
+    vv = v[1:]
+    if len(vv) >= 50:
+        u20, d20 = vv[-20:][up[-20:]].sum(), vv[-20:][~up[-20:]].sum()
+        obv = np.cumsum(np.where(up, vv, -vv))
+        f.update({"avgVol50": int(v[-50:].mean()), "volTrend": _r(v[-20:].mean() / v[-50:].mean()),
+                  "upDownVol20": _r(u20 / d20) if d20 else None,
+                  "obvTrend": _r((obv[-1] - obv[-21]) / (np.abs(vv[-20:]).sum() or 1) * 100),
+                  "dollarVol20": int((c[-20:] * v[-20:]).mean()), "maxVolDay60": bars[-60:][int(np.argmax(v[-60:]))][0]})
     # relative strength and beta vs S&P 500
     if spy and len(spy) > 130:
         sd = {b[0]: b[4] for b in spy}
@@ -515,6 +525,11 @@ def build(sources):
     recs = cache_get("fh_recs", {})
     macro = cache_get("macro", {"series": [], "events": []})
     politics = cache_get("politics", {})
+    metrics = cache_get("fh_metrics", {})
+    ehist = cache_get("fh_earnhist", {})
+    congress = cache_get("congress", {}) or {}
+    shorth = cache_get("short_hist", {}) or {}
+    market_ins = cache_get("market_insiders", {}) or {}
     curated = read_json(CURATED / "relationships.json", {"entities": {}, "links": []})
     resolved = set(read_json(CURATED / "checks_resolved.json", []))
     spy = bars.get("SPY")
@@ -582,7 +597,7 @@ def build(sources):
                                              for f in valid], key=lambda x: -(x["attention"] or 0))})
     for t in TICKERS:
         b = bars.get(t) or []
-        write_json(DATA / "bars" / f"{safe_name(t)}.json", b[-520:])
+        write_json(DATA / "bars" / f"{safe_name(t)}.json", b[-1300:])
         rel = [e for e in g["edges"] if (e["from"] == t or e["to"] == t) and e["type"] != "person"]
         prof = dict(profiles.get(t) or {})
         fp = fhp.get(t) or {}
@@ -595,7 +610,10 @@ def build(sources):
             "people": ppl, "insiderTxns": ins_txn.get(t, []), "filings": (filings.get(t) or [])[:200],
             "financials": fins.get(t) or {}, "news": news.get(t, []), "politics": politics.get(t) or {},
             "recs": recs.get(t) or [], "relationships": rel, "peers": peers.get(t) or [],
-            "checks": [c for c in flags if c["t"] == t]})
+            "checks": [c for c in flags if c["t"] == t], "metrics": metrics.get(t) or {}, "earningsHist": ehist.get(t) or [],
+            "congress": [x for x in congress.get("trades", []) if x.get("t") == t][:150],
+            "shortHist": shorth.get(t.replace(".", "")) or shorth.get(t) or [],
+            "marketInsiders": [x for x in market_ins.get("txns", []) if x.get("t") == t][:50]})
     people_index = {}
     for t, ppl in people_by_t.items():
         for cik, p in ppl.items():
@@ -605,6 +623,12 @@ def build(sources):
     for cik, e in people_index.items():
         e["txns"] = [dict(x, t=t) for t in TICKERS for x in ins_txn.get(t, []) if x["cik"] == cik][:40]
     write_json(DATA / "people.json", people_index)
+    if congress.get("trades"):
+        mine = set(TICKERS)
+        write_json(DATA / "congress.json", {"generated": congress.get("generated"), "notes": congress.get("notes"),
+                                            "trades": congress["trades"][:4000], "mine": [x for x in congress["trades"] if x.get("t") in mine][:600]})
+    if market_ins.get("txns"):
+        write_json(DATA / "insiders_market.json", {k: market_ins.get(k) for k in ("generated", "txns", "clusters")})
     write_json(DATA / "graph.json", g)
     write_json(DATA / "correlations.json", corr or {})
     write_json(DATA / "macro.json", macro)

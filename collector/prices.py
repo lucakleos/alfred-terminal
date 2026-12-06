@@ -32,7 +32,7 @@ def nasdaq_daily(sym):
     end = dt.date.today()
     for cls in ([NASDAQ_CLASS[sym]] if sym in NASDAQ_CLASS else ["stocks", "etf"]):
         j = get(f"https://api.nasdaq.com/api/quote/{sym.replace('-', '.')}/historical",
-                params={"assetclass": cls, "fromdate": (end - dt.timedelta(days=740)).isoformat(), "todate": end.isoformat(), "limit": 9999},
+                params={"assetclass": cls, "fromdate": (end - dt.timedelta(days=1850)).isoformat(), "todate": end.isoformat(), "limit": 9999},
                 headers={"User-Agent": BROWSER_UA, "Accept": "application/json", "Origin": "https://www.nasdaq.com",
                          "Referer": "https://www.nasdaq.com/"}, host_gap=0.6, tries=2)
         rows = (((j or {}).get("data") or {}).get("tradesTable") or {}).get("rows") or []
@@ -58,7 +58,7 @@ def stooq_daily(sym):
     s = STOOQ.get(sym) or (sym.lower().replace("-", ".") + ".us" if "^" not in sym else None)
     if not s:
         raise RuntimeError("stooq: no symbol")
-    txt = get("https://stooq.com/q/d/l/", params={"s": s, "i": "d", "d1": (dt.date.today() - dt.timedelta(days=740)).strftime("%Y%m%d")},
+    txt = get("https://stooq.com/q/d/l/", params={"s": s, "i": "d", "d1": (dt.date.today() - dt.timedelta(days=1850)).strftime("%Y%m%d")},
               headers={"User-Agent": BROWSER_UA}, as_json=False, host_gap=0.5, tries=2)
     out = []
     for line in txt.splitlines()[1:]:
@@ -75,7 +75,7 @@ def stooq_daily(sym):
 
 def yahoo_daily(sym, host="query1"):
     j = get(f"https://{host}.finance.yahoo.com/v8/finance/chart/{sym}",
-            params={"range": "2y", "interval": "1d", "includePrePost": "false"},
+            params={"range": "5y", "interval": "1d", "includePrePost": "false"},
             headers={"User-Agent": BROWSER_UA}, host_gap=0.4)
     r = j["chart"]["result"][0]
     q = r["indicators"]["quote"][0]
@@ -96,7 +96,7 @@ def yahoo_daily(sym, host="query1"):
 def alpaca_daily(sym):
     if not ALPACA_KEY:
         raise RuntimeError("no Alpaca key")
-    start = (dt.date.today() - dt.timedelta(days=740)).isoformat()
+    start = (dt.date.today() - dt.timedelta(days=1850)).isoformat()
     bars, token = [], None
     while True:
         params = {"timeframe": "1Day", "start": start, "limit": 10000, "feed": "iex", "adjustment": "all"}

@@ -82,7 +82,8 @@ def parse_ownership_xml(xml_text):
             "shares": shares, "price": price,
             "after": float(_t(tr, "postTransactionAmounts/sharesOwnedFollowingTransaction/value") or 0),
         })
-    return {"owners": owners, "plan10b51": plan, "txns": txns}
+    return {"owners": owners, "plan10b51": plan, "txns": txns,
+            "issuer": {"cik": _t(root, "issuer/issuerCik"), "name": _t(root, "issuer/issuerName"), "t": _t(root, "issuer/issuerTradingSymbol")}}
 
 
 def insider_filings(cik, filings, known):
@@ -110,21 +111,59 @@ def insider_filings(cik, filings, known):
 
 # ---------- financial statements (XBRL company facts) ----------
 FLOW = {
+    # income statement
     "revenue": ["RevenueFromContractWithCustomerExcludingAssessedTax", "Revenues", "SalesRevenueNet",
                 "RevenuesNetOfInterestExpense", "RevenueFromContractWithCustomerIncludingAssessedTax"],
+    "costOfRevenue": ["CostOfRevenue", "CostOfGoodsAndServicesSold", "CostOfGoodsSold", "CostOfGoodsAndServiceExcludingDepreciationDepletionAndAmortization"],
     "grossProfit": ["GrossProfit"],
+    "rnd": ["ResearchAndDevelopmentExpense", "ResearchAndDevelopmentExpenseExcludingAcquiredInProcessCost"],
+    "sga": ["SellingGeneralAndAdministrativeExpense", "GeneralAndAdministrativeExpense"],
+    "opex": ["OperatingExpenses", "CostsAndExpenses"],
     "operatingIncome": ["OperatingIncomeLoss"],
+    "interestExpense": ["InterestExpense", "InterestExpenseNonoperating", "InterestExpenseDebt"],
+    "otherIncome": ["NonoperatingIncomeExpense", "OtherNonoperatingIncomeExpense"],
+    "pretaxIncome": ["IncomeLossFromContinuingOperationsBeforeIncomeTaxesExtraordinaryItemsNoncontrollingInterest",
+                     "IncomeLossFromContinuingOperationsBeforeIncomeTaxesMinorityInterestAndIncomeLossFromEquityMethodInvestments"],
+    "incomeTax": ["IncomeTaxExpenseBenefit"],
     "netIncome": ["NetIncomeLoss", "ProfitLoss"],
     "eps": ["EarningsPerShareDiluted", "EarningsPerShareBasic"],
-    "opCashFlow": ["NetCashProvidedByUsedInOperatingActivities"],
-    "capex": ["PaymentsToAcquirePropertyPlantAndEquipment"],
-    "rnd": ["ResearchAndDevelopmentExpense"],
+    "epsBasic": ["EarningsPerShareBasic"],
+    "sharesDiluted": ["WeightedAverageNumberOfDilutedSharesOutstanding"],
+    "dna": ["DepreciationDepletionAndAmortization", "DepreciationAndAmortization", "DepreciationAmortizationAndAccretionNet", "Depreciation"],
+    # cash flow statement
+    "sbc": ["ShareBasedCompensation", "AllocatedShareBasedCompensationExpense"],
+    "opCashFlow": ["NetCashProvidedByUsedInOperatingActivities", "NetCashProvidedByUsedInOperatingActivitiesContinuingOperations"],
+    "capex": ["PaymentsToAcquirePropertyPlantAndEquipment", "PaymentsToAcquireProductiveAssets"],
+    "acquisitions": ["PaymentsToAcquireBusinessesNetOfCashAcquired"],
+    "investCashFlow": ["NetCashProvidedByUsedInInvestingActivities", "NetCashProvidedByUsedInInvestingActivitiesContinuingOperations"],
+    "buybacks": ["PaymentsForRepurchaseOfCommonStock"],
+    "dividendsPaid": ["PaymentsOfDividends", "PaymentsOfDividendsCommonStock"],
+    "debtIssued": ["ProceedsFromIssuanceOfLongTermDebt", "ProceedsFromIssuanceOfDebt"],
+    "debtRepaid": ["RepaymentsOfLongTermDebt", "RepaymentsOfDebt"],
+    "finCashFlow": ["NetCashProvidedByUsedInFinancingActivities", "NetCashProvidedByUsedInFinancingActivitiesContinuingOperations"],
 }
+# values that can't be added up across quarters (no Q4 = year minus 3 quarters)
+NONADD = {"eps", "epsBasic", "sharesDiluted"}
 INSTANT = {
     "cash": ["CashAndCashEquivalentsAtCarryingValue", "CashCashEquivalentsRestrictedCashAndRestrictedCashEquivalents"],
-    "assets": ["Assets"], "liabilities": ["Liabilities"],
-    "equity": ["StockholdersEquity", "StockholdersEquityIncludingPortionAttributableToNoncontrollingInterest"],
+    "shortInvest": ["ShortTermInvestments", "MarketableSecuritiesCurrent", "AvailableForSaleSecuritiesDebtSecuritiesCurrent"],
+    "receivables": ["AccountsReceivableNetCurrent", "ReceivablesNetCurrent"],
+    "inventory": ["InventoryNet"],
+    "curAssets": ["AssetsCurrent"],
+    "ppe": ["PropertyPlantAndEquipmentNet"],
+    "goodwill": ["Goodwill"],
+    "intangibles": ["IntangibleAssetsNetExcludingGoodwill", "FiniteLivedIntangibleAssetsNet"],
+    "assets": ["Assets"],
+    "payables": ["AccountsPayableCurrent"],
+    "deferredRev": ["ContractWithCustomerLiabilityCurrent", "DeferredRevenueCurrent"],
+    "shortDebt": ["LongTermDebtCurrent", "DebtCurrent", "ShortTermBorrowings"],
+    "curLiab": ["LiabilitiesCurrent"],
     "longTermDebt": ["LongTermDebtNoncurrent", "LongTermDebt"],
+    "liabilities": ["Liabilities"],
+    "retained": ["RetainedEarningsAccumulatedDeficit"],
+    "equity": ["StockholdersEquity", "StockholdersEquityIncludingPortionAttributableToNoncontrollingInterest"],
+    "liabEquity": ["LiabilitiesAndStockholdersEquity"],
+    "sharesOut": ["CommonStockSharesOutstanding"],
 }
 
 
@@ -145,7 +184,7 @@ def _pick_concept(gaap, names):
     return best or []
 
 
-def _flow_series(units):
+def _flow_series(units, derive_q4=True):
     q, a = {}, {}
     for u in units:
         if "start" not in u or u.get("form") not in ("10-Q", "10-K", "10-Q/A", "10-K/A"):
@@ -161,7 +200,7 @@ def _flow_series(units):
     quarters = {k[1]: v["val"] for k, v in q.items()}
     # derive Q4 = full year minus the three reported quarters
     for (s, e), v in a.items():
-        if e in quarters:
+        if e in quarters or not derive_q4:
             continue
         inside = [val for (qs, qe), val in ((k, x["val"]) for k, x in q.items()) if qs >= s and qe <= e and qe != e]
         if len(inside) == 3:
@@ -186,7 +225,7 @@ def financials(cik):
     dei = facts.get("facts", {}).get("dei", {})
     q_rows, a_rows = {}, {}
     for key, names in FLOW.items():
-        qs, ans = _flow_series(_pick_concept(gaap, names))
+        qs, ans = _flow_series(_pick_concept(gaap, names), derive_q4=key not in NONADD)
         for e, v in qs.items():
             q_rows.setdefault(e, {})[key] = v
         for e, v in ans.items():
@@ -202,8 +241,8 @@ def financials(cik):
     so = dei.get("EntityCommonStockSharesOutstanding", {}).get("units", {}).get("shares", [])
     if so:
         shares = max(so, key=lambda u: u["end"])["val"]
-    qs = sorted(q_rows.items())[-16:]
-    ans = sorted(a_rows.items())[-10:]
+    qs = sorted(q_rows.items())[-20:]
+    ans = sorted(a_rows.items())[-12:]
     return {"quarterly": [{"end": e, **v} for e, v in qs], "annual": [{"end": e, **v} for e, v in ans],
             "sharesOutstanding": shares}
 

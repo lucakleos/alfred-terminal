@@ -122,4 +122,140 @@ def make():
     world.yahoo_daily = _bars
     world.fred = _fred
     world.FRED_KEY = "sample"
+    companies_extra()
+    world.short_history = lambda *a, **k: None
     return world.run()
+
+
+def _statement(rv, r, end):
+    cogs = rv * r.uniform(0.3, 0.6)
+    rnd_, sga = rv * r.uniform(0.05, 0.2), rv * r.uniform(0.08, 0.18)
+    op = rv - cogs - rnd_ - sga
+    intr, oth = rv * 0.01, rv * r.uniform(-0.01, 0.02)
+    pre = op - intr + oth
+    tax = pre * 0.18
+    ni = pre - tax
+    sh = 2.4e9
+    cash, sti, rec, inv = rv * 1.2, rv * 0.8, rv * 0.5, rv * 0.3
+    ca = cash + sti + rec + inv + rv * 0.1
+    ppe, gw, intang = rv * 1.5, rv * 0.9, rv * 0.3
+    assets = ca + ppe + gw + intang + rv * 0.4
+    pay, dr, sd = rv * 0.3, rv * 0.15, rv * 0.1
+    cl = pay + dr + sd + rv * 0.2
+    ltd = rv * 1.1
+    liab = cl + ltd + rv * 0.4
+    eq = assets - liab
+    ocf = ni + rv * 0.06 + rv * 0.05
+    capex = rv * 0.09
+    return {"end": end, "revenue": rv, "costOfRevenue": cogs, "grossProfit": rv - cogs, "rnd": rnd_, "sga": sga, "opex": rnd_ + sga,
+            "operatingIncome": op, "interestExpense": intr, "otherIncome": oth, "pretaxIncome": pre, "incomeTax": tax, "netIncome": ni,
+            "eps": round(ni / sh, 2), "epsBasic": round(ni / sh * 1.01, 2), "sharesDiluted": sh, "dna": rv * 0.06, "sbc": rv * 0.05,
+            "opCashFlow": ocf, "capex": capex, "acquisitions": rv * 0.02, "investCashFlow": -(capex + rv * 0.05), "buybacks": rv * 0.1,
+            "dividendsPaid": rv * 0.03, "debtIssued": rv * 0.05, "debtRepaid": rv * 0.04, "finCashFlow": -(rv * 0.12),
+            "cash": cash, "shortInvest": sti, "receivables": rec, "inventory": inv, "curAssets": ca, "ppe": ppe, "goodwill": gw,
+            "intangibles": intang, "assets": assets, "payables": pay, "deferredRev": dr, "shortDebt": sd, "curLiab": cl,
+            "longTermDebt": ltd, "liabilities": liab, "retained": eq * 0.7, "equity": eq, "liabEquity": assets, "sharesOut": sh}
+
+
+def companies_extra():
+    """Full financial statements, key stats, earnings history, short-volume history, market-wide insiders and Congress trades."""
+    from common import cache_get, cache_put
+    from config import WATCHLIST
+    fins, metrics, ehist, shorth = {}, {}, {}, {}
+    days = [today() - dt.timedelta(days=i) for i in range(60, 0, -1) if (today() - dt.timedelta(days=i)).weekday() < 5]
+    for t, _, _ in WATCHLIST:
+        r = random.Random(t + "fin")
+        base = 10 ** r.uniform(9.3, 10.6)
+        q = []
+        for i in range(20):
+            end = (today() - dt.timedelta(days=91 * (20 - i))).isoformat()
+            q.append(_statement(base * (1 + 0.035 * i + r.uniform(-0.04, 0.04)), r, end))
+        ann = []
+        for i in range(3, 20, 4):
+            a = {k: sum(x[k] for x in q[i - 3:i + 1]) for k in q[i] if k != "end"}
+            for k in ("cash", "shortInvest", "receivables", "inventory", "curAssets", "ppe", "goodwill", "intangibles", "assets", "payables",
+                      "deferredRev", "shortDebt", "curLiab", "longTermDebt", "liabilities", "retained", "equity", "liabEquity", "sharesOut", "sharesDiluted"):
+                a[k] = q[i][k]
+            a["eps"] = round(sum(x["eps"] for x in q[i - 3:i + 1]), 2)
+            a["epsBasic"] = round(sum(x["epsBasic"] for x in q[i - 3:i + 1]), 2)
+            ann.append({"end": q[i]["end"], **a})
+        fins[t] = {"quarterly": q, "annual": ann, "sharesOutstanding": 2.4e9}
+        metrics[t] = {"peTTM": r.uniform(12, 60), "psTTM": r.uniform(1, 20), "pbAnnual": r.uniform(1, 25), "evEbitdaTTM": r.uniform(8, 45),
+                      "dividendYieldIndicatedAnnual": r.uniform(0, 3), "beta": r.uniform(0.5, 2.2), "52WeekHigh": 300, "52WeekLow": 150,
+                      "10DayAverageTradingVolume": r.uniform(5, 80), "3MonthAverageTradingVolume": r.uniform(5, 80),
+                      "grossMarginTTM": r.uniform(30, 75), "operatingMarginTTM": r.uniform(5, 45), "netProfitMarginTTM": r.uniform(3, 40),
+                      "roeTTM": r.uniform(5, 60), "roaTTM": r.uniform(2, 25), "revenueGrowthTTMYoy": r.uniform(-5, 60),
+                      "epsGrowthTTMYoy": r.uniform(-20, 90), "currentRatioQuarterly": r.uniform(0.8, 4), "totalDebt/totalEquityQuarterly": r.uniform(0, 2),
+                      "netInterestCoverageTTM": r.uniform(5, 80), "payoutRatioTTM": r.uniform(0, 60), "revenueGrowth5Y": r.uniform(0, 40),
+                      "epsGrowth5Y": r.uniform(0, 50), "marketCapitalization": r.uniform(5e4, 4e6), "enterpriseValue": r.uniform(5e4, 4e6),
+                      "13WeekPriceReturnDaily": r.uniform(-20, 30), "26WeekPriceReturnDaily": r.uniform(-20, 50), "52WeekPriceReturnDaily": r.uniform(-30, 90),
+                      "ytdPriceReturnDaily": r.uniform(-20, 70), "priceRelativeToS&P50052Week": r.uniform(-30, 60)}
+        ehist[t] = [{"period": q[-1 - i]["end"], "actual": round(q[-1 - i]["eps"], 2), "estimate": round(q[-1 - i]["eps"] * r.uniform(0.9, 1.05), 2),
+                     "surprisePercent": round(r.uniform(-8, 15), 2), "year": 2026, "quarter": 4 - i} for i in range(4)]
+        shorth[t.replace(".", "")] = [[d.isoformat(), round(r.uniform(35, 62), 1), 0, 0] for d in days]
+    cache_put("sec_financials", fins)
+    cache_put("fh_metrics", metrics)
+    cache_put("fh_earnhist", ehist)
+    cache_put("short_hist", shorth)
+    tk = [t for t, _, _ in WATCHLIST]
+    names = ["Sample Senator A", "Sample Rep. B", "Sample Rep. C", "Sample Senator D", "Sample Rep. E", "Sample Rep. F"]
+    trades = []
+    for i in range(160):
+        t = rnd.choice(tk + ["COST", "V", "MA", "HD", "DIS"])
+        d = today() - dt.timedelta(days=rnd.randint(5, 110))
+        amt = rnd.choice(["$1,001 - $15,000", "$15,001 - $50,000", "$50,001 - $100,000", "$100,001 - $250,000", "$250,001 - $500,000"])
+        w = rnd.choice(names)
+        trades.append({"chamber": "Senate" if "Senator" in w else "House", "who": w, "party": "", "state": "", "t": t, "asset": f"{t} common stock (SAMPLE)",
+                       "type": rnd.choice(["Buy", "Buy", "Sell", "Sell (partial)"]), "date": d.isoformat(),
+                       "filed": (d + dt.timedelta(days=rnd.randint(3, 40))).isoformat(), "amount": amt,
+                       "mid": sum(float(x.replace(",", "")) for x in amt.replace("$", "").split(" - ")) / 2, "owner": rnd.choice(["Self", "Spouse", "Joint"]),
+                       "url": "https://efdsearch.senate.gov/"})
+    trades.sort(key=lambda x: x["filed"], reverse=True)
+    cache_put("congress", {"generated": "sample", "done": {}, "trades": trades, "notes": "SAMPLE data. Real data: official STOCK Act disclosures."})
+    ins = []
+    cos = ["Sample Bancorp", "Sample Biotech", "Sample Energy", "Sample Retail", "Sample Software"] + tk[:8]
+    for i in range(140):
+        c = rnd.choice(cos)
+        t = c if c in tk else "S" + c.split()[1][:3].upper()
+        code = rnd.choice(["P", "P", "S"])
+        sh, pr = rnd.randint(1000, 90000), rnd.uniform(8, 300)
+        d = today() - dt.timedelta(days=rnd.randint(1, 25))
+        ins.append({"t": t, "co": c, "who": f"Insider {rnd.randint(1, 40)}", "cik": str(rnd.randint(1, 40) + (0 if code == "P" else 100)),
+                    "role": rnd.choice(["CEO", "CFO", "Director", "10% owner", "President"]), "dir": False, "off": True, "code": code,
+                    "date": d.isoformat(), "filed": (d + dt.timedelta(days=2)).isoformat(), "shares": sh, "price": round(pr, 2),
+                    "value": round(sh * pr), "after": sh * 5, "plan": code == "S" and rnd.random() < 0.6, "url": "https://www.sec.gov/"})
+    ins.sort(key=lambda x: x["filed"], reverse=True)
+    buyers = {}
+    for x in ins:
+        if x["code"] == "P":
+            buyers.setdefault(x["t"], set()).add(x["cik"])
+    clusters = [{"t": t, "buyers": len(c), "value": sum(x["value"] for x in ins if x["t"] == t and x["code"] == "P"), "co": next(x["co"] for x in ins if x["t"] == t)}
+                for t, c in buyers.items() if len(c) >= 3]
+    cache_put("market_insiders", {"generated": "sample", "done": [], "txns": ins, "clusters": sorted(clusters, key=lambda x: -x["value"])})
+
+
+def sample_intraday():
+    from zoneinfo import ZoneInfo
+    from common import DATA, cache_get, safe_name, write_json
+    from config import WATCHLIST
+    ny = ZoneInfo("America/New_York")
+    allb = cache_get("bars", {}) or {}
+    for t in [x for x, _, _ in WATCHLIST] + ["SPY", "QQQ", "IWM"]:
+        b = allb.get(t) or []
+        if not b:
+            continue
+        r = random.Random(t + "intra")
+        rows, sessions = [], [x[0] for x in b[-10:]]
+        for d, (_, o, h, l, c, v) in zip(sessions, [x for x in b[-10:]]):
+            day = dt.date.fromisoformat(d)
+            start = dt.datetime(day.year, day.month, day.day, 9, 30, tzinfo=ny)
+            px = o
+            for i in range(78):
+                target = o + (c - o) * (i + 1) / 78
+                nxt = target + r.gauss(0, (h - l) * 0.04)
+                nxt = min(h, max(l, nxt)) if i < 77 else c
+                hi, lo = max(px, nxt) + abs(r.gauss(0, (h - l) * 0.01)), min(px, nxt) - abs(r.gauss(0, (h - l) * 0.01))
+                vol = int(v / 78 * (2.2 if i < 6 or i > 70 else 0.8) * r.uniform(0.6, 1.4))
+                rows.append([int((start + dt.timedelta(minutes=5 * i)).timestamp()), round(px, 2), round(min(h, hi), 2), round(max(l, lo), 2), round(nxt, 2), vol])
+                px = nxt
+        write_json(DATA / "intraday" / f"{safe_name(t)}.json", rows)

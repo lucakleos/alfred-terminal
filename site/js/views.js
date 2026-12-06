@@ -1,6 +1,7 @@
 // All the pages of the terminal.
 import { both, bothWall, day, wall, NY } from './time.js';
 import { S, allAlerts, bars, company as loadCompany, lazy, px, seen, settings, volPace } from './store.js';
+import * as CO from './company.js';
 import { bars as barSpark, big, entity, esc, help, meter, num, pct, person, rvolCell, sevDot, spark, table, tabs, tk, trendBar } from './ui.js';
 
 let liveHook = null;
@@ -93,8 +94,8 @@ export async function heat(el) {
 }
 
 // ---------------------------------------------------------------- company
-const CTABS = [['overview', 'Overview'], ['people', 'People'], ['network', 'Connections'], ['fin', 'Financials'], ['filings', 'SEC filings'],
-  ['insiders', 'Insiders'], ['news', 'News'], ['politics', 'Politics'], ['checks', 'Checks']];
+const CTABS = [['overview', 'Overview'], ['fin', 'Financial statements'], ['volume', 'Volume'], ['insiders', 'Insiders'], ['politics', 'Politics & Congress'],
+  ['people', 'People'], ['network', 'Connections'], ['news', 'News'], ['filings', 'SEC filings'], ['checks', 'Checks']];
 
 export async function company(el, t, tab) {
   liveHook = null;
@@ -110,11 +111,11 @@ export async function company(el, t, tab) {
   el.innerHTML = `<div id="chead">${header()}</div>${tabs(CTABS.map(([k, l]) => [k, k === 'checks' && checks.length ? `${l} (${checks.length})` : l]), tab, `#/c/${encodeURIComponent(t)}`)}<div id="ctab"></div>`;
   const body = el.querySelector('#ctab');
   liveHook = () => { const h = el.querySelector('#chead'); if (h) h.innerHTML = header(); };
-  await ({ overview: cOverview, people: cPeople, network: cNetwork, fin: cFin, filings: cFilings, insiders: cInsiders, news: cNews,
-    politics: cPolitics, checks: cChecks })[tab]?.(body, c, f);
+  await ({ overview: CO.cOverview, people: cPeople, network: cNetwork, fin: CO.cFin, filings: cFilings, insiders: CO.cInsiders, news: cNews,
+    volume: CO.cVolume, politics: (b, cc, ff) => CO.cPolitics(b, cc, ff, cPolitics), checks: cChecks })[tab]?.(body, c, f);
 }
 
-function factorTiles(f) {
+export function factorTiles(f) {
   const tile = (label, value, tip, extra = '') => `<div class="ft ${extra}" title="${esc(tip)}"><span class="dim">${label}</span><b>${value}</b></div>`;
   const e = f.earnings;
   const ins = f.insider || {};
@@ -165,14 +166,14 @@ async function cOverview(body, c, f) {
   };
 }
 
-function recBar(r) {
+export function recBar(r) {
   const tot = r.strongBuy + r.buy + r.hold + r.sell + r.strongSell || 1;
   const seg = (n, cls, l) => n ? `<span class="${cls}" style="width:${(n / tot) * 100}%" title="${l}: ${n}">${n}</span>` : '';
   return `<div class="recbar">${seg(r.strongBuy, 'sb', 'Strong buy')}${seg(r.buy, 'b', 'Buy')}${seg(r.hold, 'h', 'Hold')}${seg(r.sell, 's', 'Sell')}${seg(r.strongSell, 'ss', 'Strong sell')}</div>
     <div class="dim small">${day(r.period)} · strong buy / buy / hold / sell / strong sell</div>`;
 }
 
-function groupRels(c) {
+export function groupRels(c) {
   const name = (id) => { const n = S.graph?.nodes?.find((x) => x.id === id); return n ? n.label : id; };
   const out = { 'Suppliers': [], 'Customers': [], 'Partners': [], 'Investors / owns': [], 'Competitors & peers': [], 'Regulators': [] };
   for (const e of c.relationships || []) {
@@ -391,7 +392,7 @@ async function cPolitics(body, c) {
       { h: 'Issues', f: (x) => `<span class="small">${esc((x.issues || []).join(', '))}</span>` }, { h: '', f: (x) => x.url ? `<a href="${esc(x.url)}" target="_blank" rel="noopener">report ↗</a>` : '' }], lob.filings || []))}
     ${card('Government contracts', table([{ h: 'Agency', f: (x) => esc(x.agency) }, { h: 'Amount', r: 1, f: (x) => big(x.amount, '$') }, { h: 'Start', f: (x) => day(x.start) },
       { h: 'Description', f: (x) => `<span class="small">${esc(x.desc)}</span>` }, { h: '', f: (x) => x.url ? `<a href="${esc(x.url)}" target="_blank" rel="noopener">award ↗</a>` : '' }], con.awards || []))}
-    <p class="dim small">Coming later: congressional stock trades (no reliable free source yet).</p>`;
+`;
 }
 
 async function cChecks(body, c) {
@@ -589,3 +590,4 @@ export function helpView(el) {
 }
 
 export { markets, economy, sectors, screener, tools, watchTable } from './macro.js';
+export { congressPage, insidersPage, volumePage } from './company.js';
