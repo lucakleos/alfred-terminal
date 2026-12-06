@@ -264,7 +264,7 @@ export async function cFin(body, c) {
       const cls = kind === 'sub' ? 'sub' : kind === 'tot' ? 'tot' : 'ind1';
       const vals = P_.map((p) => p[k]);
       const yoy = yoyOf(k, raw.length - 1);
-      let out = `<tr class="${cls} ${k === finState.pick ? 'picked' : ''} ${k === '_fcf' || k === 'netIncome' ? 'key' : ''}" data-k="${k}" title="${esc(tip || '')}"><td><span class="op">${sign || ''}</span>${esc(l)} <span class="help" title="${esc(tip || '')}">?</span></td>
+      let out = `<tr class="${cls} ${k === finState.pick ? 'picked' : ''} ${k === '_fcf' || k === 'netIncome' ? 'key' : ''}" data-k="${k}"><td><span class="op">${sign || ''}</span>${esc(l)} ${tip ? `<span class="help" tabindex="0" data-tip="${esc(tip)}">i</span>` : ''}</td>
         ${vals.map((v) => `<td>${fmtCell(k, v, fk)}</td>`).join('')}<td class="tr">${yoy == null ? '' : `<span class="${yoy >= 0 ? 'up' : 'dn'} small">${yoy >= 0 ? '+' : ''}${yoy.toFixed(0)}%</span>`}</td></tr>`;
       if (finState.pct && pctOf) out += `<tr class="pctrow"><td>${esc(l.split(' (')[0])} margin</td>${P_.map((p) => `<td>${p[k] != null && p[pctOf] ? (p[k] / p[pctOf] * 100).toFixed(1) + '%' : ''}</td>`).join('')}<td></td></tr>`;
       if (finState.pct && rateOf) out += `<tr class="pctrow"><td>${esc(rateLabel)}</td>${P_.map((p) => `<td>${p[k] != null && p[rateOf] ? (p[k] / p[rateOf] * 100).toFixed(1) + '%' : ''}</td>`).join('')}<td></td></tr>`;
@@ -276,7 +276,7 @@ export async function cFin(body, c) {
       const [l, fn, u, how] = r;
       const vals = P_.map((d) => { try { const v = fn(d, ann); return isFinite(v) ? v : null; } catch { return null; } });
       if (!vals.some((v) => v != null)) return '';
-      return `<tr class="ind1" title="${esc(how)}"><td>${esc(l)} <span class="help" title="${esc(how)}">?</span></td>${vals.map((v) => `<td>${v == null ? '<span class="dim">–</span>' : u === '%' ? `${(v * 100).toFixed(1)}%` : u === '$' ? fmtCell('', v) : `${v.toFixed(2)}x`}</td>`).join('')}<td></td></tr>`;
+      return `<tr class="ind1"><td>${esc(l)} <span class="help" tabindex="0" data-tip="${esc(how)}">i</span></td>${vals.map((v) => `<td>${v == null ? '<span class="dim">–</span>' : u === '%' ? `${(v * 100).toFixed(1)}%` : u === '$' ? fmtCell('', v) : `${v.toFixed(2)}x`}</td>`).join('')}<td></td></tr>`;
     }).join('');
     const defs = { is: IS, bs: BS, cf: CF };
     const titles = { is: 'Income statement', bs: 'Balance sheet', cf: 'Cash flow statement', ratios: 'Key ratios' };

@@ -83,7 +83,7 @@ export function tabs(list, active, base) {
   return `<div class="tabs">${list.map(([k, label]) => `<a href="${base}/${k}" class="${k === active ? 'on' : ''}">${label}</a>`).join('')}</div>`;
 }
 
-export const help = (text) => `<span class="help" title="${esc(text)}">?</span>`;
+export const help = (text, title = '') => `<span class="help" tabindex="0" data-tip="${esc(text)}"${title ? ` data-tt="${esc(title)}"` : ''}>i</span>`;
 
 export function table(cols, rows, { cls = '', empty = 'Nothing to show yet.' } = {}) {
   if (!rows || !rows.length) return `<div class="dim small">${empty}</div>`;

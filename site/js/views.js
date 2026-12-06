@@ -714,6 +714,7 @@ export async function settingsView(el, restartLive) {
 export function helpView(el) {
   liveHook = null;
   el.innerHTML = `<h2>How to use the terminal</h2>
+  <p class="lede">Hover (or tap) any <span class="help" tabindex="0" data-tip="Explanations like this one sit next to finance words all over the site.">i</span> icon to see what a word means in plain English. The <a href="#/glossary">Glossary</a> lists all of them in one place.</p>
   ${card('Command line (press / to jump there)', `<table class="grid">
     <tr><td><code>NVDA</code></td><td>Open a company</td></tr>
     <tr><td><code>NVDA FA</code></td><td>Financial statements (also: <code>PPL</code> people, <code>NET</code> connections, <code>FIL</code> SEC filings, <code>INS</code> insiders, <code>N</code> news, <code>POL</code> politics, <code>CHK</code> checks)</td></tr>
@@ -722,6 +723,7 @@ export function helpView(el) {
     <tr><td><code>NET</code></td><td>Connections map of everything</td></tr>
     <tr><td><code>CORR</code></td><td>Correlations</td></tr><tr><td><code>ECO</code></td><td>Economy & calendar</td></tr>
     <tr><td><code>NEWS</code> · <code>ALRT</code> · <code>CHK</code> · <code>RPT</code> · <code>PPL</code></td><td>News · alerts · checks · daily report · all people</td></tr>
+    <tr><td><code>GLOSSARY</code> · <code>LEARN</code></td><td>Every finance word on the site explained in plain English</td></tr>
     <tr><td><code>JOURNAL</code> · <code>TRADES</code></td><td>My trades: your own trade journal, stats and prop-account rules</td></tr>
     <tr><td><code>SET</code></td><td>Settings (price keys)</td></tr></table>
     <p class="dim small">You can also type a company name, e.g. <code>palantir</code>.</p>`)}
