@@ -52,7 +52,7 @@ export function startRefresh() {
     try {
       const meta = await j('meta.json');
       if (!S.meta || meta.generated !== S.meta.generated) {
-        S.company = {}; S.bars = {}; S.graph = null; S.corr = null; S.macro = null; S.news = null; S.people = null; S.timeline = null; S.calendar = null;
+        S.company = {}; S.bars = {}; S.graph = null; S.corr = null; S.macro = null; S.news = null; S.people = null; S.timeline = null; S.calendar = null; S.aitech = null; S.intl = null; S.countries = null; S.markets = null;
         await loadCore();
         emit('refreshed');
       }

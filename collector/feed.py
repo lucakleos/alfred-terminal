@@ -602,6 +602,34 @@ def build(over, alerts, graph):
                         "impact": "low", "certainty": "scheduled", "certaintyWhy": "Daylight saving dates are fixed by law (US: 2nd Sunday of March / 1st of November; EU: last Sunday of March / October).",
                         "plain": CLOCKS[ds], "source": {"name": "US and EU daylight saving rules", "url": "https://www.timeanddate.com/time/change/usa/new-york"}})
         d += dt.timedelta(days=1)
+    # big tech shows and world events from curated/world_events.json (checked by hand, each with its source); up to ~4 months ahead
+    far = (today() + dt.timedelta(days=120)).isoformat()
+    try:
+        from common import CURATED
+        wev = (read_json(CURATED / "world_events.json", {}) or {}).get("events", [])
+    except Exception:
+        wev = []
+    for e in wev:
+        if e.get("bank") == "Fed" or not (tdy <= (e.get("end") or e["date"]) and e["date"] <= far):
+            continue  # Fed decisions are already listed above
+        ny_time, ts = "", None
+        if e.get("time") and e.get("tz"):
+            try:
+                loc = dt.datetime.fromisoformat(f"{e['date']}T{e['time']}").replace(tzinfo=ZoneInfo(e["tz"]))
+                ny = loc.astimezone(NY)
+                ny_time, ts = ny.strftime("%H:%M"), int(loc.timestamp())
+                d_ny = ny.date().isoformat()
+            except Exception:
+                d_ny = e["date"]
+        else:
+            d_ny = e["date"]
+        bank = e.get("kind") == "bank"
+        cal.append({"id": f"world:{e['id']}", "date": d_ny, "end": e.get("end"), "nyTime": ny_time, "ts": ts or _ts(e["date"], "09:30"),
+                    "kind": "tech" if e.get("area") == "tech" else "world", "tickers": [t for t in e.get("tickers", []) if t in TICKERS],
+                    "title": e["title"], "plain": e.get("plain") or (f"The {e['bank']} sets interest rates for {({'ECB': 'the euro area', 'BoE': 'the UK', 'BoJ': 'Japan'}).get(e['bank'], 'its economy')}. A surprise moves currencies first and can move US stocks too" + (" (a Japanese rate rise can make investors sell US stocks they bought with cheap borrowed yen)." if e['bank'] == 'BoJ' else ".") if bank else ""),
+                    "impact": "high" if bank and e.get("bank") in ("ECB", "BoJ") else "med", "certainty": "scheduled",
+                    "certaintyWhy": "Date published by the organiser." + ("" if ny_time or not bank else " The exact time is not fixed in advance."),
+                    "source": e.get("source")})
     # possible events (not scheduled), each with a chance and the reason
     cal += possible_events(filings, ext_earn, fh_cal, px, tdy, end)
     cal.sort(key=lambda c: (c["date"], c.get("nyTime") or "99"))

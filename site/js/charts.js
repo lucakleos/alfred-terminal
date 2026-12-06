@@ -70,7 +70,7 @@ export function lineChart(labels, series, { h = 170, fmt = (v) => v.toFixed(1), 
         ${pts.map((p) => `<circle cx="${p[0]}" cy="${p[1]}" r="6" fill="transparent"><title>${esc(labels[p[3]])} · ${esc(s.name)}: ${esc(fmt(p[2]))}</title></circle>`).join('')}
         ${showLast ? `<circle cx="${last[0]}" cy="${last[1]}" r="3" fill="${s.color}"/>` : ''}`;
     }).join('')}
-    ${labels.map((l, i) => (i % step === 0 || i === n - 1 ? `<text x="${x(i)}" y="${h - 4}" text-anchor="${i === 0 ? 'start' : i === n - 1 ? 'end' : 'middle'}">${esc(l)}</text>` : '')).join('')}</svg>
+    ${labels.map((l, i) => ((i % step === 0 && (i === 0 || n - 1 - i >= step * 0.6)) || i === n - 1 ? `<text x="${x(i)}" y="${h - 4}" text-anchor="${i === 0 ? 'start' : i === n - 1 ? 'end' : 'middle'}">${esc(l)}</text>` : '')).join('')}</svg>
     ${series.length > 1 ? `<div class="legend">${series.map((s) => `<span><i style="background:${s.color}"></i>${esc(s.name)}</span>`).join('')}</div>` : ''}`;
 }
 
@@ -93,5 +93,17 @@ export function fitCharts(root = document) {
     svg.style.setProperty('--fs', `${(11 * k).toFixed(1)}px`);
     const n = +svg.dataset.n || 0;
     if (n) svg.classList.toggle('novl', w / n < 40);
+    // hide bottom axis labels that would overlap the one before them (the last label always stays)
+    const lab = [...svg.querySelectorAll(':scope > text')].filter((t) => +t.getAttribute('y') > vb.height - 12);
+    if (lab.length > 2) {
+      lab.forEach((t) => t.style.removeProperty('display'));
+      const box = (t) => { try { return t.getBBox(); } catch { return null; } };
+      const gap = 6 * k, last = box(lab.at(-1));
+      let prev = box(lab[0]);
+      for (const t of lab.slice(1, -1)) {
+        const b = box(t); if (!b || !prev) continue;
+        if (b.x < prev.x + prev.width + gap || (last && b.x + b.width + gap > last.x)) t.style.display = 'none'; else prev = b;
+      }
+    }
   }
 }

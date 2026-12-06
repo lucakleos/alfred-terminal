@@ -32,6 +32,9 @@ THEMES = [
     ("launch", "Launches & events", r"\b(launch(es|ed)?|unveil\w*|announc\w+|introduc\w+|keynote|conference|ces\b|gtc\b|wwdc|i/o\b|demo|rolls? out|released?|debuts?|available)\b"),
 ]
 THEME_NAME = {k: n for k, n, _ in THEMES}
+TECH = re.compile(r"\b(ai|a\.i\.|artificial intelligence|machine learning|llms?|chatbots?|openai|anthropic|nvidia|chips?|chipmakers?|semiconductors?|"
+                  r"gpus?|robots?|robotics|humanoids?|quantum|data ?cent(er|re)s?|self-driving|robotaxis?|autonomous|deepseek|gemini|chatgpt|claude|"
+                  r"tech|technology|tsmc|asml|spacex|satellites?|software|cloud|hyperscalers?|cyber\w*|qwen|llama|grok|xai|copilot|agentic|agents?)\b", re.I)
 Q_THEME = {}  # the search that found a headline hints its theme
 
 
@@ -82,9 +85,8 @@ def news(errors):
         except Exception as e:
             errors[f"rss:{pub}"] = str(e)[:80]
     # keep only headlines that are about tech (Google News search is loose)
-    fresh = [x for x in fresh if any(re.search(rx, x["title"], re.I) for _, _, rx in THEMES[:5] + THEMES[7:9])
-             or re.search(r"\bai\b|artificial intelligence|tech", x["title"], re.I)]
-    store = ext.news_store("ai_news", fresh)
+    fresh = [x for x in fresh if TECH.search(x["title"])]
+    store = [x for x in ext.news_store("ai_news", fresh) if TECH.search(x["title"])]
     for x in store:  # restore the query→theme hint for stored items
         if x.get("q"):
             Q_THEME.setdefault(x["q"], dict(SEARCHES).get(x["q"]))
@@ -113,7 +115,9 @@ LAB = {  # OpenRouter / Hugging Face org -> (display name, country group)
     "stabilityai": ("Stability AI", "Europe"), "huggingface": ("Hugging Face", "US"), "lightricks": ("Lightricks", "Other"),
     "cohere": ("Cohere", "Other"), "coherelabs": ("Cohere", "Other"), "ai21": ("AI21", "Other"), "ai21labs": ("AI21", "Other"),
     "lgai-exaone": ("LG", "Other"), "naver-hyperclovax": ("Naver", "Other"), "sarvamai": ("Sarvam", "Other"), "tiiuae": ("TII", "Other"),
-    "upstage": ("Upstage", "Other"), "sakanaai": ("Sakana", "Other"), "nexusflow": ("Nexusflow", "US"), "essentialai": ("Essential AI", "US"),
+    "upstage": ("Upstage", "Other"), "sakanaai": ("Sakana", "Other"), "nexusflow": ("Nexusflow", "US"), "thinkingmachines": ("Thinking Machines", "US"), "ssi": ("Safe Superintelligence", "US"),
+    "physical-intelligence": ("Physical Intelligence", "US"), "genmo": ("Genmo", "US"), "tencent-hunyuan": ("Tencent", "China"),
+    "zhipuai": ("Zhipu (GLM)", "China"), "moonshot": ("Moonshot (Kimi)", "China"), "bytedance-research": ("ByteDance", "China"), "essentialai": ("Essential AI", "US"),
 }
 SKIP_LAB = {"openrouter", "stealth", "~", "switchpoint", "sao10k", "thedrummer", "gryphe", "neversleep", "anthracite-org", "alpindale",
             "undi95", "mancer", "cognitivecomputations", "eva-unit-01", "raifle", "aion-labs", "infermatic", "bartowski", "lmstudio-community",
@@ -133,7 +137,7 @@ def openrouter(errors):
     for m in j.get("data", []):
         mid = m.get("id") or ""
         org = mid.split("/")[0].lower()
-        if org in SKIP_LAB or ":" in mid and mid.split(":")[1] in ("free", "extended", "beta", "nitro", "floor", "thinking", "online"):
+        if org in SKIP_LAB or org.startswith("~") or ":" in mid and mid.split(":")[1] in ("free", "extended", "beta", "nitro", "floor", "thinking", "online"):
             continue
         base = (m.get("canonical_slug") or mid).split(":")[0]
         if base in seen:
@@ -290,11 +294,14 @@ def github(errors):
             for r in j.get("items", [])]
 
 
-def arxiv(errors, weeks=12):
+def arxiv(errors, weeks=12, max_new=4):
     """Papers submitted per week: AI + machine learning, and robotics. Past weeks are cached."""
     store = cache_get("ai_arxiv", {}) or {}
     mon = today() - dt.timedelta(days=today().weekday())
+    new = 0
     for k in range(weeks):
+        if new >= max_new:
+            break
         a = mon - dt.timedelta(days=7 * (k + 1))
         key = a.isoformat()
         if key in store:
@@ -304,13 +311,14 @@ def arxiv(errors, weeks=12):
         row = {}
         for nm, q in (("ai", "(cat:cs.AI OR cat:cs.LG OR cat:cs.CL)"), ("robots", "cat:cs.RO")):
             try:
-                x = get("https://export.arxiv.org/api/query", params={"search_query": f"{q} AND {rng}", "max_results": 0},
-                        headers={"User-Agent": BROWSER_UA}, host_gap=3.1, as_json=False, timeout=30)
+                x = get("http://export.arxiv.org/api/query", params={"search_query": f"{q} AND {rng}", "max_results": 1},
+                        headers={"User-Agent": "AlfredTerminal/1.0 (personal research)"}, host_gap=4, as_json=False, timeout=60, tries=2)
                 m = re.search(r"totalResults[^>]*>(\d+)<", x)
                 row[nm] = int(m.group(1)) if m else None
             except Exception as e:
                 errors["arxiv"] = str(e)[:80]
                 return [{"w": k2, **v} for k2, v in sorted(store.items())][-weeks:]
+        new += 1
         if all(v for v in row.values()):
             store[key] = row
     cache_put("ai_arxiv", store)

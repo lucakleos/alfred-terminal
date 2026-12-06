@@ -184,23 +184,28 @@ def currencies(errors):
     for c, nm in FX:
         if c == "USD" or c not in per_eur:
             continue
-        o = [[d, round(v / usd[d], 4)] for d, v in per_eur[c] if usd.get(d)]
+        if c == "GBP":  # quoted the usual way: dollars per pound
+            o = [[d, round(usd[d] / v, 4)] for d, v in per_eur[c] if usd.get(d) and v]
+            pair, name, note = "GBP/USD", "Pound in dollars", "Up = the pound is stronger."
+        else:
+            o = [[d, round(v / usd[d], 4)] for d, v in per_eur[c] if usd.get(d)]
+            pair, name, note = f"USD/{c}", f"{nm} per dollar", f"Up = the dollar is stronger against the {nm.split()[-1]}."
         if len(o) < 30:
             continue
-        out.append({"pair": f"USD/{c}", "name": f"{nm} per dollar", "obs": o[-260:], "last": o[-1][1], "asOf": o[-1][0],
-                    "w1": _chg(o, 7), "m1": _chg(o, 31), "y1": _chg(o, 365), "note": f"Up = the dollar is stronger against the {nm.split()[-1]}."})
+        out.append({"pair": pair, "name": name, "obs": o[-260:], "last": o[-1][1], "asOf": o[-1][0],
+                    "w1": _chg(o, 7), "m1": _chg(o, 31), "y1": _chg(o, 365), "note": note})
     return out
 
 
 def banks(errors):
     ev = read_json(CURATED / "world_events.json", {}) or {}
     from config import FOMC_DAYS
-    nxt = {}
     t0 = today().isoformat()
+    # the Fed list in config.py is the master copy (it has this year's meetings too)
+    nxt = {"Fed": next((d for d in FOMC_DAYS if d >= t0), None)}
     for e in sorted(ev.get("events", []), key=lambda e: e["date"]):
         if e.get("kind") == "bank" and e["date"] >= t0:
             nxt.setdefault(e["bank"], e["date"])
-    nxt.setdefault("Fed", next((d for d in FOMC_DAYS if d >= t0), None))
     out = []
     for b, country, sid, what in BANKS:
         row = {"bank": b, "country": country, "series": sid, "what": what, "next": nxt.get(b)}
@@ -304,8 +309,20 @@ def gpr(errors):
     avg = sum(base) / len(base)
     # the biggest days of the last year, with the event the authors noted (if any)
     spikes = sorted([r for r in rows[-365:]], key=lambda r: -r[1])[:8]
+    # tense periods of the last year: days at least double the 3-year average, grouped when less than 3 weeks apart
+    hot = [r for r in rows[-365:] if r[1] >= avg * 2]
+    eps = []
+    for r in hot:
+        if eps and (dt.date.fromisoformat(r[0]) - dt.date.fromisoformat(eps[-1]["end"])).days <= 21:
+            e = eps[-1]
+            e["end"], e["days"] = r[0], e["days"] + 1
+            if r[1] > e["peak"]:
+                e["peak"], e["peakDate"] = r[1], r[0]
+        else:
+            eps.append({"start": r[0], "end": r[0], "peak": r[1], "peakDate": r[0], "days": 1})
+    eps = sorted(sorted(eps, key=lambda e: -e["peak"])[:5], key=lambda e: e["start"])
     return {"obs": [[r[0], r[1], r[2]] for r in recent], "last": recent[-1][1], "ma7": recent[-1][2], "asOf": recent[-1][0],
-            "avg3y": round(avg, 1), "spikes": [{"date": r[0], "v": r[1], "event": r[3]} for r in sorted(spikes)],
+            "avg3y": round(avg, 1), "spikes": [{"date": r[0], "v": r[1], "event": r[3]} for r in sorted(spikes)], "episodes": eps,
             "plain": "Counts newspaper articles about wars, terrorism and military tensions (Caldara & Iacoviello, Federal Reserve). 100 = the 1985-2019 average."}
 
 
@@ -317,7 +334,7 @@ def fear_greed(errors):
             for p in (j.get("fear_and_greed_historical") or {}).get("data", [])]
     parts = {}
     for k, v in j.items():
-        if isinstance(v, dict) and "score" in v and k != "fear_and_greed" and k != "fear_and_greed_historical":
+        if isinstance(v, dict) and "score" in v and k not in ("fear_and_greed", "fear_and_greed_historical", "market_momentum_sp125", "market_volatility_vix_50"):
             parts[k] = {"score": round(v.get("score") or 0, 1), "rating": v.get("rating")}
     return {"score": round(fg.get("score") or 0, 1), "rating": fg.get("rating"), "asOf": (fg.get("timestamp") or "")[:10],
             "prev": {k: round(fg.get(f"previous_{k}") or 0, 1) for k in ("close", "1_week", "1_month", "1_year")},

@@ -60,6 +60,7 @@ def rss(url, pub_default="", gap=1.0):
                     break
         src = g("source")
         pub = (src.text or "").strip() if src is not None and src.text else pub_default
+        pub = re.sub(r"^https?://(www\.)?|/+$", "", pub or "")
         if pub and title.endswith(f" - {pub}"):
             title = title[: -len(pub) - 3].strip()
         summ = g("description") if g("description") is not None else g("summary")
@@ -90,13 +91,13 @@ EXTRA = {"TSM": ["tsmc", "taiwan semiconductor"], "ASML": ["asml"], "INTC": ["in
          "NVO": ["novo nordisk"], "SAP": ["sap se"], "SHEL": ["shell plc"], "BP": ["bp plc"], "RTX": ["raytheon", "rtx"],
          "NOC": ["northrop"], "GD": ["general dynamics"]}
 # private labs: show which listed companies are tied to them
-PRIVATE = {"openai": ["MSFT", "ORCL", "NVDA"], "chatgpt": ["MSFT"], "anthropic": ["AMZN", "GOOGL"], "claude": ["AMZN", "GOOGL"],
+PRIVATE = {"openai": ["MSFT"], "chatgpt": ["MSFT"], "anthropic": ["AMZN"], "claude": ["AMZN"],
            "xai": ["TSLA"], "grok": ["TSLA"], "spacex": ["RKLB", "ASTS"], "starlink": ["ASTS"], "deepseek": ["NVDA"],
-           "huawei": ["NVDA"], "stargate": ["ORCL", "NVDA"], "gemini": ["GOOGL"], "deepmind": ["GOOGL"], "llama": ["META"],
+           "huawei": ["NVDA"], "stargate": ["ORCL"], "gemini": ["GOOGL"], "deepmind": ["GOOGL"], "llama": ["META"],
            "copilot": ["MSFT"], "azure": ["MSFT"], "optimus": ["TSLA"], "robotaxi": ["TSLA", "GOOGL"], "waymo": ["GOOGL"],
            "figure ai": ["NVDA", "MSFT"], "mistral": ["ASML"], "hbm": ["MU"], "blackwell": ["NVDA"], "rubin": ["NVDA"], "cuda": ["NVDA"],
            "tpu": ["GOOGL", "AVGO"], "trainium": ["AMZN"], "opec": ["XOM"], "crude": ["XOM"], "oil price": ["XOM"],
-           "uranium": ["CEG", "SMR"], "nuclear": ["CEG", "SMR", "VST"], "gold price": ["NEM"], "data center": ["NVDA", "CEG", "VST"]}
+           "uranium": ["SMR"], "nuclear power": ["CEG", "SMR"], "gold price": ["NEM"], "data center power": ["CEG", "VST"]}
 
 
 def tickers_in(text):
@@ -133,10 +134,15 @@ TECH_PUB = {"wired", "ars technica", "the information", "mit technology review",
 
 
 # ---------------------------------------------------------------- group the same story told by many outlets
+JUNK = re.compile(r"(price prediction|stocks? to (buy|own|watch|hold)|better (ai |tech )?stock|should you buy|too late to buy|millionaire|could make you|"
+                  r"\bbest\b.*\bstocks?\b|top \d+ .*stocks|buy (it )?(now|today|before)|no-brainer|dividend stocks?|forever stock|retire|"
+                  r"\bhoroscope\b|\bpromo code\b|\bdeals? of the day\b|black friday|cyber monday deals?|\bcoupon|official exchange rates|exchange rates? on selected date)", re.I)
+
+
 def cluster(items, theme_fn, keep_days=14, max_out=700):
     """items: [{ts,title,pub,url,...}] newest first. Returns stories with sources, reliability, tickers, themes."""
     cut = time.time() - keep_days * 86400
-    items = sorted([x for x in items if x["ts"] >= cut], key=lambda x: -x["ts"])
+    items = sorted([x for x in items if x["ts"] >= cut and not JUNK.search(x["title"])], key=lambda x: -x["ts"])
     stories = []
     for it in items:
         w = feed._words(it["title"])
@@ -144,7 +150,7 @@ def cluster(items, theme_fn, keep_days=14, max_out=700):
             continue
         hit = None
         for s in stories[-400:]:
-            if abs(s["_t0"] - it["ts"]) < 2.5 * 86400 and feed._jacc(w, s["_w"]) >= 0.5:
+            if abs(s["_t0"] - it["ts"]) < 2.5 * 86400 and (feed._jacc(w, s["_w"]) >= 0.5 or (len(w & s["_w"]) >= 3 and feed._jacc(w, s["_w"]) >= 0.3)):
                 hit = s
                 break
         lvl, why, tier = trust(it["pub"], it["title"])
@@ -233,7 +239,7 @@ def wiki_views(article, days=120):
     end = today() - dt.timedelta(days=1)
     start = end - dt.timedelta(days=days)
     j = get(f"https://wikimedia.org/api/rest_v1/metrics/pageviews/per-article/en.wikipedia/all-access/user/{article}/daily/{start:%Y%m%d}/{end:%Y%m%d}",
-            headers={"User-Agent": WIKI_UA}, host_gap=0.2, tries=2)
+            headers={"User-Agent": WIKI_UA}, host_gap=0.6, tries=2)
     s = [[f"{x['timestamp'][:4]}-{x['timestamp'][4:6]}-{x['timestamp'][6:8]}", x["views"]] for x in j.get("items", [])]
     if len(s) < 30:
         return None

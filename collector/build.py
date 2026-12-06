@@ -422,9 +422,58 @@ def make_alerts(over, filings, insiders_txn, macro_events, prev):
             add(f"macro:{ev['name']}:{ev['date']}", "high" if ev["kind"] == "fomc" else "med", "macro", None,
                 f"{ev['name']} {'today' if ev['date'] == d else 'tomorrow'}: {ev['nyTime']} NY / {es:%H:%M} Spain",
                 "Expect volatility around the release", None)
+    try:
+        _world_alerts(add)
+    except Exception as e:  # never let these extras break the main alerts
+        print("world alerts failed:", e)
     cutoff = iso(now_utc() - dt.timedelta(days=ALERT_KEEP_DAYS))
     out = sorted([a for a in _fix_alert_times(list(hist.values())) if a["ts"] >= cutoff], key=lambda a: a["ts"], reverse=True)
     return out[:5000], new
+
+
+BIG_LABS = {"OpenAI", "Anthropic", "Google", "xAI", "Meta", "DeepSeek", "Alibaba Qwen", "Moonshot (Kimi)", "Mistral", "Zhipu (GLM)"}
+
+
+def _world_alerts(add):
+    """Alerts from the World and AI & Tech pages: big moves in oil, gas, gold and copper, war-risk spikes, extreme market mood,
+    new models from the big labs and big stories several major newsrooms confirmed."""
+    W = read_json(DATA / "intl.json", {}) or {}
+    A = read_json(DATA / "aitech.json", {}) or {}
+    mine = set(TICKERS)
+    # (resource key, name, medium move %, big move %, what it touches)
+    for k, name, med, high in (("oil", "Oil", 4, 7), ("brent", None, 0, 0), ("gas", "US natural gas", 8, 12), ("gold", "Gold", 2.5, 4), ("copper", "Copper", 4, 6)):
+        r = next((x for x in W.get("resources", []) if x.get("k") == k), None)
+        mv = (r or {}).get("move") or {}
+        if not name or mv.get("d1") is None or abs(mv["d1"]) < med:
+            continue
+        hit = [t for t in (r.get("tickers") or []) if t in mine]
+        add(f"world:{k}:{mv.get('date')}", "high" if abs(mv["d1"]) >= high else "med", "world", hit[0] if hit else None,
+            f"{name} {'jumped' if mv['d1'] > 0 else 'fell'} {mv['d1']:+.1f}% ({r.get('etf')} fund)",
+            (r.get("why") or "") + (f" Your stocks most exposed: {', '.join(hit)}." if hit else ""), None,
+            _sess_ts(mv["date"], "16:00", cap=True) if mv.get("date") else None)
+    g = W.get("gpr") or {}
+    if g.get("ma7") and g.get("avg3y") and g["ma7"] >= 2 * g["avg3y"]:
+        wk = dt.date.fromisoformat(g["asOf"]).isocalendar()
+        add(f"world:gpr:{wk[0]}-{wk[1]}", "med", "world", None, f"Geopolitical risk is high: {g['ma7']:.0f} (normal about {g['avg3y']:.0f})",
+            "Newspapers are writing about wars and military tension far more than usual. Such periods often bring sell-offs and higher oil and gold.")
+    fg = W.get("fearGreed") or {}
+    if fg.get("score") is not None and (fg["score"] <= 25 or fg["score"] >= 75):
+        lab = "extreme fear" if fg["score"] <= 25 else "extreme greed"
+        add(f"world:fg:{lab}:{today().isocalendar()[1]}", "med", "world", None, f"Fear & Greed at {fg['score']:.0f}: {lab}",
+            "Market mood is at an extreme. Extreme fear has often come near short-term bottoms and extreme greed near tops, but it can last for weeks.")
+    cut = now_utc().timestamp() - 2 * 86400
+    for m in (A.get("models") or {}).get("recent", [])[:40]:
+        if m.get("lab") in BIG_LABS and (m.get("created") or 0) >= cut:
+            add(f"world:model:{m['id']}", "low", "world", None, f"New AI model: {m['name']} ({m['lab']}, {m.get('country') or ''})",
+                "A new model from one of the big AI labs. Big launches can move AI chip and software stocks.", None,
+                iso(dt.datetime.fromtimestamp(m["created"], dt.timezone.utc)))
+    cut = now_utc().timestamp() - 86400
+    stories = [s for s in (W.get("news") or []) + (A.get("news") or []) if s.get("trust") == "confirmed" and (s.get("n") or 0) >= 4 and (s.get("ts") or 0) >= cut]
+    for s in sorted(stories, key=lambda s: -(s.get("score") or 0))[:3]:
+        hit = [t for t in (s.get("tickers") or []) if t in mine]
+        add(f"world:story:{s['id']}", "med" if hit else "low", "world", hit[0] if hit else None, s["title"][:160],
+            f"Reported by {s['n']} outlets including {s.get('pub') or 'a major newsroom'}." + (f" Touches {', '.join(hit[:4])}." if hit else ""),
+            s.get("url"), iso(dt.datetime.fromtimestamp(s["ts"], dt.timezone.utc)))
 
 
 SETUP_TXT = {"20d breakout": "Closed above its highest close of the previous 20 trading days",

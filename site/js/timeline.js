@@ -50,6 +50,7 @@ const KIND = {
   news: ['News', 'k-news'], econ: ['Economic data', 'k-econ'], earnings: ['Earnings', 'k-earn'], filing: ['SEC filing', 'k-sec'],
   insider: ['Insider trade', 'k-ins'], congress: ['Congress trade', 'k-cong'], alert: ['Robot alert', 'k-alert'], live: ['Live alert', 'k-alert'],
   fed: ['Federal Reserve', 'k-econ'], dividend: ['Dividend', 'k-div'], market: ['Market calendar', 'k-mkt'], company: ['Company', 'k-sec'],
+  tech: ['Tech event', 'k-tech'], world: ['World event', 'k-world'],
 };
 const TRUST = {
   official: ['✓ Official', 't-off'], confirmed: ['✓✓ Confirmed', 't-conf'], reliable: ['✓ Reliable newsroom', 't-rel'], measured: ['= Measured', 't-off'],
@@ -184,7 +185,7 @@ function trustLegend() {
 
 // ---------------------------------------------------------------- WHAT'S COMING
 const C_RANGE = [['today', 'Today', 0], ['week', '7 days', 7], ['2w', '14 days', 14], ['all', '45 days', 45]];
-const C_KIND = [['all', 'All'], ['econ', 'Economic data'], ['fed', 'Fed'], ['earnings', 'Earnings'], ['dividend', 'Dividends'], ['market', 'Market days'], ['maybe', 'Expected & possible']];
+const C_KIND = [['all', 'All'], ['econ', 'Economic data'], ['fed', 'Fed'], ['world', 'World & central banks'], ['tech', 'Tech events'], ['earnings', 'Earnings'], ['dividend', 'Dividends'], ['market', 'Market days'], ['maybe', 'Expected & possible']];
 let cq = { range: '2w', kind: 'all', high: false, q: '' };
 
 function bar(v, max, cls2 = '') { return `<span class="hbar ${cls2}"><span style="width:${Math.max(2, Math.min(100, (v / max) * 100))}%"></span></span>`; }
@@ -237,6 +238,7 @@ function timeCol(e, c, hasTime) {
     return `<b class="sm">${after ? 'After close' : 'Before open'}</b><span>${after ? 'from' : 'by'} ${k.ny}<i>NY</i></span><span>${after ? 'from' : 'by'} ${k.es}<i>ES</i></span>`;
   }
   if (hasTime && c) return `<b>${c.ny}<i>NY</i></b><span>${c.es}<i>ES</i></span>`;
+  if (e.end && e.end !== e.date) { const [, m, d] = e.end.split('-'); return `<b class="sm">All day</b><span class="dim">until ${+d} ${['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'][+m - 1]}</span>`; }
   if (e.certainty === 'possible') return '<b class="sm dim">Any day</b><span class="dim">from this date</span>';
   return `<b class="sm dim">${e.kind === 'market' && /closed/i.test(e.title) ? 'All day' : 'Time not set'}</b>`;
 }
@@ -352,7 +354,7 @@ const ALX = {
   fast: 'Live: a quick move in a few minutes. Often news or a large order.', pdh: 'Live: price broke above yesterday\'s high, a level many traders watch.',
   pdl: 'Live: price broke below yesterday\'s low, a level many traders watch.',
 };
-const A_KIND = [['all', 'All'], ['high', 'Important'], ['price', 'Price & volume'], ['setup', 'Setups'], ['insider', 'Insiders'], ['filing', 'Filings'], ['news', 'News spikes'], ['earnings', 'Earnings & macro'], ['live', 'Live (this browser)']];
+const A_KIND = [['all', 'All'], ['high', 'Important'], ['price', 'Price & volume'], ['setup', 'Setups'], ['insider', 'Insiders'], ['filing', 'Filings'], ['news', 'News spikes'], ['earnings', 'Earnings & macro'], ['world', 'World & AI'], ['live', 'Live (this browser)']];
 const A_RANGE = [['1', 'Today', 1], ['7', '7 days', 7], ['30', '30 days', 30], ['120', '4 months', 120]];
 let aq = { range: '7', kind: 'all', q: '', unread: false, n: 120 };
 const SEVW = { high: 'Important', med: 'Worth a look', low: 'FYI' };
