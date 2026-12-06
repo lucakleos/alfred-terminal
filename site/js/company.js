@@ -7,6 +7,7 @@ import { big, esc, help, niceName, num, pct, person, rvolCell, table, tk } from 
 import { priceChart } from './pchart.js';
 import { barChart, fmtBig, groupBars, hbars, lineChart, ACC, DN, UP } from './charts.js';
 import { alertItem, factorTiles, groupRels, pastCalls, recBar } from './views.js';
+import { stockOutlookCard } from './outlook.js';
 
 const card = (title, body, extra = '') => `<section class="card ${extra}">${title ? `<h3>${title}</h3>` : ''}${body}</section>`;
 const P = (v, d = 1) => (v == null || isNaN(v) ? '<span class="dim">–</span>' : `${Number(v).toFixed(d)}%`);
@@ -85,6 +86,7 @@ export async function cOverview(body, c, f) {
   const eh = (c.earningsHist || []).slice().reverse();
   body.innerHTML = `<div id="pchart"></div>${factorTiles(f)}
     ${card('Key statistics', `<div class="statgrid5">${keyStats(c, f)}</div>`)}
+    <div id="olcard"></div>
     <div class="cols2e">
       ${card('Profile', `<div class="profile" id="wiki"><p class="dim">Loading description…</p></div>
         <div class="statgrid">${[['Industry', esc(pr.industry || pr.sicDescription || '–')], ['SEC industry code', esc(`${pr.sic || ''} ${pr.sicDescription || ''}`)],
@@ -108,6 +110,7 @@ export async function cOverview(body, c, f) {
       ${card('Recent alerts', tAlerts.map((a) => alertItem(a)).join('') || '<div class="dim">None</div>', 'tight')}
     </div><div id="pastcalls"></div>`;
   pastCalls(c.t).then((h) => { const el = body.querySelector('#pastcalls'); if (el) el.innerHTML = h; });
+  stockOutlookCard(c.t).then((h) => { const el = body.querySelector('#olcard'); if (el) el.innerHTML = h; }).catch(() => {});
   priceChart(body.querySelector('#pchart'), c.t);
   vsSector(c).then((h) => { const el = body.querySelector('#vssector'); if (el) el.innerHTML = h; });
   wiki(pr.name ? (c.name || pr.name) : c.name).then((w) => {

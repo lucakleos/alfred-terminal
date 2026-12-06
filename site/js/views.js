@@ -58,7 +58,7 @@ export async function home(el) {
     <div>
     ${coming != null ? card(`Coming up <a href="#/calendar" class="small" style="float:right;text-transform:none;letter-spacing:0">Calendar →</a>`, coming || '<div class="dim">Nothing scheduled.</div>', 'tight')
       : card('Coming up (economy)', upcoming.length ? upcoming.map((e) => `<div class="row upc"><span class="${e.kind === 'fomc' ? 'hot' : ''}">${esc(e.name)}</span>${bothWall(e.date, e.nyTime)}</div>`).join('') : '<div class="dim">No data yet</div>', 'tight')}
-    ${ostrip ? card(`Session outlook <a href="#/outlook" class="small" style="float:right;text-transform:none;letter-spacing:0">All 10 models →</a>`, ostrip, 'tight') : ''}
+    ${ostrip ? card(`Session outlook <a href="#/outlook" class="small" style="float:right;text-transform:none;letter-spacing:0">All 17 models →</a>`, ostrip, 'tight') : ''}
     ${wstrip ? card(`World &amp; AI <span style="float:right;text-transform:none;letter-spacing:0" class="small"><a href="#/world">World →</a> · <a href="#/ai">AI &amp; Tech →</a></span>`, wstrip, 'tight') : ''}
     ${card('Earnings (next 14 days)', earn.length ? earn.map((f) => `<div class="row">${tk(f.t)} <span>${day(f.earnings.date)} · ${{ bmo: 'before open', amc: 'after close' }[f.earnings.hour] || 'time tbc'}</span><span class="dim">in ${f.earnings.days}d</span></div>`).join('') : '<div class="dim">None in your watchlist</div>', 'tight')}
     ${card('Market news', (news.market || []).slice(0, 8).map(newsRow).join('') || '<div class="dim">No news yet</div>', 'tight')}

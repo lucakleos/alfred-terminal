@@ -126,7 +126,8 @@ EFF_NAME = {**{f"dow{i}": f"{n}s" for i, n in enumerate(["Monday", "Tuesday", "W
             "tom_last": "Last session of the month", "tom_first": "First 3 sessions of the month", "preh": "Day before a market holiday",
             "posth": "Day after a market holiday", "fomc": "Fed decision day", "fomc1": "Day after a Fed decision", "cpi": "CPI (inflation) report day",
             "jobs": "Jobs report day", "opex": "Monthly options expiry (3rd Friday)", "opex_mon": "Monday after options expiry",
-            "santa": "Santa rally window (24 Dec to 2nd session of January)", "mid": "Middle of the month (9th to 15th)"}
+            "santa": "Santa rally window (24 Dec to 2nd session of January)", "mid": "Middle of the month (9th to 15th)",
+            "earn": "Earnings reaction session", "earn_pre": "Session before an earnings reaction"}
 
 
 # ---------------------------------------------------------------- small helpers
@@ -586,6 +587,12 @@ def effects(sd, j, ev):
         out.append("santa")
     if 9 <= d.day <= 15:
         out.append("mid")
+    earn = ev.get("earn")
+    if earn:   # stocks only: the session that reacts to an earnings report, and the one before it
+        if s in earn:
+            out.append("earn")
+        if nx.isoformat() in earn:
+            out.append("earn_pre")
     return out
 
 
@@ -610,6 +617,7 @@ class Ctx:
         self.base = self.bases["next"]
         self.effs = [effects(self.sd, t + 1, ev) for t in range(len(idx))]
         self.macro = {}
+        self.stock = False   # set by outlook_stocks for single stocks (earnings features, 10% drop, big-move forecast)
 
     def cc(self, s):
         f = self.F.get(s)
@@ -935,6 +943,8 @@ def m_regime(X):
         if params is None or (t - t0) % 63 == 0:
             lo = max(0, t - 2000)
             rows = np.where(ok[lo:t + 1])[0] + lo
+            if len(rows) < 300:
+                continue
             params, g = hmm_fit(Yv[rows], init=params)
             al, _, _ = _hmm_fb(params[0], params[1], _hmm_emis(Yv[rows], params[2], params[3]))
             alpha = al[-1]
@@ -948,6 +958,8 @@ def m_regime(X):
             B = _hmm_emis(Yv[t:t + 1], params[2], params[3])[0]
             a = (alpha @ params[1]) * B
             alpha = a / a.sum()
+        if params is None:
+            continue
         for h, _ in HZ:
             p = float(alpha @ pu[h])
             b = X.bases[h][t]
@@ -1000,7 +1012,9 @@ def range_model(X):
     rng = ((X.h - X.l) / X.o).values
     rn = np.append(rng[1:], np.nan)                    # next session's range
     an = np.abs(X.sn.values)
-    evd = np.array([any(e in ("fomc", "cpi", "jobs") for e in X.effs[t]) for t in range(n)])
+    ern = np.array(["earn" in X.effs[t] for t in range(n)])   # stocks: next session reacts to an earnings report
+    evd = np.array([any(e in ("fomc", "cpi", "jobs") for e in X.effs[t]) for t in range(n)]) & ~ern
+    thr = 0.03 if X.stock else 0.01   # a "big" session: 1% for the index funds, 3% for a single stock
     pred, coef = np.full(n, np.nan), None
     for t in range(WARM, n):
         if np.isnan(g[t]) or np.isnan(vx[t]):
@@ -1018,12 +1032,19 @@ def range_model(X):
                 cf = np.array([1.5, 0.0])
             base = A @ cf
             ratio = rn[idx] / np.where(base > 0, base, np.nan)
-            mult = float(np.nanmedian(ratio[evd[idx]]) / np.nanmedian(ratio[~evd[idx]])) if evd[idx].sum() > 20 else 1.0
-            cf = cf * float(np.nanmedian(ratio[~evd[idx]]))   # aim at the typical (median) session, not the average
+            plain = ~evd[idx] & ~ern[idx]
+            mult = float(np.nanmedian(ratio[evd[idx]]) / np.nanmedian(ratio[plain])) if evd[idx].sum() > 20 else 1.0
+            ei = np.where(m & ern[:t])[0][-16:]   # the last 16 earnings sessions (about 4 years), measured the same way
+            if len(ei) >= 6:
+                be = np.vstack([g[ei], vx[ei]]).T @ cf
+                multE = float(np.nanmedian(rn[ei] / np.where(be > 0, be, np.nan)) / np.nanmedian(ratio[plain]))
+            else:
+                multE = 1.0
+            cf = cf * float(np.nanmedian(ratio[plain]))   # aim at the typical (median) session, not the average
             kap = float(np.nanmedian(an[idx]) / np.nanmedian(rn[idx]))
-            coef = (cf, max(1.0, mult), kap)
-        cf, mult, kap = coef
-        pred[t] = (cf[0] * g[t] + cf[1] * vx[t]) * (mult if evd[t] else 1.0)
+            coef = (cf, max(1.0, mult), kap, max(1.0, multE))
+        cf, mult, kap, multE = coef
+        pred[t] = (cf[0] * g[t] + cf[1] * vx[t]) * (mult if evd[t] else 1.0) * (multE if ern[t] else 1.0)
     # how good: correlation and share of sessions inside 0.67x-1.5x of the forecast
     m = ~np.isnan(pred) & ~np.isnan(rn)
     corr = float(np.corrcoef(pred[m], rn[m])[0, 1]) if m.sum() > 50 else None
@@ -1036,12 +1057,13 @@ def range_model(X):
         q = np.quantile(pred[m], [0.2, 0.4, 0.6, 0.8])
         b = np.searchsorted(q, last)
         sel = np.searchsorted(q, pred[m]) == b
-        big = float((an[m][sel] > 0.01).mean())
+        big = float((an[m][sel] > thr).mean())
     word = None if pctile is None else "calm" if pctile < 0.3 else "normal" if pctile < 0.7 else "lively" if pctile < 0.9 else "wild"
     vix_last = X.cc("^VIX").iloc[-1]
     v1d = X.cc("^VIX1D").iloc[-1] if "^VIX1D" in X.F else np.nan
     return {"range": R(last, 5), "move": R(last * coef[2], 5) if coef and not np.isnan(last) else None, "pctile": R(pctile, 3), "word": word,
-            "bigDay": R(big, 3), "event": bool(evd[-1]), "eventMult": R(coef[1], 2) if coef else None,
+            "bigDay": R(big, 3), "bigThr": thr, "event": bool(evd[-1]), "eventMult": R(coef[1], 2) if coef else None,
+            "earn": bool(ern[-1]), "earnMult": R(coef[3], 2) if coef and ern.any() else None,
             "garch": {"omega": R(par[0], 8), "alpha": R(par[1], 3), "beta": R(par[2], 3)} if par else None,
             "vixMove": R(vix_last / 100 / math.sqrt(252), 5) if not np.isnan(vix_last) else None,
             "vix1dMove": R(v1d / 100 / math.sqrt(252), 5) if not np.isnan(v1d) else None,
@@ -1122,10 +1144,16 @@ def _agree(S, ids, y, r, base, n):
     return ups, dns, have, bk, buckets
 
 
-def run_target(T, idx, F, news, ev, macro, errors):
+def run_target(T, idx, F, news, ev, macro, errors, opts=None):
+    """All models for one market (SPY, QQQ or, with opts["stock"], one watchlist stock)."""
     import outlook_more as OM
+    opts = opts or {}
     X = Ctx(idx, F, T, news, ev)
     X.T, X.macro = T, macro or {}
+    X.stock = bool(opts.get("stock"))
+    for k in ("chronos_cache", "chronos_from", "chronos_deadline", "earn_info"):
+        if k in opts:
+            setattr(X, k, opts[k])
     n = len(idx)
     yn, sn = X.yn.values, X.sn.values
     base = X.base
@@ -1233,11 +1261,17 @@ def run_target(T, idx, F, news, ev, macro, errors):
     except Exception as e:
         errors[f"{T} map"] = f"{type(e).__name__}: {str(e)[:120]}"
         mp = None
-    return {"base": R(base[-1], 4), "models": models, "votes": {k: v for k, v in hzv["next"].items() if k != "imported"},
-            "hz": hzv, "buckets": hzb["next"], "hzBuckets": {"week": hzb["week"], "month": hzb["month"]},
-            "history": hist, "always": always, "range": rng, "events": evs, "map": mp, "lastBar": idx[-1], "prevClose": R(X.c.iloc[-1], 2),
-            "closes": [[idx[i], R(X.c.iloc[i], 2)] for i in range(max(0, n - 60), n)],
-            "spot": {"vix": R(X.cc("^VIX").iloc[-1], 2), "spx": R(spot_close(X, "^GSPC", "SPY"), 2), "ndx": R(spot_close(X, "^NDX", "QQQ"), 2)}}
+    res = {"base": R(base[-1], 4), "models": models, "votes": {k: v for k, v in hzv["next"].items() if k != "imported"},
+           "hz": hzv, "buckets": hzb["next"], "hzBuckets": {"week": hzb["week"], "month": hzb["month"]},
+           "history": hist, "always": always, "range": rng, "events": evs, "map": mp, "lastBar": idx[-1], "prevClose": R(X.c.iloc[-1], 2),
+           "closes": [[idx[i], R(X.c.iloc[i], 2)] for i in range(max(0, n - 60), n)]}
+    if X.stock:   # single stocks: smaller file (no "if followed" curves)
+        for k in models:
+            models[k].pop("curve", None)
+        res.pop("always", None)
+    else:
+        res["spot"] = {"vix": R(X.cc("^VIX").iloc[-1], 2), "spx": R(spot_close(X, "^GSPC", "SPY"), 2), "ndx": R(spot_close(X, "^NDX", "QQQ"), 2)}
+    return res
 
 
 def spot_close(X, sym, etf):
@@ -1378,6 +1412,13 @@ def run(mode="daily"):
     v = targets.get("SPY", {}).get("votes") or {}
     print(f"  outlook: next session {target}, SPY votes up {v.get('up')} down {v.get('down')} of {v.get('have')}, "
           f"{len(idx)} sessions, {round(time.time() - t0)}s, errors: {list(errors)[:10]}", flush=True)
+    try:   # the same models on each of the 40 watchlist stocks (only when there is a new closing bar)
+        import outlook_stocks
+        outlook_stocks.run(F, list(idx), news, ev, mser, mode, errors)
+    except Exception as e:
+        import traceback
+        traceback.print_exc()
+        errors["stocks"] = f"{type(e).__name__}: {str(e)[:150]}"
     return errors
 
 

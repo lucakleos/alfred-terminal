@@ -429,6 +429,11 @@ const G = [
   [['Has a view'], 'Share of test days the model\'s opinion was strong enough (±0.5 or more) to count as an up or down call.'],
   [['Built for', 'Best measured'], 'Built for: the horizon the model\'s logic was designed for. Best measured: the horizon where its tested record looks strongest.'],
   [['Logistic regression'], 'A standard formula that turns several inputs into a chance between 0% and 100%, with weights learned from past data.'],
+  [['Stock outlook', '40 stocks', 'All 40 at a glance'], 'The same seventeen models run on each of the 40 watchlist stocks, using the stock\'s own daily prices (up to 10 years), plus stock-only extras: earnings days, an unusually-big-move forecast and a 10% drop forecast. Single stocks also react to their own news, which no model here reads.'],
+  [['Big move', 'Unusually big move next session'], 'Single stocks: the next session moves at least 3 times the stock\'s typical daily move (close to close, gap included). Earnings reports cause most of these.'],
+  [['10% drop', '10% drop within a month'], 'Single stocks: at some point in the next 21 sessions the stock closes at least 10% below today\'s close.'],
+  [['Earnings reaction', 'Reaction session'], 'The session that trades on an earnings report: the same day when the report comes before the open, the next session when it comes after the close.'],
+  [['Better than chance on', 'Track record across 40'], 'How many of the 40 stocks a model did better than the usual up-rate on. With no real skill about half (20) would look better just by luck, and stocks move together, so only a clear majority plus a higher pooled hit rate means something.'],
   // ---------------------------------------------------------------- smart-money radar
   [['Smart-money radar', 'Radar'], 'A page that scores trades by politicians and company insiders on whether they look like the person knew something: was a big event coming for the company, could the person have known about it, and how unusual was the trade.'],
   [['Radar score', 'Score'], 'Points the radar gives a trade, from about 15 to 100. Each reason adds or removes points and is listed under the trade. 55+ = strong, 35+ = worth a look.'],

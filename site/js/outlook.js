@@ -2,7 +2,7 @@
 // think differently about the NEXT session, the next week and the next month; event forecasts (volume spike, trend
 // change, 5% drop, Bollinger breakout, stormy market); the economy backdrop; which models think alike; betting markets.
 // Data: data/outlook.json (collector/outlook.py + outlook_more.py). Every number is tested walk-forward on ~10 years.
-import { lazy } from './store.js';
+import { lazy, safe } from './store.js';
 import { esc, help, num, tabs } from './ui.js';
 import { card, dshort, onSeg, seg, signed } from './aitech.js';
 import { lineChart } from './charts.js';
@@ -24,7 +24,9 @@ const BUCKET = {
   allUp: ['All our models with a view say up', 'up'], mostUp: ['Most of our models lean up', 'up'], split: ['Our models disagree', ''],
   mostDown: ['Most of our models lean down', 'dn'], allDown: ['All our models with a view say down', 'dn'],
 };
-let D = null;
+let D = null, DS = null;
+const CUR = { stock: false, det: null };   // the market on screen: an index fund, or one watchlist stock (det = its file)
+const IDX = ['SPY', 'QQQ'];
 const st = JSON.parse(sessionStorage.getItem('tt.outlook') || '{}');
 st.t ??= 'SPY'; st.h ??= 'next'; st.rm ??= 'quant';
 const save = () => sessionStorage.setItem('tt.outlook', JSON.stringify(st));
@@ -99,9 +101,18 @@ function modelCard(m, x, T, h) {
     <div class="mc-sp"><span class="dim small">Opinion, last 60 sessions ${help('Above the grey band = an up view, below = a down view, inside = no view. Shown for the next session.')}</span>${opSpark(x.spark)}</div>
     <div class="mc-r small">${rec}</div>
     ${h === 'next' ? dots(x.dots) : ''}
-    <details class="mc-f"><summary>How it thinks</summary><p>${esc(m.idea)}</p><pre class="fml">${(m.formula || []).map(esc).join('\n')}</pre><div class="dim small">Method: ${esc(m.method)} · Data: ${esc(m.data)}</div></details>
+    ${CUR.stock && MARKET_WIDE[m.id] ? `<div class="small dim" style="margin-top:6px">${esc(MARKET_WIDE[m.id])}</div>` : ''}
+    <details class="mc-f"><summary>How it thinks</summary><p>${esc(m.idea)}</p><pre class="fml">${(m.formula || []).map(esc).join('\n')}</pre><div class="dim small">Method: ${esc(m.method)} · Data: ${esc(CUR.stock ? String(m.data || '').replace(/SPY \/ QQQ/g, CUR.det?.t || 'the stock') : m.data)}</div></details>
   </section>`;
 }
+
+// models whose inputs are the whole market, not the stock itself (they still learn separately how each stock reacts)
+const MARKET_WIDE = {
+  rotation: 'Reads the whole market (sector and bond funds), not this stock alone. It learned on this stock how much that matters.',
+  news: 'Reads the mood of market news, not news about this stock.',
+  fear: 'Reads the VIX (fear in the whole market) and learned how this stock reacts to it.',
+  halloween: 'A calendar rule: the same for every stock.',
+};
 
 function seats(list, T, h) {
   return `<div class="seats">${list.filter((m) => m.id !== 'quant').map((m) => {
@@ -116,15 +127,16 @@ function rangeCard(T, label) {
   if (r.range == null) return card('How big the session should be', '<div class="dim">Not enough data yet.</div>');
   const px = T.prevClose;
   const pos = Math.round((r.pctile ?? 0.5) * 100);
-  return card(`How big the next session should be ${help('The Range model: GARCH volatility + the VIX, scaled to the typical session. It does not say up or down, only how much movement to expect.')}`,
+  return card(`How big the next session should be ${help(`The Range model: GARCH volatility + the VIX, scaled to the typical session${CUR.stock ? ', with an extra factor on earnings days measured on this stock' : ''}. It does not say up or down, only how much movement to expect.`)}`,
     `<div class="rg">
       <div><span class="dim small">Typical high-low range</span><b>${P(r.range, 2)}</b><span class="dim small">≈ $${num(px * r.range, 2)} on ${esc(label)} at $${num(px, 2)}</span></div>
       <div><span class="dim small">Typical open-to-close move</span><b>±${P(r.move, 2)}</b><span class="dim small">half of sessions move less</span></div>
-      <div><span class="dim small">Chance of a 1%+ session</span><b>${P(r.bigDay)}</b><span class="dim small">from similar past forecasts</span></div>
+      <div><span class="dim small">Chance of a ${P(r.bigThr ?? 0.01)}+ session</span><b>${P(r.bigDay)}</b><span class="dim small">open to close, from similar past forecasts</span></div>
     </div>
     <div class="rgbar"><div class="rgfill" style="left:${pos}%"></div><span>calm</span><span>normal</span><span>lively</span><span>wild</span></div>
     <div class="small dim" style="margin-top:8px">Busier than ${pos}% of past sessions → <b class="${r.word === 'wild' || r.word === 'lively' ? 'warm' : ''}">${esc(r.word || '')}</b>.
       ${r.event ? `A Fed, CPI or jobs event is scheduled: ranges on those days have been ${num(r.eventMult, 2)}× normal (already included).` : ''}
+      ${r.earn ? `<b class="warm">Earnings reaction session:</b> ranges on those days have been ${num(r.earnMult, 1)}× normal (already included).` : ''}
       VIX-implied daily move: ±${P(r.vixMove, 2)}${r.vix1dMove != null ? ` · 1-day VIX: ±${P(r.vix1dMove, 2)}` : ''}.
       Test: forecast vs actual range correlation ${num(r.corr, 2)}; the actual range was within 0.67× to 1.5× of the forecast on ${P(r.inside)} of sessions.</div>`);
 }
@@ -202,16 +214,18 @@ function riskCard(D, T, t) {
   const E = T.events || {}, r = T.range || {}, M = D.macro || {};
   const ev = (k, label, extra = {}) => (E[k] ? gaugeTile({ label, p: E[k].p, base: E[k].base, tip: `${(D.eventsInfo?.[k] || {}).idea || ''} ${E[k].stats?.auc != null ? `Test: AUC ${E[k].stats.auc} (0.5 = guessing, 1 = perfect).` : ''}`, ...extra }) : '');
   const sq = E.squeeze;
+  const thr = P(r.bigThr ?? 0.01);
   const tiles = [
     ev('volSpike', 'Volume spike next session'),
-    r.bigDay != null ? gaugeTile({ label: '1%+ move next session', p: r.bigDay, base: null, sub: `range forecast: ${esc(r.word || '')}`, tip: 'From the Range model: share of past sessions with a similar forecast that moved 1% or more from open to close.' }) : '',
+    CUR.stock ? ev('bigMove', 'Unusually big move next session') : '',
+    r.bigDay != null ? gaugeTile({ label: `${thr}+ move next session`, p: r.bigDay, base: null, sub: `range forecast: ${esc(r.word || '')}`, tip: `From the Range model: share of past sessions with a similar forecast that moved ${thr} or more from open to close.` }) : '',
     ev('trendFlip', 'Trend change in 2 weeks'),
-    ev('drop5', '5% drop within a month'),
+    CUR.stock ? ev('drop10', '10% drop within a month') : ev('drop5', '5% drop within a month'),
     sq ? gaugeTile({ label: 'Bollinger breakout in 2 weeks', p: sq.p, base: sq.base, sub: sq.on ? `<span class="warm">squeeze ON (${sq.days} d)</span>` : `no squeeze · usual ${P(sq.base)}`, tip: (D.eventsInfo?.squeeze || {}).idea }) : '',
     ev('storm', 'Stormy market in 2 weeks'),
   ].join('');
   const rec = M.recession, sahm = M.sahm, nf = M.nfci, sf = M.stlfsi, gd = M.gdpnow, sk = M.skew;
-  const eco = [
+  const eco = CUR.stock ? '' : [
     rec ? gaugeTile({ label: 'US recession within 12 months', p: rec.p, base: null, sub: `NY Fed model · 10y−3m spread ${num(rec.spread, 2)}`, tip: `${D.macroInfo?.recession?.formula || ''}. Above 30% has come before every recession since 1968.` }) : '',
     sahm ? gaugeTile({ label: 'Sahm rule', p: Math.min(1, sahm.v / 1), base: 0.5, big: num(sahm.v, 2), sub: `${sahm.v >= 0.5 ? '<span class="dn">triggered</span>' : 'not triggered'} · trigger 0.50 · ${esc(dshort(sahm.d))}`, tip: D.macroInfo?.sahm?.formula }) : '',
     nf ? gaugeTile({ label: 'Financial conditions', p: nf.pct, base: 0.5, big: `${nf.v > 0 ? '+' : ''}${num(nf.v, 2)}`, sub: `${nf.v > 0 ? 'tighter' : 'looser'} than average · ${esc(dshort(nf.d))}`, tip: `${D.macroInfo?.nfci?.formula || ''}. Gauge = where today sits in the last 10 years.` }) : '',
@@ -220,7 +234,8 @@ function riskCard(D, T, t) {
     sk ? gaugeTile({ label: 'Cboe SKEW', p: sk.pct, base: 0.5, big: num(sk.v, 0), sub: `crash insurance: higher than ${P(sk.pct)} of the last year`, tip: D.macroInfo?.skew?.formula }) : '',
   ].join('');
   return card(`Risk radar for ${esc(t)} ${help('Not up or down: the chance that something specific happens. Each gauge fills to today\'s chance; the white tick is the usual rate. Yellow = at least 1.5× usual. Each forecast is tested on past days (Track record tab).')}`,
-    `<div class="gauges">${tiles}</div>${eco ? `<div class="gsub dim small">Economy backdrop (published models, same for SPY and QQQ)</div><div class="gauges">${eco}</div>` : ''}`);
+    `<div class="gauges">${tiles}</div>${eco ? `<div class="gsub dim small">Economy backdrop (published models, same for SPY and QQQ)</div><div class="gauges">${eco}</div>` : ''}
+    ${CUR.stock ? '<div class="gsub dim small">The economy backdrop (recession odds, financial stress) is the same for every stock: see the SPY view.</div>' : ''}`);
 }
 
 // Chronos: last 60 closes and the forecast fan for the next 21 sessions
@@ -272,7 +287,8 @@ function hero(D, T, t, h) {
         ${hist ? `<div class="olh-stat"><span class="dim small">Past days like this ${help('Every past test day was put in the same group by how many of our models agreed. This is what happened next on those days.')}</span>
           <b>${t} ${HW[h]} up ${P(hist.upRate)} of ${num(hist.n, 0)} days</b><span class="dim small">usual ${P(hist.base)} · average ${bp((hist.avg || 0) * 1e4)} · ${P(hist.share, 1)} of days look like this</span></div>` : ''}
         <div class="olh-stat"><span class="dim small">Quant (weighs all the others)</span><b>${P(v.quant, 1)} chance of an up ${HW[h]}</b><span class="dim small">usual ${P(v.base, 1)}</span></div>
-        ${h === 'next' ? `<div class="olh-stat"><span class="dim small">Betting markets</span><b>${crowdLine(c)}</b><span class="dim small">chance of closing above yesterday's close (not the open)</span></div>`
+        ${CUR.stock ? earnStat(CUR.det?.earnings) : ''}
+        ${h === 'next' && !CUR.stock ? `<div class="olh-stat"><span class="dim small">Betting markets</span><b>${crowdLine(c)}</b><span class="dim small">chance of closing above yesterday's close (not the open)</span></div>`
     : `<div class="olh-stat"><span class="dim small">Chronos (pretrained forecaster)</span><b>${esc(ch || '–')}</b></div>`}
       </div>
     </section>`;
@@ -282,12 +298,164 @@ function today_(el, D, T, t) {
   const h = st.h;
   el.innerHTML = `${hero(D, T, t, h)}
     <div class="cols2e">${hzGrid(D, T)}<div>${riskCard(D, T, t)}${fanCard(D, T, t)}</div></div>
-    <div class="cols2e">${rangeCard(T, t)}${historyStrip(T)}</div>
+    ${CUR.stock ? `<div class="cols2e">${earnCard(CUR.det?.earnings, t)}<div>${rangeCard(T, t)}${historyStrip(T)}</div></div>` : `<div class="cols2e">${rangeCard(T, t)}${historyStrip(T)}</div>`}
     <h3 class="olsec">Built by us <span class="dim small">${esc(HZ.find(([k]) => k === h)[1])}</span></h3>
     <div class="mgrid">${D.models.map((m) => `<div id="m-${m.id}">${modelCard(m, T.models[m.id], T, h)}</div>`).join('')}</div>
     <h3 class="olsec">Imported <span class="dim small">published research and a pretrained forecaster</span></h3>
     <div class="mgrid">${(D.published || []).map((m) => `<div id="m-${m.id}">${modelCard(m, T.models[m.id], T, h)}</div>`).join('')}</div>
     <p class="small dim">Read this as weather, not a promise. Even the best published day-ahead signals are right 52 to 56% of the time; a model that claimed 70% would be fooling itself. Week and month forecasts start from a higher usual rate because markets drift up over time. The value is in the days when several independent ways of thinking agree, and in the risk gauges.</p>`;
+}
+
+// ---------------------------------------------------------------- single stocks: earnings
+const whenTxt = (w) => (!w ? '' : /after/i.test(w) ? 'after the close' : /before/i.test(w) ? 'before the open' : w);
+function earnWhen(nx, withTime) {
+  if (!nx?.date) return 'date not announced yet';
+  const w = whenTxt(nx.when);
+  const tm = withTime && w === 'after the close' ? ` (${bothWall(nx.date, '16:00')})` : withTime && w === 'before the open' ? ` (${bothWall(nx.date, '09:30')})` : '';
+  return `${esc(dshort(nx.date))}${w ? ' ' + w : ''}${tm}${nx.est ? ' <span class="dim">(estimated from past dates)</span>' : ''}`;
+}
+const reactIn = (nx) => (!nx?.k ? '' : nx.k === 1 ? '<span class="warm">reacts next session</span>' : `reacts in ${nx.k} sessions (${esc(dshort(nx.session))})`);
+
+function earnStat(E) {
+  const nx = E?.next, sm = E?.summ;
+  return `<div class="olh-stat"><span class="dim small">Next earnings report ${help('Earnings days move single stocks far more than anything the models read. The date comes from the Nasdaq earnings calendar; when it is not announced yet it is estimated from the usual gap between reports.')}</span>
+    <b>${earnWhen(nx)}</b><span class="dim small">${[reactIn(nx), sm ? `typical reaction ±${P(sm.medAbs, 1)} vs ±${P(sm.normal, 1)} on a normal day` : ''].filter(Boolean).join(' · ')}</span></div>`;
+}
+
+function earnBars(rows) {
+  const r = (rows || []).slice().reverse();
+  if (r.length < 2) return '';
+  const W = 600, H = 150, mid = H / 2, bw = W / r.length, mx = Math.max(0.02, ...r.map((x) => Math.abs(x.day || 0)));
+  return `<svg class="svgc" viewBox="0 0 ${W} ${H}"><line class="axis" x1="0" x2="${W}" y1="${mid}" y2="${mid}"/>
+    ${r.map((x, i) => {
+      const v = x.day || 0, hh = Math.max(1, (Math.abs(v) / mx) * (mid - 14)), xx = i * bw + bw * 0.18;
+      return `<g><title>${esc(dshort(x.d))}: whole day ${signed(v * 100, 1)} · gap at the open ${signed((x.gap || 0) * 100, 1)} · open to close ${signed((x.sess || 0) * 100, 1)} · volume ${num(x.vol, 1)}× normal${x.sur != null ? ` · EPS surprise ${signed(x.sur, 1)}` : ''}</title>
+        <rect x="${xx}" y="${v >= 0 ? mid - hh : mid}" width="${bw * 0.64}" height="${hh}" rx="3" fill="${v >= 0 ? 'rgba(76,195,138,.7)' : 'rgba(240,97,109,.7)'}"/>
+        ${Math.abs(v) >= 0.02 ? `<text x="${xx + bw * 0.32}" y="${v >= 0 ? mid - hh - 4 : mid + hh + 11}" text-anchor="middle">${(v * 100).toFixed(0)}%</text>` : ''}</g>`;
+    }).join('')}
+    <text x="0" y="${H - 2}">${esc(dshort(r[0].d))}</text><text x="${W}" y="${H - 2}" text-anchor="end">${esc(dshort(r[r.length - 1].d))}</text></svg>`;
+}
+
+function earnCard(E, t) {
+  if (!E) return card('Earnings', '<p class="dim">No earnings data yet.</p>');
+  const nx = E.next, sm = E.summ, rows = E.rows || [];
+  const tbl = rows.slice(0, 8).map((x) => `<tr><td>${esc(dshort(x.d))}</td><td class="r ${x.gap > 0 ? 'up' : x.gap < 0 ? 'dn' : ''}">${signed((x.gap || 0) * 100, 1)}</td>
+    <td class="r ${x.sess > 0 ? 'up' : x.sess < 0 ? 'dn' : ''}">${signed((x.sess || 0) * 100, 1)}</td><td class="r ${x.day > 0 ? 'up' : 'dn'}" title="${x.x != null ? `${num(x.x, 1)}× its typical daily move before the report` : ''}"><b>${signed((x.day || 0) * 100, 1)}</b></td>
+    <td class="r">${x.vol != null ? num(x.vol, 1) + '×' : '–'}</td><td class="r">${x.sur != null ? signed(x.sur, 1) : '<span class="dim">–</span>'}</td></tr>`).join('');
+  return card(`Earnings: how ${esc(t)} reacts ${help('Each past report and the session that reacted to it (a report after the close moves the next session). Gap = open vs the previous close; the rest happened during the session. × normal = the day\'s move divided by the typical daily move before it.')}`,
+    `<div class="rg">
+      <div><span class="dim small">Next report</span><b style="font-size:15px">${earnWhen(nx)}</b><span class="dim small">${nx?.date && /after|before/i.test(nx.when || '') ? `${bothWall(nx.date, /after/i.test(nx.when) ? '16:00' : '09:30')} · ` : ''}${reactIn(nx) || '&nbsp;'}</span></div>
+      <div><span class="dim small">Typical reaction (median)</span><b>±${P(sm?.medAbs, 1)}</b><span class="dim small">${sm ? `${num(sm.ratio, 1)}× a normal day (±${P(sm.normal, 1)}) · ${sm.n} reports` : ''}</span></div>
+      <div><span class="dim small">Up after the report</span><b>${P(sm?.up)}</b><span class="dim small">${sm ? `moved 5%+ ${P(sm.big)} of the time · volume ${num(sm.vol, 1)}× normal` : ''}</span></div>
+    </div>
+    ${earnBars(rows)}
+    ${tbl ? `<div class="scrollx"><table class="grid stbl"><thead><tr><th>Session</th><th class="r">Gap</th><th class="r">Open→close</th><th class="r">Day</th><th class="r">Volume</th><th class="r" title="Reported earnings per share vs analysts' estimate, in %">EPS vs est.</th></tr></thead><tbody>${tbl}</tbody></table></div>` : ''}
+    <p class="small dim">${sm?.gapShare != null ? `Typically ${P(Math.min(1, sm.gapShare))} of the reaction is already in the opening gap, before you can trade it. ` : ''}Report days: ${esc(E.src || 'SEC filings')}; next date: Nasdaq earnings calendar. The models know these days: the Range model and the volume, big-move and 10% drop forecasts include them.</p>`);
+}
+
+// ---------------------------------------------------------------- all 40 stocks at a glance
+const SORTS = [['list', 'Watchlist order'], ['up', 'Most models up'], ['down', 'Most models down'], ['qup', 'Quant: most above usual'], ['qdn', 'Quant: most below usual'],
+  ['move', 'Biggest expected move'], ['vol', 'Volume spike chance'], ['big', 'Big-move chance'], ['drop', '10% drop risk'], ['earn', 'Earnings soonest']];
+const tally = (v) => (v ? `<span class="up">${v.up}▲</span> <span class="dn">${v.down}▼</span>` : '–');
+const BSHORT = { allUp: ['All up', 'up'], mostUp: ['Most up', 'up'], split: ['Split', ''], mostDown: ['Most down', 'dn'], allDown: ['All down', 'dn'] };
+
+function evCell(e, warmAt = 1.5) {
+  if (!e || e.p == null) return '<td class="r dim">–</td>';
+  const ratio = e.base ? e.p / e.base : null;
+  return `<td class="r" title="usual ${P(e.base, 1)}${ratio != null ? ` (today ${num(ratio, 1)}× usual)` : ''}${e.auc != null ? ` · test AUC ${e.auc}` : ''}"><span class="${ratio != null && ratio >= warmAt && e.p >= 0.05 ? 'warm' : ratio != null && ratio <= 0.6 ? 'dim' : ''}">${P(e.p)}</span></td>`;
+}
+
+function stockRow(x, h, M) {
+  const v = x.hz?.[h] || {}, b = BSHORT[v.bucket] || ['–', ''], q = v.quant, base = v.base, e = x.events || {}, nx = x.earn?.next, sm = x.earn?.summ, lk = v.like;
+  const qe = q != null && base != null ? q - base : null, be = x.best;
+  const bm = be ? (M[be.id]?.name || be.id) : null;
+  return `<tr><td class="nw" title="${esc(x.name)}"><a href="#/outlook/today/${encodeURIComponent(x.t)}"><b>${esc(x.t)}</b></a>
+      <div class="small">${num(x.close, 2)} <span class="${x.chg > 0 ? 'up' : x.chg < 0 ? 'dn' : ''}">${signed((x.chg || 0) * 100, 1)}</span></div></td>
+    <td><b class="${b[1]}">${b[0]}</b> <span class="small">${tally(v)}</span><div class="small dim">imported ${tally(v.imported)}</div></td>
+    <td class="r"><b class="${qe >= 0.015 ? 'up' : qe <= -0.015 ? 'dn' : ''}">${P(q)}</b> <span class="dim small">vs ${P(base)}</span></td>
+    <td class="r">±${P(x.range?.move, 1)}<div class="dim small">${x.range?.earn ? '<span class="warm">earnings</span>' : esc(x.range?.word || '')}</div></td>
+    ${evCell(e.volSpike)}${evCell(e.bigMove, 2)}${evCell(e.trendFlip)}${evCell(e.drop10)}
+    <td>${nx?.date ? `${esc(dshort(nx.date).replace(/ \d{4}$/, ''))}${nx.est ? '<span class="dim">*</span>' : ''}<div class="small ${nx.k && nx.k <= 5 ? 'warm' : 'dim'}">${nx.k ? `in ${nx.k} session${nx.k === 1 ? '' : 's'}` : ''}${sm ? ` · ±${P(sm.medAbs, 0)}` : ''}</div>` : '<span class="dim">–</span>'}</td>
+    <td class="small wr">${be && be.z >= 1 ? `${gdot(be.id)}${esc(bm)}<div class="dim">${esc({ next: 'session', week: 'week', month: 'month' }[be.h] || be.h)} · ${be.z >= 2 ? '<span class="up">beats chance</span>' : 'maybe'}</div>` : '<span class="dim">none yet</span>'}</td></tr>`;
+}
+
+function sortStocks(list, key, h) {
+  const v = (x) => x.hz?.[h] || {};
+  const f = {
+    up: (x) => -((v(x).up || 0) - (v(x).down || 0)), down: (x) => (v(x).up || 0) - (v(x).down || 0),
+    qup: (x) => -((v(x).quant ?? 0) - (v(x).base ?? 0)), qdn: (x) => (v(x).quant ?? 0) - (v(x).base ?? 0),
+    move: (x) => -(x.range?.move || 0), vol: (x) => -((x.events?.volSpike?.p || 0) / (x.events?.volSpike?.base || 1)),
+    big: (x) => -(x.events?.bigMove?.p || 0), drop: (x) => -(x.events?.drop10?.p || 0), earn: (x) => x.earn?.next?.k ?? 999,
+  }[key];
+  return f ? list.slice().sort((a, b) => f(a) - f(b)) : list;
+}
+
+function stocksToday(el, D, DS) {
+  const h = st.h, list = Object.values(DS.stocks || {}), M = Object.fromEntries(allMeta(D).map((m) => [m.id, m]));
+  const cnt = { allUp: 0, mostUp: 0, split: 0, mostDown: 0, allDown: 0 };
+  list.forEach((x) => { const b = x.hz?.[h]?.bucket; if (b in cnt) cnt[b] += 1; });
+  const n = list.length || 1;
+  const COLS = { allUp: '#4cc38a', mostUp: 'rgba(76,195,138,.5)', split: 'rgba(255,255,255,.18)', mostDown: 'rgba(240,97,109,.5)', allDown: '#f0616d' };
+  const bar = `<div class="stkbar">${Object.entries(cnt).filter(([, c]) => c).map(([k, c]) => `<span style="width:${(c / n) * 100}%;background:${COLS[k]}" title="${esc(BUCKET[k][0])}: ${c} stocks">${c}</span>`).join('')}</div>
+    <div class="legend">${Object.keys(cnt).map((k) => `<span><i style="background:${COLS[k]}"></i>${esc(BSHORT[k][0])} ${cnt[k]}</span>`).join('')}</div>`;
+  const soon = list.filter((x) => x.earn?.next?.k && x.earn.next.k <= 10).sort((a, b) => a.earn.next.k - b.earn.next.k);
+  const ern = soon.length ? `<ul class="olist">${soon.map((x) => { const nx = x.earn.next; return `<li><a href="#/outlook/today/${encodeURIComponent(x.t)}"><b>${esc(x.t)}</b></a> ${esc(dshort(nx.date))}${nx.est ? '*' : ''}${nx.when ? ' ' + esc(whenTxt(nx.when)) : ''} · ${reactIn(nx)}${x.earn.summ ? ` · typical ±${P(x.earn.summ.medAbs, 1)}` : ''}</li>`; }).join('')}</ul>${soon.some((x) => x.earn.next.est) ? '<p class="small dim">* not announced yet: estimated from the usual gap between reports.</p>' : ''}` : '<p class="dim">No watchlist company reports in the next 10 sessions.</p>';
+  const top = (key, lab) => list.filter((x) => x.events?.[key]?.p != null).sort((a, b) => (b.events[key].p / (b.events[key].base || 1)) - (a.events[key].p / (a.events[key].base || 1))).slice(0, 4)
+    .map((x) => `<span class="pill"><a href="#/outlook/today/${encodeURIComponent(x.t)}">${esc(x.t)}</a> ${P(x.events[key].p)} <span class="dim">(${num(x.events[key].p / (x.events[key].base || 1), 1)}×)</span></span>`).join(' ') || '<span class="dim">–</span>';
+  const rows = sortStocks(list, st.ss || 'list', h).map((x) => stockRow(x, h, M)).join('');
+  const P0 = DS.pooled?.[h]?.buckets || {};
+  el.innerHTML = `
+    <div class="cols3e">
+      ${card(`The council on 40 stocks: ${esc(HZ.find(([k]) => k === h)[1].toLowerCase())} ${help('For each stock, how many of our nine models lean up or down for this horizon. Across all 40 stocks and all test days, days where the models agreed have not been much better than the rest (Track record tab).')}`,
+        `${bar}<p class="small dim" style="margin-top:8px">Across all 40 stocks' test days, "most up" days went up ${P(P0.mostUp?.upRate)} vs ${P(P0.mostUp?.base)} usual; "most down" days ${P(P0.mostDown?.upRate)} vs ${P(P0.mostDown?.base)}.</p>`)}
+      ${card(`Earnings in the next 2 weeks ${help('The session that reacts: a report after the close moves the next session. * = date estimated from past reports.')}`, ern)}
+      ${card('Most unusual risk today', `<div class="small" style="display:grid;gap:8px"><div><span class="dim">Volume spike next session:</span> ${top('volSpike')}</div><div><span class="dim">Unusually big move:</span> ${top('bigMove')}</div><div><span class="dim">10% drop within a month:</span> ${top('drop10')}</div><div><span class="dim">Trend change in 2 weeks:</span> ${top('trendFlip')}</div></div>`)}
+    </div>
+    ${card(`All 40 stocks ${help('Click a stock for every model, its risk gauges, its earnings history and its track record. Colours: green/red when a chance is clearly above/below the usual rate; yellow when a risk is at least 1.5× its usual rate.')}`,
+      `<div class="row" style="gap:10px;align-items:center;margin-bottom:8px;flex-wrap:wrap">${seg('olh', HZ, h)}<span class="dim small">Sort</span><select id="olsort">${SORTS.map(([k, l]) => `<option value="${k}" ${k === (st.ss || 'list') ? 'selected' : ''}>${esc(l)}</option>`).join('')}</select></div>
+      <div class="scrollx"><table class="grid stbl"><thead><tr><th>Stock</th><th title="Our nine models: how many lean up ▲ and down ▼ for this horizon. Second line: the seven imported models.">Our 9 models</th>
+        <th class="r" title="Quant weighs all the other models by how right they have been on this stock: its chance of an up session / week / month vs the usual rate.">Quant</th>
+        <th class="r" title="Range model: typical open-to-close move for the next session, and how busy vs its own past.">Session size</th>
+        <th class="r" title="Chance of a volume spike next session (1.5× the 20-day average). Yellow = at least 1.5× its usual chance, grey = well below usual. Hover a number for the usual rate.">Volume spike</th><th class="r" title="Chance of an unusually big next session for this stock (3× its typical daily move).">Big move</th><th class="r" title="Chance of crossing to the other side of the 50-day average within 2 weeks.">Trend flip</th><th class="r" title="Chance of a close 10% below today&#39;s at some point in the next month.">10% drop</th><th title="Next report and, after the dot, the typical move on past reports. * = date estimated from past reports.">Earnings</th><th title="The model with the strongest track record on this stock (any horizon), shown only if it passed at least the "maybe real" luck test.">Best record</th></tr></thead>
+      <tbody>${rows}</tbody></table></div>`)}
+    <p class="small dim">Same models as for SPY and QQQ, each run on the stock's own daily prices (up to 10 years, less for younger listings) and tested walk-forward. Built ${esc(dshort(String(DS.generated).slice(0, 10)))} from closes up to ${esc(dshort(DS.lastBar))}. Single stocks react to their own news, which no model here reads: treat this as a second opinion next to the daily report.</p>`;
+  el.querySelector('#olsort')?.addEventListener('change', (e) => { st.ss = e.target.value; save(); stocksToday(el, D, DS); });
+}
+
+// how each model did across all 40 stocks
+function pbar(x, n) {
+  const w = (v) => `${(v / (n || 1)) * 100}%`;
+  return `<div class="pbar" title="Better than chance on ${x.pos} of ${n} stocks; beats chance (strong) on ${x.beat}, maybe on ${x.maybe}, worse on ${x.worse}">
+    <span class="g" style="width:${w(x.beat)}"></span><span class="m" style="width:${w(x.maybe)}"></span><span class="p" style="width:${w(Math.max(0, x.pos - x.beat - x.maybe))}"></span><i style="left:50%"></i></div>`;
+}
+
+function stocksRecord(el, D, DS) {
+  const h = st.h, PL = DS.pooled?.[h] || {}, M = PL.models || {};
+  const row = (m) => {
+    const x = M[m.id];
+    if (!x) return `<tr><td>${gdot(m.id)}${esc(m.name)}</td><td colspan="6" class="dim">not enough history yet</td></tr>`;
+    const edge = x.hit != null && x.expected != null ? x.hit - x.expected : null;
+    return `<tr><td>${gdot(m.id)}${esc(m.name)}<div class="dim small">${esc(m.family || m.style)}</div></td>
+      <td>${pbar(x, x.stocks)}<div class="small"><b>${x.pos}</b> of ${x.stocks} better than chance <span class="dim">· ${x.beat} strong, ${x.maybe} maybe, ${x.worse} worse</span></div></td>
+      <td class="r">${num(x.medZ, 2)}</td><td class="r"><b>${P(x.hit, 1)}</b><div class="dim small">expected ${P(x.expected, 1)}</div></td>
+      <td class="r ${edge >= 0.01 ? 'up' : edge <= -0.01 ? 'dn' : ''}">${edge != null ? signed(edge * 100, 1, '') : '–'}</td><td class="r">${num(x.calls, 0)}</td></tr>`;
+  };
+  const bk = ['allUp', 'mostUp', 'split', 'mostDown', 'allDown'].filter((k) => PL.buckets?.[k]).map((k) => {
+    const x = PL.buckets[k];
+    return `<tr><td class="${BUCKET[k][1]}">${esc(BUCKET[k][0])}</td><td class="r">${num(x.n, 0)}</td><td class="r"><b>${P(x.upRate, 1)}</b></td><td class="r">${P(x.base, 1)}</td><td class="r">${signed((x.upRate - x.base) * 100, 1, '')}</td></tr>`;
+  }).join('');
+  const E = DS.pooled?.events || {}, EI = D.eventsInfo || {};
+  el.innerHTML = `
+    <div class="row" style="gap:10px;align-items:center;margin:4px 0 10px">${seg('olh', HZ, h)}<span class="dim small">${esc(HWHAT[h])}</span></div>
+    ${card(`Each model across the 40 stocks: ${esc(HZ.find(([k]) => k === h)[1].toLowerCase())} ${help('Every model was tested on each stock separately (walk-forward, like the index). If a model had no real skill it would look better than chance on about half the stocks (the white tick) just by luck. Stocks move together, so these are not 40 independent tests: a real edge should show up as clearly more than half, with a pooled hit rate above the expected one.')}`,
+      `<div class="scrollx"><table class="grid"><thead><tr><th>Model</th><th>Stocks where it did better than chance ${help('Green = beats chance (luck test z ≥ 2), yellow = maybe (z 1 to 2), blue = better but could be luck. White tick = half the stocks, what luck alone gives.')}</th><th class="r">Median z</th><th class="r">Hit rate, all stocks</th><th class="r">Edge (points)</th><th class="r">Calls</th></tr></thead>
+      <tbody><tr class="sec"><td colspan="6">Built by us</td></tr>${D.models.map(row).join('')}<tr class="sec"><td colspan="6">Imported</td></tr>${(D.published || []).map(row).join('')}</tbody></table></div>`)}
+    <div class="cols2e">
+      ${card(`When our models agree, all 40 stocks pooled ${help('Every test day of every stock, grouped by how many of our nine models leaned the same way on that stock.')}`,
+        `<table class="grid"><thead><tr><th>Agreement</th><th class="r">Days</th><th class="r">Up</th><th class="r">Usual</th><th class="r">Diff.</th></tr></thead><tbody>${bk}</tbody></table>`)}
+      ${card(`Event forecasts across the 40 ${help('Median AUC over the stocks: 0.5 = guessing, 0.6 = useful, 0.7+ = good.')}`,
+        `<table class="grid"><thead><tr><th>Event</th><th class="r">Median AUC</th><th class="r">Stocks</th></tr></thead><tbody>${['volSpike', 'bigMove', 'trendFlip', 'drop10'].filter((k) => E[k]).map((k) => `<tr><td>${esc(EI[k]?.name || k)}<div class="dim small">${esc(EI[k]?.horizon || '')}</div></td><td class="r"><b>${num(E[k].medAuc, 2)}</b></td><td class="r">${E[k].n}</td></tr>`).join('')}</tbody></table>`)}
+    </div>`;
 }
 
 // mini "if you had followed it" line for the record table (next session, + when it said up, − when down)
@@ -334,8 +502,8 @@ function record(el, D, T, t) {
       <td class="r">${P(s.hitUp, 1)} <span class="dim small">(${s.nUp ?? 0})</span><div>${P(s.hitDown, 1)} <span class="dim small">(${s.nDown ?? 0})</span></div></td>
       <td class="r"><b>${P(s.hit, 1)}</b><div class="dim small">expected ${P(s.expected, 1)}</div></td><td>${luck(s)}${h !== 'next' && s.neff ? `<div class="dim small">${num(s.neff, 0)} independent</div>` : ''}</td>
       <td class="r">${s.skill != null ? signed(s.skill * 100, 2, '') : '–'}</td><td class="r">${s.edgeBp != null ? signed(s.edgeBp / 100, 3) : '–'}</td>
-      ${h === 'next' ? `<td class="r">${P(s.recentHit)} <span class="dim small">of ${s.recentN ?? 0}</span></td><td>${followMini(x.curve, T.always)}</td>
-      <td class="r">${lv?.calls ? `${lv.hits}/${lv.calls}` : '<span class="dim">starts now</span>'}</td>` : ''}</tr>`;
+      ${h === 'next' ? `<td class="r">${P(s.recentHit)} <span class="dim small">of ${s.recentN ?? 0}</span></td>${CUR.stock ? '' : `<td>${followMini(x.curve, T.always)}</td>
+      <td class="r">${lv?.calls ? `${lv.hits}/${lv.calls}` : '<span class="dim">starts now</span>'}</td>`}` : ''}</tr>`;
   };
   const bks = h === 'next' ? T.buckets : T.hzBuckets?.[h];
   const bk = ['allUp', 'mostUp', 'split', 'mostDown', 'allDown'].filter((k) => bks?.[k]).map((k) => {
@@ -343,7 +511,7 @@ function record(el, D, T, t) {
     return `<tr><td class="${BUCKET[k][1]}">${esc(BUCKET[k][0])}</td><td class="r">${num(x.n, 0)}${h !== 'next' ? `<div class="dim small nw">≈ ${Math.max(1, Math.round(x.n / (h === 'week' ? 5 : 21)))} independent</div>` : ''}</td><td class="r">${P(x.share, 1)}</td><td class="r"><b>${P(x.upRate, 1)}</b></td><td class="r">${P(x.base, 1)}</td><td class="r">${signed((x.avg || 0) * 100, 3)}</td></tr>`;
   }).join('');
   const E = T.events || {}, EI = D.eventsInfo || {};
-  const evRows = ['volSpike', 'trendFlip', 'drop5'].filter((k) => E[k]).map((k) => {
+  const evRows = ['volSpike', 'bigMove', 'trendFlip', 'drop5', 'drop10'].filter((k) => E[k]).map((k) => {
     const s = E[k].stats || {};
     return `<tr><td><b>${esc(E[k].name)}</b><div class="dim small">${esc(E[k].horizon)}</div></td><td class="r">${P(E[k].p, 1)}<div class="dim small">usual ${P(E[k].base, 1)}</div></td>
       <td class="r"><b>${num(s.auc, 2)}</b></td><td class="r">${s.skill != null ? signed(s.skill * 100, 1, '') : '–'}</td>
@@ -354,7 +522,7 @@ function record(el, D, T, t) {
   el.innerHTML = `
     <div class="row" style="gap:10px;align-items:center;margin:4px 0 10px">${seg('olh', HZ, h)}<span class="dim small">${esc(HWHAT[h])}</span></div>
     ${card(`Each model's record on ${esc(t)}: ${esc(HZ.find(([k]) => k === h)[1].toLowerCase())} ${help('Test days only: each forecast was made with data available that evening, and anything learned was re-learned only from earlier days (walk-forward). "Expected" is what you would get by just knowing the usual up-rate. For a week or a month, forecasts made on neighbouring days overlap, so the luck test only counts one independent forecast per week or month.')}`,
-      `<div class="scrollx"><table class="grid"><thead><tr><th>Model</th><th class="r">Calls</th><th class="r">Right: up calls<br>down calls</th><th class="r">Right overall</th><th>Luck test ${help('Could the hit rate be luck? Compares the hits with what the usual up-rate alone would give. Beats chance = less than ~2.5% likely to be luck.')}</th><th class="r">Brier skill ${help('How good its chances were vs always saying the usual rate, in percent. Above 0 = better.')}</th><th class="r">Avg per call ${help('Average move in your favour per call (long when up, short when down), before costs.')}</th>${h === 'next' ? `<th class="r">Last 60</th><th>If followed ${help('Running total of session moves: + the session when it said up, − when it said down. White dashed line: buying every open.')}</th><th class="r">Live ${help('Calls made on this site before the open, graded after the close.')}</th>` : ''}</tr></thead>
+      `<div class="scrollx"><table class="grid"><thead><tr><th>Model</th><th class="r">Calls</th><th class="r">Right: up calls<br>down calls</th><th class="r">Right overall</th><th>Luck test ${help('Could the hit rate be luck? Compares the hits with what the usual up-rate alone would give. Beats chance = less than ~2.5% likely to be luck.')}</th><th class="r">Brier skill ${help('How good its chances were vs always saying the usual rate, in percent. Above 0 = better.')}</th><th class="r">Avg per call ${help('Average move in your favour per call (long when up, short when down), before costs.')}</th>${h === 'next' ? `<th class="r">Last 60</th>${CUR.stock ? '' : `<th>If followed ${help('Running total of session moves: + the session when it said up, − when it said down. White dashed line: buying every open.')}</th><th class="r">Live ${help('Calls made on this site before the open, graded after the close.')}</th>`}` : ''}</tr></thead>
       <tbody><tr class="sec"><td colspan="10">Built by us</td></tr>${D.models.map(row).join('')}<tr class="sec"><td colspan="10">Imported</td></tr>${(D.published || []).map(row).join('')}</tbody></table></div>`)}
     <div class="cols2e">
       ${card(`Are the chances honest? ${help('Test days split into 5 equal groups by the chance the model gave. If a model says 60% and it happens 60% of the time, its points sit on the dashed line. Points steeper than the line = the model is too shy; flatter = overconfident.')}`, `<div class="row" style="gap:8px;align-items:center;margin-bottom:6px"><span class="dim small">Model</span>${sel}</div><div id="relc">${relChart(T.models[st.rm])}</div>`)}
@@ -365,10 +533,10 @@ function record(el, D, T, t) {
     ${card(`Event forecasts ${help('AUC: how well the chance ranks risky days above calm ones (0.5 = guessing, 0.6 = useful, 0.7+ = good). Top 20%: how often the event happened on the days it rated riskiest. Bottom 20%: on the days it rated safest.')}`,
       `<div class="scrollx"><table class="grid"><thead><tr><th>Event</th><th class="r">Chance now</th><th class="r">AUC</th><th class="r">Brier skill</th><th class="r">Top 20% days</th><th class="r">Bottom 20%</th><th class="r">Test days</th></tr></thead><tbody>${evRows}</tbody></table></div>
       ${E.squeeze ? `<p class="small dim">Bollinger squeeze (measured, not learned): after squeezes a close outside the bands came within 10 sessions ${P(E.squeeze.rateSqueeze)} of the time vs ${P(E.squeeze.base)} on all days; breakouts went up ${P(E.squeeze.upShare)} of the time.</p>` : ''}
-      <p class="small dim">${esc(EI.volSpike?.formula?.[0] || '')} · ${esc(EI.trendFlip?.formula?.[0] || '')} · ${esc(EI.drop5?.formula?.[0] || '')}</p>`)}
+      <p class="small dim">${['volSpike', 'bigMove', 'trendFlip', 'drop5', 'drop10'].filter((k) => E[k]).map((k) => esc(EI[k]?.formula?.[0] || '')).join(' · ')}</p>`)}
     ${qc.length ? card(`Quant vs always buying the open ${help('Running total of session moves in percent, no costs: Quant goes long when its view is up and short when down.')}`, lineChart(qc.map((p) => dshort(p[0])), [
     { name: 'Quant', color: '#8b93ff', values: qc.map((p) => p[1]) }, { name: 'Always buy the open', color: 'rgba(255,255,255,.45)', dash: true, values: qc.map((p) => al[p[0]] ?? null) }], { h: 200, fmt: (v) => v.toFixed(0) + '%', refLine: 0, showLast: false })) : ''}
-    <p class="small dim">Test period ${esc(dshort(T.models.band?.stats?.from))} to ${esc(dshort(T.models.band?.stats?.to))}. Live record: ${num(L.days || 0, 0)} graded sessions so far.</p>`;
+    <p class="small dim">Test period ${esc(dshort(T.models.band?.stats?.from))} to ${esc(dshort(T.models.band?.stats?.to))}.${CUR.stock ? ` One stock has fewer test days than the index and moves more on its own news, so single-stock records are noisier: the <a href="#/outlook/record/STOCKS">record across all 40 stocks</a> is a better guide.` : ` Live record: ${num(L.days || 0, 0)} graded sessions so far.`}</p>`;
   el.querySelector('#relm')?.addEventListener('change', (e) => { st.rm = e.target.value; save(); el.querySelector('#relc').innerHTML = relChart(T.models[st.rm]); });
 }
 
@@ -460,14 +628,15 @@ function how(el, D) {
       <li><b>Luck test.</b> With a few hundred calls, 53% can be pure luck. Week and month forecasts made on neighbouring days overlap, so they count as one forecast per week or month.</li>
       <li><b>Imported models</b> are copied exactly as their authors published them (author, year and source on each), then tested the same way. Chronos is a ready-made neural network from Amazon that only reads past closes.</li>
       <li><b>Event forecasts</b> give the chance of something specific (a volume spike, a trend change, a 5% drop) and are graded with AUC: can they tell risky days from calm ones?</li>
-      <li><b>Live record.</b> From launch, every next-session forecast is frozen before the open and graded after the close.</li></ol>`)}
+      <li><b>Live record.</b> From launch, every next-session forecast is frozen before the open and graded after the close.</li>
+      <li><b>The 40 stocks.</b> The same models run on each watchlist stock's own prices (up to 10 years) and are tested the same way. Earnings days come from SEC filings (8-K item 2.02, results of operations); the session that reacted is the report day or the next one, whichever traded more. Stocks get two extra forecasts (an unusually big move, a 10% drop instead of 5%) and the Range model adds a factor for earnings days measured on each stock.</li></ol>`)}
     <div>
     ${card(`${esc(ri.name || 'Range')} <span class="dim small">${esc(ri.style || '')}</span>`, `<p>${esc(ri.idea || '')}</p><pre class="fml">${(ri.formula || []).map(esc).join('\n')}</pre><div class="dim small">Method: ${esc(ri.method || '')} · Data: ${esc(ri.data || '')}</div>`)}
     ${card('Model types', `<div class="legend" style="margin:0">${GROUPS.map(([g, l]) => `<span><i class="dot" style="background:${GCOL[g]}"></i>${esc(l)}</span>`).join('')}</div>`)}
     </div></div>
     <h3 class="olsec">Built by us</h3><div class="mgrid">${D.models.map(mc).join('')}</div>
     <h3 class="olsec">Imported</h3><div class="mgrid">${(D.published || []).map(mc).join('')}</div>
-    <h3 class="olsec">Event forecasts</h3><div class="mgrid">${Object.entries(EI).map(([, e]) => card(`${esc(e.name)} <span class="dim small">${esc(e.horizon)}</span>`,
+    <h3 class="olsec">Event forecasts</h3><div class="mgrid">${Object.entries(EI).map(([, e]) => card(`${esc(e.name)} <span class="dim small">${esc(e.horizon)}${e.stock ? ' · single stocks only' : ''}</span>`,
     `${e.author ? `<div class="small" style="margin-bottom:6px">By <b>${esc(e.author)}</b> (${esc(e.year)}) · <a href="${esc(e.url)}" target="_blank" rel="noopener">${esc(e.source)} ↗</a></div>` : ''}<p>${esc(e.idea)}</p><pre class="fml">${(e.formula || []).map(esc).join('\n')}</pre><div class="dim small">Method: ${esc(e.method)}</div>`)).join('')}</div>
     <h3 class="olsec">Economy backdrop</h3><div class="mgrid">${Object.entries(MI).map(([, e]) => card(`${esc(e.name)}`,
     `<div class="small" style="margin-bottom:6px">By <b>${esc(e.author)}</b> (${esc(e.year)}) · <a href="${esc(e.url)}" target="_blank" rel="noopener">source ↗</a></div><pre class="fml">${esc(e.formula)}</pre>`)).join('')}</div>`;
@@ -491,33 +660,80 @@ function crowd(el, D, t) {
     <p class="small dim">Betting markets price the close vs yesterday's close, which includes the overnight gap. The models forecast the session from the open. Markets refresh every hour before the open.</p>`;
 }
 
+const TABS_STK = [['today', 'Today'], ['record', 'Track record'], ['map', 'Who thinks alike'], ['how', 'How they work']];
+const TABS_ALL = [['today', 'All 40 at a glance'], ['record', 'Track record across 40'], ['how', 'How they work']];
+
 export async function outlookPage(el, tab = 'today', t = '') {
   try { D = await lazy('outlook', 'outlook.json'); } catch { D = null; }
   if (!D?.targets) { el.innerHTML = '<h2>Session outlook</h2><div class="card"><p class="dim">The models fill in after the next daily robot run.</p></div>'; return; }
-  if (!TABS.some(([k]) => k === tab)) tab = 'today';
-  if (t && D.targets[t]) { st.t = t; save(); }
-  if (!D.targets[st.t]) st.t = Object.keys(D.targets)[0];
+  try { DS = await lazy('outlookStocks', 'outlook_stocks.json'); } catch { DS = null; }
+  t = decodeURIComponent(t || '').toUpperCase();
+  if (t && (D.targets[t] || t === 'STOCKS' || DS?.stocks?.[t])) { st.t = t; save(); }
+  if (!D.targets[st.t] && st.t !== 'STOCKS' && !DS?.stocks?.[st.t]) st.t = 'SPY';
   if (!HZ.some(([k]) => k === st.h)) st.h = 'next';
+  const kind = IDX.includes(st.t) ? 'idx' : st.t === 'STOCKS' ? 'all' : 'stk';
+  const TB = kind === 'idx' ? TABS : kind === 'stk' ? TABS_STK : TABS_ALL;
+  if (!TB.some(([k]) => k === tab)) tab = 'today';
+  let det = null;
+  if (kind === 'stk') {
+    try { det = await lazy(`ol_${st.t}`, `outlook/${safe(st.t)}.json`); } catch { det = null; }
+  }
+  CUR.stock = kind === 'stk' && !!det?.target; CUR.det = det;
   const nModels = allMeta(D).length;
+  const stocks = Object.values(DS?.stocks || {});
+  const groups = [...new Set(stocks.map((x) => x.group))];
+  const pick = DS ? `<select id="olstk"><option value="STOCKS" ${kind === 'all' ? 'selected' : ''}>All 40 at a glance</option>${groups.map((g) => `<optgroup label="${esc(g)}">${stocks.filter((x) => x.group === g).map((x) => `<option value="${esc(x.t)}" ${x.t === st.t ? 'selected' : ''}>${esc(x.t)} · ${esc(x.name)}</option>`).join('')}</optgroup>`).join('')}</select>` : '';
+  const who = kind === 'idx' ? 'the index funds' : kind === 'all' ? 'each of your 40 watchlist stocks' : `<b>${esc(st.t)}</b> (${esc(det?.name || '')})`;
   el.innerHTML = `<h2>Session outlook</h2>
-    <p class="lede">What ${nModels} models that think differently expect for the <b>next New York session</b> (${esc(dshort(D.session))}, opening ${bothWall(D.session, '09:30')}), the <b>next week</b> and the <b>next month</b>, plus the chance of a volume spike, a trend change or a 5% drop. They look forward, not at today's mood. Built ${esc(dshort(String(D.generated).slice(0, 10)))} from closes up to ${esc(dshort(D.lastBar))}.</p>
-    <div class="row" style="gap:12px;align-items:center;margin-bottom:6px">${seg('olt', Object.keys(D.targets).map((k) => [k, k === 'SPY' ? 'SPY (S&amp;P 500)' : 'QQQ (Nasdaq 100)']), st.t)}</div>
-    ${tabs(TABS, tab, '#/outlook')}<div id="olb"></div>`;
+    <p class="lede">What ${nModels} models that think differently expect for ${who}: the <b>next New York session</b> (${esc(dshort(D.session))}, opening ${bothWall(D.session, '09:30')}), the <b>next week</b> and the <b>next month</b>, plus the chance of a volume spike, a trend change or a ${kind === 'idx' ? '5' : '10'}% drop${kind === 'idx' ? '' : ', and how earnings move each stock'}. They look forward, not at today's mood. Built ${esc(dshort(String((kind === 'idx' ? D : DS || D).generated).slice(0, 10)))} from closes up to ${esc(dshort(kind === 'idx' ? D.lastBar : DS?.lastBar || D.lastBar))}.</p>
+    <div class="row" style="gap:12px;align-items:center;margin-bottom:6px;flex-wrap:wrap">${seg('olt', [['SPY', 'SPY (S&amp;P 500)'], ['QQQ', 'QQQ (Nasdaq 100)'], ...(DS ? [['STOCKS', '40 stocks']] : [])], kind === 'idx' ? st.t : 'STOCKS')}${kind !== 'idx' ? pick : ''}</div>
+    ${tabs(TB, tab, '#/outlook')}<div id="olb"></div>`;
   const body = el.querySelector('#olb');
   const draw = () => {
-    const TT = D.targets[st.t];
-    if (tab === 'today') today_(body, D, TT, st.t);
-    else if (tab === 'record') record(body, D, TT, st.t);
-    else if (tab === 'map') mapTab(body, D, TT, st.t);
-    else if (tab === 'how') how(body, D);
-    else crowd(body, D, st.t);
+    if (kind === 'all') {
+      if (!DS?.stocks) body.innerHTML = '<div class="card"><p class="dim">The stock models fill in after the next evening robot run.</p></div>';
+      else if (tab === 'record') stocksRecord(body, D, DS);
+      else if (tab === 'how') how(body, D);
+      else stocksToday(body, D, DS);
+    } else if (kind === 'stk' && !CUR.stock) {
+      body.innerHTML = `<div class="card"><p class="dim">No model results for ${esc(st.t)} yet. They fill in after the next evening robot run.</p></div>`;
+    } else {
+      const TT = kind === 'stk' ? det.target : D.targets[st.t];
+      if (tab === 'today') today_(body, D, TT, st.t);
+      else if (tab === 'record') record(body, D, TT, st.t);
+      else if (tab === 'map') mapTab(body, D, TT, st.t);
+      else if (tab === 'how') how(body, D);
+      else crowd(body, D, st.t);
+    }
     import('./charts.js').then((c) => c.fitCharts(body)).catch(() => {});
   };
   onSeg(el, (name, v) => {
-    if (name === 'olt') { st.t = v; save(); draw(); }
+    if (name === 'olt') {
+      if (v === 'STOCKS' && kind === 'all') return;
+      location.hash = `#/outlook/${tab === 'crowd' || (v === 'STOCKS' && tab === 'map') ? 'today' : tab}/${v}`;
+    }
     if (name === 'olh') { st.h = v; save(); draw(); }
   });
+  el.querySelector('#olstk')?.addEventListener('change', (e) => { location.hash = `#/outlook/${kind === 'all' && e.target.value !== 'STOCKS' ? 'today' : tab === 'map' && e.target.value === 'STOCKS' ? 'today' : tab}/${e.target.value}`; });
   draw();
+}
+
+// compact outlook box for a company page (watchlist stocks only)
+export async function stockOutlookCard(t) {
+  let ds; try { ds = await lazy('outlookStocks', 'outlook_stocks.json'); } catch { return ''; }
+  const x = ds?.stocks?.[t]; if (!x) return '';
+  const e = x.events || {}, nx = x.earn?.next, sm = x.earn?.summ;
+  const hzb = HZ.map(([h, lab]) => {
+    const v = x.hz?.[h] || {}, b = BSHORT[v.bucket] || ['–', ''], qe = v.quant != null && v.base != null ? v.quant - v.base : null;
+    return `<div><span class="dim small">${esc(lab)}</span><b class="${b[1]}">${b[0]}</b><span class="small">${tally(v)} · Quant <span class="${qe >= 0.015 ? 'up' : qe <= -0.015 ? 'dn' : ''}">${P(v.quant)}</span> <span class="dim">(usual ${P(v.base)})</span></span></div>`;
+  }).join('');
+  const risk = [['volSpike', 'Volume spike'], ['bigMove', 'Big move'], ['trendFlip', 'Trend change'], ['drop10', '10% drop']].filter(([k]) => e[k]?.p != null)
+    .map(([k, l]) => { const r = e[k].base ? e[k].p / e[k].base : null; return `<span class="pill">${l} <b class="${r >= 1.5 && e[k].p >= 0.05 ? 'warm' : ''}">${P(e[k].p)}</b> <span class="dim">usual ${P(e[k].base)}</span></span>`; }).join(' ');
+  return card(`Model outlook <a href="#/outlook/today/${encodeURIComponent(t)}" class="small" style="float:right;text-transform:none;letter-spacing:0">All 17 models →</a>`,
+    `<div class="rg">${hzb}</div>
+    <div class="small" style="margin-top:10px">Expected next session: <b>±${P(x.range?.move, 1)}</b> open to close (${esc(x.range?.word || '')})${x.chronos?.month != null ? ` · Chronos 21 sessions: ${signed(x.chronos.month * 100, 1)}` : ''}</div>
+    <div class="small" style="margin-top:6px;display:flex;flex-wrap:wrap;gap:6px">${risk}</div>
+    <div class="small" style="margin-top:8px">Next earnings: <b>${earnWhen(nx)}</b>${nx?.k ? ` · ${reactIn(nx)}` : ''}${sm ? ` · typical reaction ±${P(sm.medAbs, 1)}, up ${P(sm.up)} of ${sm.n} reports` : ''}</div>`, 'tight');
 }
 
 // compact line for the Today page
@@ -526,10 +742,18 @@ export async function outlookStrip() {
   const T = d?.targets?.SPY; if (!T) return null;
   const v = T.votes || {}, b = BUCKET[v.bucket] || ['–', ''], r = T.range || {}, k = d.crowd?.SPY?.kalshi;
   const w = T.hz?.week, m = T.hz?.month, dr = T.events?.drop5;
+  let ds = null; try { ds = await lazy('outlookStocks', 'outlook_stocks.json'); } catch { ds = null; }
+  const sc = { up: 0, dn: 0, split: 0, earn: 0 };
+  Object.values(ds?.stocks || {}).forEach((x) => {
+    const b = x.hz?.next?.bucket;
+    if (b === 'allUp' || b === 'mostUp') sc.up += 1; else if (b === 'allDown' || b === 'mostDown') sc.dn += 1; else sc.split += 1;
+    if (x.earn?.next?.k && x.earn.next.k <= 5) sc.earn += 1;
+  });
   return `<a class="olstrip" href="#/outlook">
     <span><span class="dim small">Next session · ${esc(dshort(d.session))}</span><b class="${b[1]}">${esc(b[0])}</b><span class="small"><span class="up">${v.up} up</span> · <span class="dn">${v.down} down</span> · ${v.have - v.up - v.down} no view</span></span>
     <span><span class="dim small">Quant: session · week · month</span><b>${P(T.models.quant?.p)} · ${P(w?.quant)} · ${P(m?.quant)}</b><span class="dim small">usual ${P(T.base)} · ${P(w?.base)} · ${P(m?.base)}</span></span>
     <span><span class="dim small">Expected session</span><b>${esc(r.word || '–')}</b><span class="dim small">range ${P(r.range, 1)}${dr?.p != null ? ` · 5% drop risk ${P(dr.p)}` : ''}</span></span>
     ${k?.p != null ? `<span><span class="dim small">Kalshi</span><b>${P(k.p)}</b><span class="dim small">close above yesterday</span></span>` : ''}
+    ${ds?.stocks ? `<span><span class="dim small">40 stocks, next session</span><b><span class="up">${sc.up} up</span> · <span class="dn">${sc.dn} down</span></b><span class="dim small">${sc.split} split${sc.earn ? ` · ${sc.earn} report${sc.earn === 1 ? '' : 's'} within 5 sessions` : ''}</span></span>` : ''}
   </a>`;
 }

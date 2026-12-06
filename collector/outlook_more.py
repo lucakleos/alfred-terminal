@@ -85,6 +85,15 @@ EVENTS = {
               "idea": "Will the index close at least 5% below today's close at some point in the next month? High fear, an inverted VIX curve, wide credit spreads and tight financial conditions raise the odds.",
               "formula": ["event = lowest close of the next 21 sessions ≤ 0.95 × today's close",
                           "inputs: VIX level, VIX curve, distance from the 200-day, recent volatility, junk vs Treasury bonds (20 days), SKEW, Chicago Fed NFCI (1 week late), 10y−3m yield spread"]},
+    "drop10": {"name": "10% drop", "horizon": "next 21 sessions", "method": "Logistic regression (learns weights)", "origin": "ours", "stock": True,
+               "idea": "Single stocks swing more than the index, so the bar is 10%: will the stock close at least 10% below today's close at some point in the next month? Market fear, the stock's own recent swings, its trend and an earnings report inside the window raise the odds.",
+               "formula": ["event = lowest close of the next 21 sessions ≤ 0.90 × today's close",
+                           "swing = chance of touching −10% in 21 sessions for a random walk with the stock's 20-day volatility σ: 2·Φ(ln 0.9 ÷ (σ·√21))",
+                           "inputs: swing, VIX level and curve, the stock vs its 200-day, junk vs Treasury bonds, earnings report within the 21 sessions"]},
+    "bigMove": {"name": "Big move", "horizon": "next session", "method": "Logistic regression (learns weights)", "origin": "ours", "stock": True,
+                "idea": "Will the next session be unusually big for this stock, up or down? Earnings reports dominate, then market events (Fed, CPI, jobs), options expiry, a jump in the VIX and the stock's own recent swings.",
+                "formula": ["event = |next close ÷ today's close − 1| ≥ 3 × the stock's typical daily move (average of the last 20)",
+                            "inputs: earnings reaction next session, earnings reaction today, today's move and volume vs normal, VIX change and level, Fed/CPI/jobs day, options expiry, short vs long volatility"]},
     "squeeze": {"name": "Bollinger squeeze breakout", "horizon": "next 10 sessions", "method": "Published rule, measured on history", "origin": "published",
                 "author": "John Bollinger", "year": 2001, "source": "Bollinger on Bollinger Bands", "url": "https://chartschool.stockcharts.com/table-of-contents/trading-strategies-and-models/trading-strategies/bollinger-band-squeeze",
                 "idea": "When the bands get unusually narrow (a squeeze), a big move usually follows. It does not say which way.",
@@ -278,35 +287,38 @@ def _summ(q, c0):
 
 
 def m_chronos(X):
-    cache = cache_get("oh_chronos", {}) or {}
+    cname = getattr(X, "chronos_cache", "oh_chronos")   # stocks keep their own file
+    cache = cache_get(cname, {}) or {}
     if cache.get("model") != CHRONOS_MODEL:
         cache = {"model": CHRONOS_MODEL}
     mine = cache.setdefault(X.T, {})
     c = X.c.values.astype(float)
     n = len(c)
-    need = [t for t in range(WARM, n) if X.idx[t] not in mine and not np.isnan(c[t])]
+    start = max(WARM, int(getattr(X, "chronos_from", WARM)))   # stocks: only the last ~3 years are replayed (CPU time)
+    need = [t for t in range(start, n) if X.idx[t] not in mine and not np.isnan(c[t])][::-1]   # newest first
     err = None
     if need or ((cache.get("fan") or {}).get(X.T) or {}).get("d") != X.idx[-1]:
         pipe = _pipe()
         if pipe is not None:
             import torch
             t0 = time.time()
+            deadline = getattr(X, "chronos_deadline", None) or t0 + 600   # never block the robot for long; the rest next run
             for i in range(0, len(need), 64):
+                if time.time() > deadline:
+                    err = "time limit, continues next run"
+                    break
                 rows = need[i:i + 64]
                 ctx = [torch.tensor(c[max(0, t - CTX + 1):t + 1][~np.isnan(c[max(0, t - CTX + 1):t + 1])], dtype=torch.float32) for t in rows]
                 q, _ = pipe.predict_quantiles(ctx, prediction_length=21, quantile_levels=QL)
                 q = q.numpy()
                 for j, t in enumerate(rows):
                     mine[X.idx[t]] = _summ(q[j], c[t])
-                if time.time() - t0 > 600:   # never block the robot for more than ~10 minutes; the rest next run
-                    err = "time limit, continues next run"
-                    break
             ctx = torch.tensor(c[max(0, n - CTX):][~np.isnan(c[max(0, n - CTX):])], dtype=torch.float32)
             q, _ = pipe.predict_quantiles([ctx], prediction_length=21, quantile_levels=QL)
             q = np.maximum.accumulate(q.numpy()[0], axis=1)
             cache.setdefault("fan", {})[X.T] = {"d": X.idx[-1], "c0": round(float(c[-1]), 4),
                                                 "q": {str(int(l * 100)): [round(float(v), 3) for v in q[:, i]] for i, l in enumerate(QL)}}
-            cache_put("oh_chronos", cache)
+            cache_put(cname, cache)
         elif _PIPE[1]:
             err = _PIPE[1]
     fan = (cache.get("fan") or {}).get(X.T)
@@ -381,6 +393,30 @@ def _event(X, key, F, y, g, names, facts, l2=5.0):
             "why": why, "stats": st, "recent": recent, "push": {c: R(v, 3) for v, c in push[:6]}}
 
 
+def _earn(X):
+    """Stocks: e1[t] = the session after row t reacts to an earnings report; soon(g)[t] = a reaction within the next g sessions.
+    Past reaction days come from SEC filings; the upcoming one from the earnings calendar (X.earn_info["k"] sessions ahead)."""
+    n = len(X.idx)
+    e1 = np.array([float("earn" in x) for x in X.effs])
+    ext = np.concatenate([e1, np.zeros(30)])
+    k = (getattr(X, "earn_info", None) or {}).get("k")
+    if k and 1 <= k <= 30:
+        ext[n - 2 + k] = 1.0
+    e0 = np.concatenate([[0.0], e1[:-1]])
+
+    def soon(g):
+        return np.array([ext[t:t + g].max() for t in range(n)])
+    return e1, e0, soon
+
+
+def _earn_fact(X):
+    ei = getattr(X, "earn_info", None) or {}
+    if not ei.get("date"):
+        return "Next earnings report: date not known yet"
+    return f"Next earnings report: {ei['date']}{' (' + ei['when'] + ')' if ei.get('when') else ''}{' · estimated from past dates' if ei.get('est') else ''}" + \
+        (f", reaction in {ei['k']} session{'s' if ei['k'] != 1 else ''}" if ei.get("k") else "")
+
+
 def ev_volume(X):
     v, vix = X.v, X.cc("^VIX")
     v20 = v.rolling(20).mean()
@@ -394,8 +430,13 @@ def ev_volume(X):
                       "monthend": [float("tom_last" in x) for x in E], "preh": [float("preh" in x) for x in E]}, index=X.idx)
     nm = {"volnow": "today's volume", "volprev": "yesterday's volume", "move": "today's move", "vixjump": "VIX jump", "vixz": "VIX level",
           "event": "Fed/CPI/jobs day", "opex": "options expiry", "quad": "quarterly expiry", "monthend": "month end", "preh": "day before a holiday"}
-    ev = [EFF for EFF in X.effs[-1] if EFF in ("fomc", "cpi", "jobs", "opex", "tom_last", "preh")]
-    lab = {"fomc": "Fed decision", "cpi": "CPI report", "jobs": "jobs report", "opex": "monthly options expiry", "tom_last": "last session of the month", "preh": "day before a holiday"}
+    if X.stock:
+        e1, e0, _ = _earn(X)
+        F["earn"], F["earn0"] = e1, e0
+        nm.update({"earn": "earnings reaction", "earn0": "the day after earnings"})
+    ev = [EFF for EFF in X.effs[-1] if EFF in ("earn", "fomc", "cpi", "jobs", "opex", "tom_last", "preh")]
+    lab = {"fomc": "Fed decision", "cpi": "CPI report", "jobs": "jobs report", "opex": "monthly options expiry", "tom_last": "last session of the month",
+           "preh": "day before a holiday", "earn": "earnings reaction"}
     facts = [f"Today's volume: {math.exp(F['volnow'].iloc[-1]):.2f}× its 20-day average" if np.isfinite(F["volnow"].iloc[-1]) else "Today's volume: not available",
              "Next session: " + (", ".join(lab[e] for e in ev) if ev else "no scheduled event")]
     return _event(X, "volSpike", F, y.values, 1, nm, facts)
@@ -421,6 +462,9 @@ def ev_trend(X):
                       "vixz": zr(vix).clip(-4, 4), "age": np.log1p(age), "volr": np.log(X.lr.rolling(5).std() / X.lr.rolling(60).std())}, index=X.idx)
     nm = {"dist": "distance from the 50-day", "slope": "slope of the 50-day", "mom": "10-day momentum", "rsi": "14-day RSI", "vixz": "VIX level",
           "age": "time on this side", "volr": "recent volatility"}
+    if X.stock:
+        F["earn"] = _earn(X)[2](10)
+        nm["earn"] = "earnings inside the window"
     up = sv[-1] > 0
     facts = [f"{X.T} is {pc(c.iloc[-1] / s50.iloc[-1] - 1, 1)} vs its 50-day average ({F['dist'].iloc[-1]:.1f} normal daily moves {'above' if up else 'below'})",
              f"The 50-day average is {'rising' if s50.iloc[-1] > s50.iloc[-11] else 'falling'}; {'above' if up else 'below'} it for {int(age[-1]) + 1} sessions",
@@ -430,8 +474,9 @@ def ev_trend(X):
 
 def ev_drop(X):
     c = X.c
+    lim = 0.10 if X.stock else 0.05   # single stocks swing more: 10%
     fmin = c[::-1].rolling(21, min_periods=21).min()[::-1].shift(-1)
-    y = ((fmin / c - 1) <= -0.05).astype(float).where(fmin.notna())
+    y = ((fmin / c - 1) <= -lim).astype(float).where(fmin.notna())
     vix, v3, skew = X.cc("^VIX"), X.cc("^VIX3M"), X.cc("^SKEW")
     hyg, ief = X.cc("HYG"), X.cc("IEF")
     F = pd.DataFrame({"vix": np.log(vix), "curve": vix / v3 - 1, "d200": np.log(c / c.rolling(200).mean()),
@@ -440,12 +485,43 @@ def ev_drop(X):
                       "spread": _daily(X.macro.get("T10Y3M"), X.idx, 1)}, index=X.idx)
     nm = {"vix": "VIX level", "curve": "VIX curve", "d200": "distance from the 200-day", "rv": "recent volatility", "credit": "junk vs Treasury bonds",
           "skew": "SKEW (crash insurance)", "nfci": "financial conditions", "spread": "yield curve"}
+    if X.stock:   # single stocks: fewer, sturdier inputs (only ~12 independent months a year to learn from)
+        sig = X.lr.rolling(20).std()
+        refl = (2 * pd.Series([_phi(v) for v in (math.log(1 - lim) / (sig * math.sqrt(21))).fillna(0).values], index=X.idx)).clip(1e-4, 0.9999)
+        F = pd.DataFrame({"swing": np.log(refl / (1 - refl)).where(sig.notna()), "vix": F["vix"], "curve": F["curve"], "d200": F["d200"],
+                          "credit": F["credit"], "earn": _earn(X)[2](21)}, index=X.idx)
+        nm.update({"swing": "the stock's own recent swings", "earn": "earnings inside the month"})
     r = y.values
     past = r[~np.isnan(r)]
     facts = [f"VIX {vix.iloc[-1]:.1f}, {'inverted' if F['curve'].iloc[-1] > 0 else 'normal'} curve; {X.T} {pc(math.exp(F['d200'].iloc[-1]) - 1, 1)} vs its 200-day average"
              if np.isfinite(F["d200"].iloc[-1]) and np.isfinite(vix.iloc[-1]) else f"{X.T} vs its 200-day: {pc(math.exp(F['d200'].iloc[-1]) - 1, 1)}",
-             f"Since {X.idx[0][:4]}, a 5% drop came within a month after {past.mean() * 100:.0f}% of days" if len(past) else ""]
-    return _event(X, "drop5", F, r, 21, nm, [f for f in facts if f], l2=15.0)
+             f"Since {X.idx[0][:4]}, a {lim * 100:.0f}% drop came within a month after {past.mean() * 100:.0f}% of days" if len(past) else ""]
+    if X.stock:
+        facts.append(_earn_fact(X))
+    return _event(X, "drop10" if X.stock else "drop5", F, r, 21, nm, [f for f in facts if f], l2=15.0)
+
+
+def ev_bigmove(X):
+    """Stocks only: an unusually big next session (3x the typical daily move), mostly driven by earnings."""
+    c, v, vix = X.c, X.v, X.cc("^VIX")
+    r = np.log(c).diff()
+    typ = r.abs().rolling(20).mean()
+    nxt = r.shift(-1).abs()
+    y = (nxt >= 3 * typ).astype(float).where(nxt.notna() & typ.notna())
+    e1, e0, _ = _earn(X)
+    E = X.effs
+    F = pd.DataFrame({"earn": e1, "earn0": e0, "move": (r.abs() / typ).clip(0, 8), "volnow": np.log(v / v.rolling(20).mean()),
+                      "vixjump": np.log(vix / vix.shift(1)).clip(-0.5, 0.5), "vixz": zr(vix).clip(-4, 4),
+                      "event": [float(any(e in ("fomc", "cpi", "jobs") for e in x)) for x in E], "opex": [float("opex" in x) for x in E],
+                      "volr": np.log(r.rolling(5).std() / r.rolling(60).std())}, index=X.idx)
+    nm = {"earn": "earnings reaction next session", "earn0": "the day after earnings", "move": "today's move", "volnow": "today's volume", "vixjump": "VIX jump",
+          "vixz": "VIX level", "event": "Fed/CPI/jobs day", "opex": "options expiry", "volr": "recent volatility"}
+    yy = y.values
+    ern = e1.astype(bool) & ~np.isnan(yy)
+    facts = [f"A big move here = {pc(3 * typ.iloc[-1], 1).lstrip('+')} or more (3 × its typical day of {pc(typ.iloc[-1], 2).lstrip('+')})" if np.isfinite(typ.iloc[-1]) else "",
+             f"On past earnings reactions it moved that much {yy[ern].mean() * 100:.0f}% of the time ({int(ern.sum())} reports); on other days {np.nanmean(yy[~e1.astype(bool)]) * 100:.0f}%" if ern.sum() >= 4 else "",
+             _earn_fact(X)]
+    return _event(X, "bigMove", F, yy, 1, nm, [f for f in facts if f])
 
 
 def ev_squeeze(X):
@@ -491,7 +567,9 @@ def ev_squeeze(X):
 
 def events(X, errors):
     out = {}
-    for k, fn in (("volSpike", ev_volume), ("trendFlip", ev_trend), ("drop5", ev_drop), ("squeeze", ev_squeeze)):
+    todo = (("volSpike", ev_volume), ("bigMove", ev_bigmove), ("trendFlip", ev_trend), ("drop10", ev_drop), ("squeeze", ev_squeeze)) if X.stock else \
+        (("volSpike", ev_volume), ("trendFlip", ev_trend), ("drop5", ev_drop), ("squeeze", ev_squeeze))
+    for k, fn in todo:
         try:
             out[k] = fn(X)
         except Exception as e:
