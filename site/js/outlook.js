@@ -8,7 +8,7 @@ import { card, dshort, onSeg, seg, signed } from './aitech.js';
 import { lineChart } from './charts.js';
 import { bothWall } from './time.js';
 
-const TABS = [['today', 'Today'], ['record', 'Track record'], ['map', 'Who thinks alike'], ['how', 'How they work'], ['crowd', 'Betting markets']];
+const TABS = [['today', 'Today'], ['record', 'Track record'], ['score', 'Weekly scorecard'], ['map', 'Who thinks alike'], ['how', 'How they work'], ['crowd', 'Betting markets']];
 const HZ = [['next', 'Next session'], ['week', 'Next week'], ['month', 'Next month']];
 const HW = { next: 'session', week: 'week', month: 'month' };
 const HWHAT = { next: 'from the open to the close', week: 'over the next 5 sessions, close to close', month: 'over the next 21 sessions, close to close' };
@@ -684,8 +684,8 @@ function crowd(el, D, t) {
     <p class="small dim">Betting markets price the close vs yesterday's close, which includes the overnight gap. The models forecast the session from the open. Markets refresh every hour before the open.</p>`;
 }
 
-const TABS_STK = [['today', 'Today'], ['record', 'Track record'], ['map', 'Who thinks alike'], ['how', 'How they work']];
-const TABS_ALL = [['today', 'All 40 at a glance'], ['record', 'Track record across 40'], ['how', 'How they work']];
+const TABS_STK = [['today', 'Today'], ['record', 'Track record'], ['score', 'Weekly scorecard'], ['map', 'Who thinks alike'], ['how', 'How they work']];
+const TABS_ALL = [['today', 'All 40 at a glance'], ['record', 'Track record across 40'], ['score', 'Weekly scorecard'], ['how', 'How they work']];
 
 export async function outlookPage(el, tab = 'today', t = '') {
   try { D = await lazy('outlook', 'outlook.json'); } catch { D = null; }
@@ -715,10 +715,13 @@ export async function outlookPage(el, tab = 'today', t = '') {
   const body = el.querySelector('#olb');
   const draw = () => {
     if (kind === 'all') {
-      if (!DS?.stocks) body.innerHTML = '<div class="card"><p class="dim">The stock models fill in after the next evening robot run.</p></div>';
+      if (tab === 'score') scorecardTab(body, '');
+      else if (!DS?.stocks) body.innerHTML = '<div class="card"><p class="dim">The stock models fill in after the next evening robot run.</p></div>';
       else if (tab === 'record') stocksRecord(body, D, DS);
       else if (tab === 'how') how(body, D);
       else stocksToday(body, D, DS);
+    } else if (tab === 'score') {
+      scorecardTab(body, kind === 'stk' ? st.t : '');
     } else if (kind === 'stk' && !CUR.stock) {
       body.innerHTML = `<div class="card"><p class="dim">No model results for ${esc(st.t)} yet. They fill in after the next evening robot run.</p></div>`;
     } else {
@@ -740,6 +743,80 @@ export async function outlookPage(el, tab = 'today', t = '') {
   });
   el.querySelector('#olstk')?.addEventListener('change', (e) => { location.hash = `#/outlook/${kind === 'all' && e.target.value !== 'STOCKS' ? 'today' : tab === 'map' && e.target.value === 'STOCKS' ? 'today' : tab}/${e.target.value}`; });
   draw();
+}
+
+// ---------------------------------------------------------------- WEEKLY SCORECARD (S6)
+// What each model called on the 40 stocks last week (next-session calls, open to close) and how it went.
+// Data: data/scorecard/<Monday>.json + index.json (collector/scorecard.py, after each evening run).
+let SCW = '';
+function hitBar(hit, calls, long) {
+  // 30%..70% scale; grey band = what luck alone gives around 50% with this many calls (±2 standard errors)
+  const x = (v) => Math.max(0, Math.min(100, ((v - 0.3) / 0.4) * 100));
+  const se = calls ? 2 * Math.sqrt(0.25 / calls) : 0.2;
+  return `<span class="scbar" title="This week ${P(hit)} right of ${calls} calls. Grey band: 50% ± what luck alone gives with ${calls} calls. Tick: its long-run record.">
+    <i class="band" style="left:${x(0.5 - se)}%;width:${x(0.5 + se) - x(0.5 - se)}%"></i><i class="mid"></i>
+    ${long != null ? `<i class="lt" style="left:${x(long)}%"></i>` : ''}${hit != null ? `<i class="dot ${hit >= 0.5 ? 'up' : 'dn'}" style="left:${x(hit)}%"></i>` : ''}</span>`;
+}
+const VERD = { good: ['Better than a coin', 'v-good'], bad: ['Worse than a coin', 'v-bad'], luck: ['Within luck', 'v-luck'], few: ['Too few calls', 'v-few'] };
+const cellCol = (o, n) => (!n ? 'rgba(255,255,255,.03)' : o / n > 0.5 ? `rgba(76,195,138,${0.18 + 0.6 * (o / n - 0.5) * 2})` : o / n < 0.5 ? `rgba(240,97,109,${0.18 + 0.6 * (0.5 - o / n) * 2})` : 'rgba(255,255,255,.12)');
+
+async function scorecardTab(body, stock) {
+  let ix; try { ix = await lazy('scIndex', 'scorecard/index.json'); } catch { ix = null; }
+  if (!ix?.weeks?.length) {
+    body.innerHTML = card('Weekly scorecard', '<p class="dim">The first scorecard appears after the next evening robot run: every week the robots check what each model called on your 40 stocks and how it went.</p>');
+    return;
+  }
+  const wk = ix.weeks.find((w) => w.week === SCW) ? SCW : ix.weeks[0].week;
+  let W; try { W = await lazy(`sc_${wk}`, `scorecard/${wk}.json`); } catch { W = null; }
+  if (!W) { body.innerHTML = card('Weekly scorecard', '<p class="dim">Could not load this week.</p>'); return; }
+  const models = W.models || [], council = models.find((m) => m.id === 'council'), rest = models.filter((m) => m.id !== 'council');
+  const tickers = Object.keys(W.stocks || {}).sort((a, b) => (S.overview?.tickers || []).findIndex((f) => f.t === a) - (S.overview?.tickers || []).findIndex((f) => f.t === b));
+  const pick = `<select id="scw">${ix.weeks.map((w) => `<option value="${esc(w.week)}" ${w.week === wk ? 'selected' : ''}>Week of ${esc(dshort(w.week))}${w.hit != null ? ` · ${P(w.hit)} right` : ''}</option>`).join('')}</select>`;
+  const tkCell = (t, o, n) => (n ? `<span class="small">${S.byT?.[t] ? `<a class="tk" href="#/outlook/score/${encodeURIComponent(t)}">${esc(t)}</a>` : esc(t)} ${o}/${n}</span>` : '');
+  const one = stock && W.stocks?.[stock];
+  // the table of models (for one stock: that stock's calls only)
+  const rows = (stock ? models.map((m) => ({ ...m, right: m.cells?.[stock]?.[0] ?? 0, calls: m.cells?.[stock]?.[1] ?? 0 })).filter((m) => m.calls) : [council, ...rest].filter(Boolean));
+  const tbl = `<table class="grid sctab"><thead><tr><th>Model</th><th class="r">Calls</th><th class="r">Right</th><th>This week ${help('Dot: share of calls that were right this week. Grey band: what luck alone gives around 50% with that many calls. White tick: the model\'s long-run record on these stocks (walk-forward test over about 7 years).')}</th>
+      ${stock ? '' : `<th>Verdict ${help('Did the model beat a coin flip last week by more than luck can explain? Within luck is the usual answer for one week. Too few calls: under 12, too little to judge.')}</th><th class="r">If followed ${help('Average open-to-close move per call if you had bought when it said up and sold short when it said down. Before costs.')}</th><th>Best / worst stock</th>`}</tr></thead><tbody>
+    ${rows.map((m) => {
+      const hit = m.calls ? m.right / m.calls : null, v = VERD[m.verdict] || VERD.luck;
+      const nm = m.id === 'council' ? 'Council' : m.name, sty = m.id === 'council' ? 'Majority of our models' : m.style;
+      return `<tr class="${m.id === 'council' ? 'sc-council' : ''}"><td><b>${esc(nm)}</b>${sty ? `<div class="dim small">${esc(sty)}</div>` : ''}</td>
+        <td class="r">${m.calls}${stock ? '' : `<div class="dim small">${m.up}↑ ${m.down}↓</div>`}</td><td class="r"><b>${m.right}</b><div class="dim small">${P(hit)}</div></td>
+        <td>${hitBar(hit, m.calls, m.longHit)}<div class="dim small">long run ${P(m.longHit, 1)}</div></td>
+        ${stock ? '' : `<td><span class="vchip ${v[1]}" title="${esc(m.verdictText || '')}">${v[0]}</span></td>
+        <td class="r"><span class="${(m.perCall || 0) > 0 ? 'up' : (m.perCall || 0) < 0 ? 'dn' : ''}">${m.perCall == null ? '–' : `${m.perCall > 0 ? '+' : ''}${num(m.perCall, 2)}%`}</span></td>
+        <td class="scbw">${(m.best || []).slice(0, 1).map(([t, o, n]) => `<div><span class="dim small">best</span> ${tkCell(t, o, n)}</div>`).join('')}${(m.worst || []).slice(0, 1).map(([t, o, n]) => `<div><span class="dim small">worst</span> ${tkCell(t, o, n)}</div>`).join('')}</td>`}</tr>`;
+    }).join('')}</tbody></table>`;
+  // model x stock grid
+  const grid = `<table class="vstreak scgrid"><thead><tr><th></th>${tickers.map((t) => `<th title="${esc(t)}"><span>${esc(t)}</span></th>`).join('')}</tr></thead><tbody>
+    ${[council, ...rest].filter(Boolean).map((m) => `<tr><td class="small">${esc(m.id === 'council' ? 'Council' : m.name)}</td>${tickers.map((t) => {
+      const [o, n] = m.cells?.[t] || [0, 0];
+      return `<td><i style="background:${cellCol(o, n)}" title="${esc(m.name)} on ${esc(t)}: ${n ? `${o} of ${n} calls right` : 'no call this week'}"></i></td>`;
+    }).join('')}</tr>`).join('')}</tbody></table>
+    <div class="vlegend small"><span><i style="background:rgba(76,195,138,.7)"></i>mostly right</span><span><i style="background:rgba(255,255,255,.12)"></i>half</span><span><i style="background:rgba(240,97,109,.7)"></i>mostly wrong</span><span><i style="background:rgba(255,255,255,.03)"></i>no call</span></div>`;
+  // each stock's week
+  const stk = `<table class="grid"><thead><tr><th>Stock</th><th class="r">Week</th><th>Each session (open → close)</th><th class="r">Council right</th></tr></thead><tbody>${tickers.map((t) => {
+    const x = W.stocks[t] || {};
+    const days = (W.sessions || []).map((d) => { const r = x.days?.[d]; return `<i class="${r > 0 ? 'up' : r < 0 ? 'dn' : ''}" title="${esc(dshort(d))}: ${r == null ? 'no data' : signed(r * 100, 2)}" style="height:${r == null ? 2 : Math.max(2, Math.min(18, Math.abs(r) * 400))}px"></i>`; }).join('');
+    return `<tr><td>${S.byT?.[t] ? `<a class="tk" href="#/outlook/score/${encodeURIComponent(t)}">${esc(t)}</a>` : esc(t)}</td><td class="r">${x.week == null ? '–' : signed(x.week * 100, 1)}</td><td><span class="scdays">${days}</span></td>
+      <td class="r">${x.council?.[1] ? `${x.council[0]} of ${x.council[1]}` : '<span class="dim">no call</span>'}</td></tr>`;
+  }).join('')}</tbody></table>`;
+  const wv = W.weekView;
+  const weekCard = wv ? card(`Whole-week calls ${help('The call each model made for the whole week (5 sessions, close to close) on the evening before the week began, checked against how the week ended.')}`,
+    `<table class="grid"><thead><tr><th>Model</th><th class="r">Right</th><th class="r">Calls</th><th>Share</th></tr></thead><tbody>${Object.entries(wv.models || {}).sort((a, b) => b[1].right / b[1].calls - a[1].right / a[1].calls).map(([k, c]) =>
+      `<tr><td>${esc(k === 'council' ? 'Council' : (models.find((m) => m.id === k) || {}).name || k)}</td><td class="r">${c.right}</td><td class="r">${c.calls}</td><td>${hitBar(c.right / c.calls, c.calls, null)}</td></tr>`).join('')}</tbody></table>`, 'shut')
+    : card('Whole-week calls', '<p class="dim small">From the next scorecard on: every weekend the robots save what each model expects for the whole coming week, and grade it the weekend after.</p>', 'shut');
+  const tot = W.total || {};
+  body.innerHTML = `<div class="row" style="gap:12px;align-items:center;flex-wrap:wrap;margin:4px 0 12px">${pick}
+      <span class="small">Week of <b>${esc(dshort(W.week))}</b> to ${esc(dshort(W.to))} · ${(W.sessions || []).length} sessions${W.complete ? '' : ' (week not finished)'} ·
+      ${stock ? `<b>${esc(stock)}</b>: ${one?.week == null ? '' : `week ${signed(one.week * 100, 1)}`}` : `${num(tot.calls, 0)} calls by ${rest.length} models on ${tickers.length} stocks · <b>${P(tot.hit, 1)}</b> right (a coin: 50%)`}</span></div>
+    ${card(`${stock ? `How each model did on ${esc(stock)}` : 'How each model did'} ${help('Every evening each model says up, down or no view for the next session of each stock (open to close). Here: how many of last week\'s calls were right. One week is a tiny sample, so the grey band shows what luck alone would give.')}`, tbl)}
+    ${stock ? '' : card(`Model × stock ${help('One row per model, one square per stock: green = most of its calls on that stock were right last week, red = mostly wrong. Hover a square for the count.')}`, grid, 'shut')}
+    ${stock ? '' : card('Each stock last week', stk, 'shut')}
+    ${weekCard}
+    <p class="small dim">One week is a small test: even a useless model is right more than 55% of the time in some weeks. Use this page to spot a model that has gone off, not to crown a winner; the Track record tab has the 7-year test.</p>`;
+  body.querySelector('#scw')?.addEventListener('change', (e) => { SCW = e.target.value; scorecardTab(body, stock); });
 }
 
 // compact outlook box for a company page (watchlist stocks only)

@@ -923,3 +923,22 @@ table.rfold tr.rx { display: none; }
 .ev-more > summary .dim { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .ev-more[open] > summary .dim { white-space: normal; }
 .ev-more .ev-f { margin-top: 8px; }
+
+/* ---------- weekly model scorecard */
+.scbar { position: relative; display: inline-block; width: 150px; height: 12px; vertical-align: middle; }
+.scbar .band { position: absolute; top: 3px; height: 6px; background: rgba(255,255,255,.08); border-radius: 3px; }
+.scbar .mid { position: absolute; left: 50%; top: 0; bottom: 0; width: 1px; background: rgba(255,255,255,.25); }
+.scbar .lt { position: absolute; top: 1px; bottom: 1px; width: 2px; margin-left: -1px; background: #f7f8f8; opacity: .7; border-radius: 1px; }
+.scbar .dot { position: absolute; top: 1px; width: 10px; height: 10px; margin-left: -5px; border-radius: 50%; box-shadow: 0 0 0 2px var(--panel); }
+.scbar .dot.up { background: var(--up); } .scbar .dot.dn { background: var(--dn); }
+.sctab tr.sc-council td { background: rgba(139,147,255,.06); }
+.vchip { font-size: 11px; padding: 2px 8px; border-radius: 10px; white-space: nowrap; border: 1px solid var(--line2); color: var(--sub); }
+.vchip.v-good { color: var(--up); border-color: rgba(76,195,138,.4); } .vchip.v-bad { color: var(--dn); border-color: rgba(240,97,109,.4); } .vchip.v-few { color: var(--faint); }
+table.scgrid td i { width: 14px; height: 14px; }
+table.scgrid th { height: 40px; } table.scgrid th span { transform: rotate(-60deg); transform-origin: left bottom; left: 8px; right: auto; bottom: 2px; font-size: 9.5px; }
+.scdays { display: inline-flex; gap: 3px; align-items: center; height: 20px; }
+.scdays i { display: block; width: 9px; border-radius: 2px; background: var(--faint); } .scdays i.up { background: var(--up); } .scdays i.dn { background: var(--dn); }
+
+.sctab td.r { white-space: nowrap; } .sctab td.scbw { white-space: nowrap; } .sctab td.scbw .dim { display: inline-block; width: 36px; }
+.sctab .scbar { width: 120px; }
+@media (max-width:760px) { .sctab .scbar { width: 90px; } .sctab td:first-child .dim { display: none; } .sctab td:first-child b { font-weight: 600; font-size: 12.5px; } .sctab td:first-child { max-width: 120px; white-space: normal; } }
