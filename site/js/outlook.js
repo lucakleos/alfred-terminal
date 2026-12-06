@@ -50,11 +50,11 @@ function dots(list) {
 function modelCard(m, x, base) {
   if (!x) return '';
   const s = x.stats;
-  const rec = s ? `When it had a view (${P(s.coverage)} of ${num(s.days, 0)} test days since ${esc(String(s.from).slice(0, 4))}): right <b>${P(s.hit, 1)}</b> vs ${P(s.expected, 1)} expected ${luck(s)}` : 'Not enough history yet.';
+  const rec = !s && m.id === 'news' ? 'The free news database only reaches back 3 months, so this model builds its track record day by day from now on.' : s ? `When it had a view (${P(s.coverage)} of ${num(s.days, 0)} test days since ${esc(String(s.from).slice(0, 4))}): right <b>${P(s.hit, 1)}</b> vs ${P(s.expected, 1)} expected ${luck(s)}` : 'Not enough history yet.';
   return `<section class="card mcard">
     <div class="mc-h"><div><b class="mc-n">${esc(m.name)}</b> <span class="dim small">${esc(m.style)}</span></div>${VIEW(x.view)}</div>
     ${meter(x.op)}
-    <div class="mc-p">Chance of an up session ${help('The opinion turned into a chance using only past days: how often sessions actually went up when this model said what it says today. If its logic has not worked, this stays at the usual up-rate.')}: <b>${P(x.p, 1)}</b> <span class="dim">(usual ${P(base, 1)})</span></div>
+    <div class="mc-p">Chance of an up session ${help('The opinion turned into a chance using only past days: how often sessions actually went up when this model said what it says today. If its logic has not worked, this stays at the usual up-rate.')}: ${x.p != null ? `<b>${P(x.p, 1)}</b> <span class="dim">(usual ${P(base, 1)})</span>` : x.op != null ? '<span class="dim">still learning: it needs about a year of its own history first</span>' : '–'}</div>
     <ul class="mc-w">${(x.why || []).map((w) => `<li>${esc(w)}</li>`).join('') || '<li class="dim">No data today</li>'}</ul>
     <div class="mc-r small">${rec}</div>
     ${dots(x.dots)}

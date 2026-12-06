@@ -258,23 +258,79 @@ def nasdaq_hist(code, cls, start):
     return sorted(out)
 
 
+CBOE = {"^VIX": "VIX", "^VIX9D": "VIX9D", "^VIX3M": "VIX3M", "^VIX1D": "VIX1D"}
+FREDS = {"^VIX": "VIXCLS", "^VIX3M": "VXVCLS", "^GSPC": "SP500"}
+
+
+def cboe_hist(name, start=START):
+    """Cboe's free daily history files (DATE,OPEN,HIGH,LOW,CLOSE or DATE,CLOSE)."""
+    txt = get(f"https://cdn.cboe.com/api/global/us_indices/daily_prices/{name}_History.csv", as_json=False,
+              headers={"User-Agent": BROWSER_UA}, host_gap=0.5, tries=2, timeout=40)
+    rows = []
+    for line in txt.splitlines()[1:]:
+        p = [x.strip() for x in line.split(",")]
+        try:
+            m, d, y = p[0].split("/")
+            vals = [float(x) for x in p[1:] if x]
+        except Exception:
+            continue
+        ds = f"{y}-{int(m):02d}-{int(d):02d}"
+        if not vals or ds < start:
+            continue
+        c = vals[-1]
+        o, h, l = (vals[0], vals[1], vals[2]) if len(vals) >= 4 else (c, c, c)
+        rows.append([ds, round(o, 4), round(h, 4), round(l, 4), round(c, 4), 0])
+    return sorted(rows)
+
+
+def fred_hist(sid, start=START):
+    if not FRED_KEY:
+        raise RuntimeError("no FRED key")
+    j = get("https://api.stlouisfed.org/fred/series/observations",
+            params={"series_id": sid, "api_key": FRED_KEY, "file_type": "json", "observation_start": start}, host_gap=0.55)
+    return [[o["date"], *[round(float(o["value"]), 4)] * 4, 0] for o in j.get("observations") or [] if o.get("value") not in (".", "", None)]
+
+
+def fetch(s, code, cls, start, errors):
+    """Nasdaq first; indexes it does not serve (VIX family, S&P 500) come from Cboe's files or FRED."""
+    rows = []
+    try:
+        rows = nasdaq_hist(code, cls, start)
+    except Exception as e:
+        errors[f"px {s} nasdaq"] = str(e)[:60]
+    if cls != "index" or len(rows) >= 60:
+        return rows
+    alt = []
+    if s in CBOE:
+        try:
+            alt = cboe_hist(CBOE[s], start)
+        except Exception as e:
+            errors[f"px {s} cboe"] = str(e)[:60]
+    if len(alt) < 20 and s in FREDS:
+        try:
+            alt = fred_hist(FREDS[s], start)
+        except Exception as e:
+            errors[f"px {s} fred"] = str(e)[:60]
+    m = {r[0]: r for r in alt}
+    m.update({r[0]: r for r in rows})
+    return [m[d] for d in sorted(m)]
+
+
 def history(errors):
     """~10 years of daily bars. The long part is fetched once a month, the last 45 days every run."""
     base, rec = cache_get("oh_base", {}) or {}, cache_get("oh_recent", {}) or {}
     month, changed = today().strftime("%Y-%m"), False
     for s, (code, cls) in SYMS.items():
         b = base.get(s)
-        try:
-            if not b or b.get("month") != month:
-                rows = nasdaq_hist(code, cls, START)
-                if len(rows) < 60:
-                    raise RuntimeError(f"only {len(rows)} rows")
+        if not b or b.get("month") != month or len(b.get("rows") or []) < 60:
+            rows = fetch(s, code, cls, START, errors)
+            if len(rows) >= 60:
                 base[s], rec[s], changed = {"month": month, "rows": rows}, [], True
             else:
-                rows = nasdaq_hist(code, cls, (today() - dt.timedelta(days=45)).isoformat())
-                rec[s] = [r for r in rows if r[0] > b["rows"][-1][0]]
-        except Exception as e:
-            errors[f"px {s}"] = str(e)[:80]
+                errors[f"px {s}"] = f"only {len(rows)} rows"
+        else:
+            rows = fetch(s, code, cls, (today() - dt.timedelta(days=45)).isoformat(), errors)
+            rec[s] = [r for r in rows if r[0] > b["rows"][-1][0]]
     if changed:
         cache_put("oh_base", base)
     cache_put("oh_recent", rec)
@@ -326,7 +382,8 @@ def _gdelt(q, mode, a, b):
 
 
 def news_tone(errors):
-    """Daily average news tone (GDELT) for the stock market and the US economy, plus article counts."""
+    """Daily average news tone (GDELT) for the stock market and the US economy, plus article counts.
+    GDELT's free search only reaches back ~3 months, so every run keeps what it got: the history grows each day."""
     st = cache_get("oh_news", {}) or {}
     now = dt.datetime.now(dt.timezone.utc)
     if time.time() - st.get("at", 0) < 2 * 3600 and st.get("mkt"):
@@ -335,14 +392,11 @@ def news_tone(errors):
     for key, mode in (("mkt", "timelinetone"), ("eco", "timelinetone"), ("vol", "timelinevolraw")):
         q = GDQ["eco" if key == "eco" else "mkt"]
         ser = st.get(key) or {}
+        back = 85 if len(ser) < 60 else 12
         try:
-            if len(ser) < 1000:   # first run: the whole history since 2017, in yearly pieces if needed
-                got = _gdelt(q, mode, "20170101000000", end)
-                if len(got) < 1500:
-                    for y in range(2017, now.year + 1):
-                        got.update(_gdelt(q, mode, f"{y}0101000000", f"{y}1231235959" if y < now.year else end))
-            else:
-                got = _gdelt(q, mode, (now - dt.timedelta(days=12)).strftime("%Y%m%d000000"), end)
+            got = _gdelt(q, mode, (now - dt.timedelta(days=back)).strftime("%Y%m%d000000"), end)
+            if not got:
+                raise RuntimeError("empty answer")
             agg = sum if key == "vol" else (lambda v: sum(v) / len(v))
             for d, v in got.items():
                 if d < td:
@@ -373,16 +427,18 @@ def kalshi(series, target_date, prev_close, errors):
             params={"series_ticker": series, "status": "open", "with_nested_markets": "true", "limit": 50},
             headers={"User-Agent": BROWSER_UA, "Accept": "application/json"}, host_gap=0.5, tries=2)
     want = dt.date.fromisoformat(target_date)
+    evs = []
     for e in (j or {}).get("events") or []:
-        m = re.search(r"-(\d\d)([A-Z]{3})(\d\d)", e.get("event_ticker") or "")
+        m = re.search(r"-(\d\d)([A-Z]{3})(\d\d)(?:H(\d{4}))?", e.get("event_ticker") or "")
         if not m:
             continue
         try:
             d = dt.datetime.strptime(f"{m[3]}{m[2]}{m[1]}", "%d%b%y").date()
         except Exception:
             continue
-        if d != want:
-            continue
+        if d == want:
+            evs.append((int(m[4] or 1600), e))
+    for hour, e in sorted(evs, key=lambda x: -x[0])[:1]:   # the closing auction (4 pm New York) is the latest one
         pts, vol = [], 0
         for mk in e.get("markets") or []:
             bid, ask, last = _kprice(mk, "yes_bid"), _kprice(mk, "yes_ask"), _kprice(mk, "last_price")
@@ -402,7 +458,7 @@ def kalshi(series, target_date, prev_close, errors):
         ps = np.minimum.accumulate(ps)  # chance of closing above a higher level can't be bigger
         p_up = float(np.interp(prev_close, ks, ps[::-1][::-1])) if ks[0] <= prev_close <= ks[-1] else None
         med = float(np.interp(0.5, ps[::-1], ks[::-1])) if ps.min() < 0.5 < ps.max() else None
-        return {"p": R(p_up, 3), "median": R(med, 1), "prev": R(prev_close, 2), "vol": int(vol), "n": len(pts),
+        return {"p": R(p_up, 3), "median": R(med, 1), "prev": R(prev_close, 2), "vol": int(vol), "n": len(pts), "hour": hour,
                 "levels": [[R(k, 1), R(p, 3)] for k, p in pts][:: max(1, len(pts) // 14)],
                 "title": e.get("title"), "url": f"https://kalshi.com/markets/{series.lower()}", "src": "Kalshi"}
     errors[f"kalshi {series}"] = f"no open market for {target_date}"
@@ -652,11 +708,11 @@ def m_news(X):
 
     def change(ser):
         base = ser.shift(1).rolling(20, min_periods=10).mean()
-        wob = ser.shift(1).rolling(60, min_periods=30).std()
+        wob = ser.shift(1).rolling(60, min_periods=15).std()
         return base, wob
     out = {}
     for key, ser in (("mkt", mkt), ("eco", eco)):
-        if ser.notna().sum() < 300:
+        if ser.notna().sum() < 30:
             continue
         base, wob = change(ser)
         vals = []
@@ -693,8 +749,9 @@ def m_historian(X):
                       "d50": np.log(c / sma50) / (vol * np.sqrt(50)), "d200": np.log(c / sma200) / (vol * np.sqrt(200)),
                       "volr": np.log(lr.rolling(5).std() / lr.rolling(60).std()), "vixr": vix.rolling(252, min_periods=60).rank(pct=True),
                       "vixc": np.log(vix / vix.shift(5)), "volu": np.log(X.v / X.v.rolling(50).mean())}, index=X.idx)
-    if F["volu"].iloc[-300:].isna().mean() > 0.2:
-        F = F.drop(columns="volu")
+    for col in ("volu", "vixr", "vixc"):
+        if F[col].iloc[-300:].isna().mean() > 0.2:
+            F = F.drop(columns=col)
     Z = ((F - F.expanding(100).mean()) / F.expanding(100).std()).clip(-4, 4).values
     yn, sn = X.yn.values, X.sn.values
     n, K = len(Z), 50
@@ -844,6 +901,8 @@ def range_model(X):
                 h[t - 1] = hv  # row t-1 predicts session t
     g = np.sqrt(h)
     vx = (X.cc("^VIX") / 100 / np.sqrt(252)).values
+    if np.isnan(vx[-300:]).mean() > 0.2:   # no VIX: GARCH alone
+        vx = np.zeros(n)
     rng = ((X.h - X.l) / X.o).values
     rn = np.append(rng[1:], np.nan)                    # next session's range
     an = np.abs(X.sn.values)
@@ -898,10 +957,10 @@ def range_model(X):
 
 
 # ---------------------------------------------------------------- scoring every model
-def opinion(s):
+def opinion(s, mp=100):
     """A model's raw score on a common scale: score ÷ its typical size so far (only past days). 0 = no view."""
     s = pd.Series(np.asarray(s, float))
-    rms = np.sqrt((s ** 2).expanding(min_periods=100).mean())
+    rms = np.sqrt((s ** 2).expanding(min_periods=mp).mean())
     return (s / rms.replace(0, np.nan)).clip(-4, 4).values
 
 
@@ -949,7 +1008,7 @@ def run_target(T, idx, F, news, ev, errors):
                 p, cal = sig(sc.values + logit(np.nan_to_num(base, nan=0.53))), None
             else:
                 p, cal = calibrate(sc.values, yn, base)
-            P[mid], S[mid] = p, opinion(sc.values)
+            P[mid], S[mid] = p, opinion(sc.values, 20 if mid == "news" else 100)
             out[mid] = {"why": why, "extra": extra, "cal": cal, "secs": round(time.time() - t0, 1)}
         except Exception as e:
             errors[f"{T} {mid}"] = f"{type(e).__name__}: {str(e)[:120]}"
@@ -961,7 +1020,7 @@ def run_target(T, idx, F, news, ev, errors):
         Z = pd.DataFrame({k: logit(P[k]) - logit(np.nan_to_num(base, nan=0.53)) for k in VOTERS}, index=idx)
         have = Z.notna().sum(1)
         Z = Z.fillna(0.0).where(have >= 5)
-        pq, W = wf_logit(Z, yn, base, refit=21, minn=250, l2=10.0, window=750)
+        pq, W = wf_logit(Z, yn, base, refit=21, minn=250, l2=25.0, window=1250)
         P["quant"] = pq
         S["quant"] = opinion(logit(pq) - logit(np.nan_to_num(base, nan=0.53)))
         ex, why = None, []
@@ -1037,7 +1096,20 @@ def run_target(T, idx, F, news, ev, errors):
     return {"base": R(b_now, 4), "models": models, "votes": {"up": int(ups[-1]), "down": int(dns[-1]), "have": int(have[-1]), "bucket": bk[-1],
                                                              "quant": R(P["quant"][-1], 4)},
             "buckets": buckets, "history": hist, "always": always, "range": rng, "lastBar": idx[-1], "prevClose": R(X.c.iloc[-1], 2),
-            "spot": {"vix": R(X.cc("^VIX").iloc[-1], 2), "spx": R(X.cc("^GSPC").iloc[-1], 2), "ndx": R(X.cc("^NDX").iloc[-1], 2)}}
+            "spot": {"vix": R(X.cc("^VIX").iloc[-1], 2), "spx": R(spot_close(X, "^GSPC", "SPY"), 2), "ndx": R(spot_close(X, "^NDX", "QQQ"), 2)}}
+
+
+def spot_close(X, sym, etf):
+    """Latest index close; if the index source lags (FRED publishes a day late), roll it forward with the ETF's move."""
+    f = X.F.get(sym)
+    if f is None or not f["c"].notna().any():
+        return None
+    c = f["c"]
+    ld = c.last_valid_index()
+    e = X.F[etf]["c"]
+    if ld != X.idx[-1] and not np.isnan(e.loc[ld]) and not np.isnan(e.iloc[-1]):
+        return float(c.loc[ld] * e.iloc[-1] / e.loc[ld])
+    return float(c.loc[ld])
 
 
 # ---------------------------------------------------------------- live log (frozen before the open, graded after the close)
