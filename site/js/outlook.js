@@ -2,7 +2,7 @@
 // think differently about the NEXT session, the next week and the next month; event forecasts (volume spike, trend
 // change, 5% drop, Bollinger breakout, stormy market); the economy backdrop; which models think alike; betting markets.
 // Data: data/outlook.json (collector/outlook.py + outlook_more.py). Every number is tested walk-forward on ~10 years.
-import { lazy, safe } from './store.js';
+import { S, lazy, safe } from './store.js';
 import { esc, help, num, tabs } from './ui.js';
 import { card, dshort, onSeg, seg, signed } from './aitech.js';
 import { lineChart } from './charts.js';
@@ -390,6 +390,26 @@ function sortStocks(list, key, h) {
   return f ? list.slice().sort((a, b) => f(a) - f(b)) : list;
 }
 
+// 40 tiles grouped by theme: tile colour = how our models lean for the chosen horizon, three small squares = next session / week / month
+function leanColor(x) {
+  if (!x || !x.have) return 'rgba(255,255,255,.04)';
+  const sc = (x.up - x.down) / x.have, a = Math.min(1, Math.abs(sc)) * 0.55 + 0.06;
+  return Math.abs(sc) < 0.12 ? 'rgba(255,255,255,.07)' : sc > 0 ? `rgba(76,195,138,${a})` : `rgba(240,97,109,${a})`;
+}
+function leanGrid(list, h) {
+  const groups = [...new Set(list.map((x) => x.group || 'Other'))];
+  const HN = { next: 'next session', week: 'week', month: 'month' };
+  const tile = (x) => {
+    const z = x.hz?.[h], ev = x.events?.volSpike, hot = ev?.p != null && ev.base && ev.p / ev.base >= 1.5;
+    const tip = ['next', 'week', 'month'].map((k) => { const y = x.hz?.[k]; return y?.have ? `${HN[k]}: ${y.up} up, ${y.down} down of ${y.have}` : `${HN[k]}: no data`; }).join(' · ');
+    return `<a class="lg-t" href="#/outlook/today/${encodeURIComponent(x.t)}" style="background:${leanColor(z)}" title="${esc(x.name || x.t)}. ${esc(tip)}${hot ? '. Volume spike more likely than usual' : ''}">
+      <b>${esc(x.t)}</b><span class="small">${z?.have ? `${z.up}↑ ${z.down}↓` : '–'}</span>
+      <span class="lg-m">${['next', 'week', 'month'].map((k) => `<i style="background:${leanColor(x.hz?.[k])}"></i>`).join('')}${hot ? '<em title="Volume spike more likely than usual">●</em>' : ''}</span></a>`;
+  };
+  return `<div class="lg">${groups.map((g) => `<div class="lg-g"><span class="dim small">${esc(S.overview?.groups?.[g] || g)}</span><div class="lg-row">${list.filter((x) => (x.group || 'Other') === g).map(tile).join('')}</div></div>`).join('')}</div>
+    <div class="legend small"><span><i style="background:rgba(76,195,138,.6)"></i>most models up</span><span><i style="background:rgba(255,255,255,.07)"></i>split</span><span><i style="background:rgba(240,97,109,.6)"></i>most models down</span><span class="dim">small squares: next session, week, month</span><span><em style="color:#f2c94c;font-style:normal">●</em> volume spike more likely than usual</span></div>`;
+}
+
 function stocksToday(el, D, DS) {
   const h = st.h, list = Object.values(DS.stocks || {}), M = Object.fromEntries(allMeta(D).map((m) => [m.id, m]));
   const cnt = { allUp: 0, mostUp: 0, split: 0, mostDown: 0, allDown: 0 };
@@ -411,6 +431,7 @@ function stocksToday(el, D, DS) {
       ${card(`Earnings in the next 2 weeks ${help('The session that reacts: a report after the close moves the next session. * = date estimated from past reports.')}`, ern)}
       ${card('Most unusual risk today', `<div class="small" style="display:grid;gap:8px"><div><span class="dim">Volume spike next session:</span> ${top('volSpike')}</div><div><span class="dim">Unusually big move:</span> ${top('bigMove')}</div><div><span class="dim">10% drop within a month:</span> ${top('drop10')}</div><div><span class="dim">Trend change in 2 weeks:</span> ${top('trendFlip')}</div></div>`)}
     </div>
+    ${card(`The 40 at a glance: ${esc(HZ.find(([k]) => k === h)[1].toLowerCase())} ${help('Each tile is one stock, grouped by theme. The stronger the green or red, the more of our nine models agree on up or down for the horizon picked below. The three small squares show next session, week and month side by side. Click a tile for the details. A lean, not a forecast you can trade on by itself: see the Track record tab.')}`, leanGrid(list, h))}
     ${card(`All 40 stocks ${help('Click a stock for every model, its risk gauges, its earnings history and its track record. Colours: green/red when a chance is clearly above/below the usual rate; yellow when a risk is at least 1.5× its usual rate.')}`,
       `<div class="row" style="gap:10px;align-items:center;margin-bottom:8px;flex-wrap:wrap">${seg('olh', HZ, h)}<span class="dim small">Sort</span><select id="olsort">${SORTS.map(([k, l]) => `<option value="${k}" ${k === (st.ss || 'list') ? 'selected' : ''}>${esc(l)}</option>`).join('')}</select></div>
       <div class="scrollx"><table class="grid stbl"><thead><tr><th>Stock</th><th title="Our nine models: how many lean up ▲ and down ▼ for this horizon. Second line: the seven imported models.">Our 9 models</th>

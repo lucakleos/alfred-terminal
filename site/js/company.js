@@ -2,12 +2,30 @@
 import { partyChip, radarFor, sigCard } from './radar.js';
 import { signed } from './aitech.js';
 import { both, day } from './time.js';
-import { S, allAlerts, bars, lazy, volPace } from './store.js';
+import { S, allAlerts, bars, lazy, safe, volPace } from './store.js';
 import { big, esc, help, niceName, num, pct, person, rvolCell, table, tk } from './ui.js';
 import { priceChart } from './pchart.js';
 import { barChart, fmtBig, groupBars, hbars, lineChart, ACC, DN, UP } from './charts.js';
 import { alertItem, factorTiles, groupRels, pastCalls, recBar } from './views.js';
 import { stockOutlookCard } from './outlook.js';
+
+// marks for the price chart: earnings reaction days, insider buys and unplanned sales, Congress trades
+async function chartEvents(c) {
+  const ev = [], money = (v) => (v ? '$' + big(v) : '');
+  try {
+    const o = await lazy(`ol_${c.t}`, `outlook/${safe(c.t)}.json`);
+    for (const r of o?.earnings?.rows || []) ev.push({ date: r.d, k: 'E', html: `Earnings reaction day: ${pct(r.day * 100, 1)} (opened ${pct(r.gap * 100, 1)})${r.vol ? `, volume ${r.vol}x normal` : ''}` });
+  } catch { /* no earnings history */ }
+  for (const x of c.insiderTxns || []) {
+    if (x.code === 'P') ev.push({ date: x.date, k: 'B', html: `Insider buy: ${esc(niceName(x.who))} ${money(x.value)}` });
+    else if (x.code === 'S' && !x.plan) ev.push({ date: x.date, k: 'S', html: `Insider sale: ${esc(niceName(x.who))} ${money(x.value)}` });
+  }
+  for (const x of (Array.isArray(c.congress) ? c.congress : []) ) {
+    const buy = /buy/i.test(x.type || ''), sell = /sell/i.test(x.type || '');
+    if (buy || sell) ev.push({ date: x.date, k: 'C', dir: buy ? 'b' : 's', html: `Congress: ${esc(x.who)} ${buy ? 'bought' : 'sold'} ${esc(x.amount || '')}` });
+  }
+  return ev;
+}
 
 const card = (title, body, extra = '') => `<section class="card ${extra}">${title ? `<h3>${title}</h3>` : ''}${body}</section>`;
 const P = (v, d = 1) => (v == null || isNaN(v) ? '<span class="dim">–</span>' : `${Number(v).toFixed(d)}%`);
@@ -111,7 +129,7 @@ export async function cOverview(body, c, f) {
     </div><div id="pastcalls"></div>`;
   pastCalls(c.t).then((h) => { const el = body.querySelector('#pastcalls'); if (el) el.innerHTML = h; });
   stockOutlookCard(c.t).then((h) => { const el = body.querySelector('#olcard'); if (el) el.innerHTML = h; }).catch(() => {});
-  priceChart(body.querySelector('#pchart'), c.t);
+  priceChart(body.querySelector('#pchart'), c.t, { events: () => chartEvents(c) });
   vsSector(c).then((h) => { const el = body.querySelector('#vssector'); if (el) el.innerHTML = h; });
   wiki(pr.name ? (c.name || pr.name) : c.name).then((w) => {
     const el = body.querySelector('#wiki'); if (!el) return;
@@ -504,6 +522,24 @@ export async function insidersPage(el) {
 }
 
 // ---------------------------------------------------------------- volume across the watchlist
+// 40 stocks x last 20 sessions: cell shade = volume vs the 20 sessions before it, bar under the cell = price up or down more than 1%
+const VB = [[3, 'rgba(242,201,76,.95)', '3x+'], [2, 'rgba(242,201,76,.7)', '2-3x'], [1.5, 'rgba(242,201,76,.45)', '1.5-2x'], [1.2, 'rgba(242,201,76,.22)', '1.2-1.5x'], [0, 'rgba(255,255,255,.05)', 'normal or less']];
+function volStreaks(list) {
+  const rows = list.filter((f) => f.volDays?.length);
+  if (!rows.length) return '<div class="dim small">Fills in after the next data run.</div>';
+  const dates = rows[0].volDays.map((x) => x[0]);
+  const hot = (f, n) => f.volDays.slice(-n).filter((x) => (x[1] || 0) >= 1.5).length;
+  rows.sort((a, b) => hot(b, 5) - hot(a, 5) || hot(b, 20) - hot(a, 20) || (b.volDays.at(-1)[1] || 0) - (a.volDays.at(-1)[1] || 0));
+  const cell = (f, x) => {
+    const r = x[1] || 0, c = VB.find(([lo]) => r >= lo)[1], ch = x[2] ?? 0;
+    const dir = ch >= 2 ? 'var(--up)' : ch <= -2 ? 'var(--dn)' : 'transparent';
+    return `<td title="${esc(f.t)} ${esc(day(x[0]))}: volume ${x[1] ?? '–'}x normal, price ${ch > 0 ? '+' : ''}${ch}%"><i style="background:${c};box-shadow:inset 0 -2px 0 ${dir}"></i></td>`;
+  };
+  return `<div class="scrollx"><table class="vstreak"><thead><tr><th></th>${dates.map((d, i) => `<th>${i % 5 === 4 ? `<span>${esc(day(d).replace(/ \d{4}$/, ''))}</span>` : ''}</th>`).join('')}<th class="r" title="Days with volume 1.5x normal or more in the last 20">Busy days</th></tr></thead>
+    <tbody>${rows.map((f) => `<tr><td>${tk(f.t)}</td>${f.volDays.map((x) => cell(f, x)).join('')}<td class="r small">${hot(f, 20) || '<span class="dim">0</span>'}</td></tr>`).join('')}</tbody></table></div>
+    <div class="vlegend small dim">${VB.map(([, c, l]) => `<span><i style="background:${c}"></i>${l}</span>`).join('')}<span><i style="background:rgba(255,255,255,.05);box-shadow:inset 0 -2px 0 var(--up)"></i>price up 2%+</span><span><i style="background:rgba(255,255,255,.05);box-shadow:inset 0 -2px 0 var(--dn)"></i>down 2%+</span></div>`;
+}
+
 export async function volumePage(el) {
   const rows = [...S.overview.tickers];
   const cols = [['t', 'Stock', (f) => tk(f.t)], ['rvol', 'Vol vs normal', (f) => rvolCell(volPace(f.t) ?? f.rvol), (f) => volPace(f.t) ?? f.rvol],
@@ -518,6 +554,7 @@ export async function volumePage(el) {
     el.innerHTML = `<h2>Volume</h2><p class="lede">Where the money is moving in your 40 stocks. Unusual volume often comes before or confirms a move; up/down volume shows whether it is buying or selling.</p>
       <div class="cgrid">${card('Volume vs normal (live pace during the session)', hbars([...S.overview.tickers].map((f) => ({ label: f.t, v: volPace(f.t) ?? f.rvol ?? 0, href: `#/c/${f.t}`, color: (volPace(f.t) ?? f.rvol) >= 1.5 ? '#f2c94c' : ACC })).sort((a, b) => b.v - a.v).slice(0, 15), { fmt: (v) => v.toFixed(1) + 'x' }))}
         ${card('Accumulation vs distribution (up ÷ down volume, 20d)', hbars([...S.overview.tickers].filter((f) => f.upDownVol20 != null).map((f) => ({ label: f.t, v: f.upDownVol20 - 1, href: `#/c/${f.t}`, color: f.upDownVol20 >= 1 ? UP : DN })).sort((a, b) => b.v - a.v).slice(0, 15), { fmt: (v) => (v + 1).toFixed(2) }))}</div>
+      ${card(`Volume streaks, last 20 sessions ${help('One row per stock, one square per trading day (oldest on the left). The brighter the square, the more shares traded compared with the 20 days before. A green or red line under a square means the price closed up or down 2% or more that day. Several bright squares in a row, with the price going one way, usually means big buyers or sellers are still working. Stocks with the most busy days in the last week are at the top.')}`, volStreaks([...S.overview.tickers]))}
       ${card('All 40', `<div class="scrollx"><table class="grid"><thead><tr>${cols.map(([k, l]) => `<th class="sortable ${k === 't' ? '' : 'r'}" data-k="${k}">${l}${sort.k === k ? (sort.dir > 0 ? ' ↑' : ' ↓') : ''}</th>`).join('')}</tr></thead>
         <tbody>${rows.map((f) => `<tr>${cols.map(([k, , fn]) => `<td class="${k === 't' ? '' : 'r'}">${fn(f)}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`)}`;
     el.querySelector('thead').onclick = (e) => { const th = e.target.closest('th'); if (!th) return; sort = { k: th.dataset.k, dir: sort.k === th.dataset.k ? -sort.dir : -1 }; draw(); };

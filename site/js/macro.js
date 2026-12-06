@@ -20,10 +20,21 @@ const fmtM = (v, unit) => v == null ? '<span class="dim">–</span>' : unit === 
 
 // ---------------------------------------------------------------- watchlist table (everything, sortable)
 let wSort = { k: 'attention', dir: -1 };
+// how many of our models lean up / down for the next session: a small split bar plus the counts
+function leanCell(h) {
+  if (!h || !h.have) return '<span class="dim">–</span>';
+  const u = h.up / h.have * 100, d = h.down / h.have * 100;
+  return `<span class="lean" title="${h.up} of ${h.have} models lean up, ${h.down} lean down, the rest have no opinion"><i style="width:${u}%;background:var(--up)"></i><i style="width:${100 - u - d}%;background:rgba(255,255,255,.12)"></i><i style="width:${d}%;background:var(--dn)"></i></span> <span class="small">${h.up}↑ ${h.down}↓</span>`;
+}
+
 export async function watchTable(el) {
+  const ols = (await opt('outlookStocks', 'outlook_stocks.json'))?.stocks || {};
+  const hz = (f) => ols[f.t]?.hz?.next;
   const cols = [
     ['t', 'Ticker', (f) => tk(f.t)], ['name', 'Name', (f) => `<span class="dim">${esc(f.name)}</span>`],
     ['p', 'Price', (f) => num(px(f.t).p), (f) => px(f.t).p], ['chg', 'Chg', (f) => pct(px(f.t).chg), (f) => px(f.t).chg],
+    ['spark', 'Last month', (f) => (f.spark ? spark(f.spark, { w: 84, h: 22 }) : '<span class="dim">–</span>'), (f) => f.ret20],
+    ['lean', `Models, next day ${help('How many of our 9 forecast models expect this stock to rise (green) or fall (red) in the next session; grey means no opinion. Most of them are only slightly better than a coin flip on single stocks, so read it as a lean, not a call. Details and track record on the Session outlook page.')}`, (f) => leanCell(hz(f)), (f) => (hz(f)?.have ? (hz(f).up - hz(f).down) / hz(f).have : null)],
     ['gap', 'Gap', (f) => pct(f.gap, 1)], ['rvol', 'Vol vs avg', (f) => rvolCell(volPace(f.t) ?? f.rvol), (f) => volPace(f.t) ?? f.rvol],
     ['trend', 'Trend', (f) => `${trendBar(f.trend, f.trendLabel)} <span class="small">${f.trend ?? ''}</span>`], ['attention', 'Attention', (f) => f.attention ?? ''],
     ['bias', 'Bias', (f) => `<span class="${/ull/.test(f.bias) ? 'up' : /ear/.test(f.bias) ? 'dn' : 'dim'}">${esc(f.bias || '')}</span>`],
@@ -47,7 +58,7 @@ export async function watchTable(el) {
       <div class="card scrollx"><table class="grid"><thead><tr>${cols.map(([k, l]) => `<th class="sortable ${k === 'name' || k === 't' ? '' : 'r'}" data-k="${k}">${l}${wSort.k === k ? (wSort.dir > 0 ? ' ↑' : ' ↓') : ''}</th>`).join('')}</tr></thead>
       <tbody>${rows.map((f) => `<tr>${cols.map(([k, , fn]) => `<td class="${k === 'name' || k === 't' ? '' : 'r'}" style="white-space:nowrap">${fn(f)}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`;
     el.querySelector('thead').onclick = (e) => {
-      const th = e.target.closest('th'); if (!th) return;
+      const th = e.target.closest('th'); if (!th || e.target.closest('.help')) return;
       wSort = { k: th.dataset.k, dir: wSort.k === th.dataset.k ? -wSort.dir : -1 }; draw();
     };
   };
@@ -76,8 +87,9 @@ export async function markets(el) {
     ${card('Indexes', `<div class="scrollx"><table class="grid">${head}${grp(['^GSPC', '^NDX', '^RUT', '^DJI', 'RSP', '^STOXX50E', '^GDAXI', '^FTSE', '^IBEX', '^N225', '^HSI']).map(row).join('')}</table></div>`)}
     ${card(`Rates, dollar & volatility ${help('The 10-year yield row shows changes in percentage points (+0.10 = the yield rose a tenth of a point). The rows marked via ETF are funds that stand in when the real index is blocked: bond funds fall when yields rise, and the yen fund rises when the yen gets stronger (USD/JPY falls).')}`, `<div class="scrollx"><table class="grid">${head}${grp(['DGS10', '^TNX', 'TLT', 'HYG', 'DX-Y.NYB', 'EURUSD=X', 'USDJPY=X', '^VIX', '^VIX9D', '^VIX3M']).map(row).join('') || emptyRow}</table></div>`)}
       ${card('Commodities & crypto', `<div class="scrollx"><table class="grid">${head}${grp(['GC=F', 'SI=F', 'CL=F', 'NG=F', 'HG=F', 'BTC-USD', 'ETH-USD']).map(row).join('') || emptyRow}</table></div>`)}
-    ${card(`Sector rotation ${help('Each sector ETF vs the S&P 500. Leading: beating it over 3 months and still gaining. Weakening: beat it over 3 months but losing steam. Improving: behind over 3 months but gaining lately. Lagging: behind on both.')}`,
-    !Object.keys(quad).length || Object.keys(quad).every((k) => !k || k === 'undefined' || k === 'null') ? '<div class="dim small">Needs the S&P 500 price history, which the free sources refused in the last data run. It fills in once that comes through.</div>' : `<div class="quad">${['Improving', 'Leading', 'Lagging', 'Weakening'].map((q) => `<div><div class="small ${q === 'Leading' ? 'up' : q === 'Lagging' ? 'dn' : 'dim'}" style="font-weight:600;margin-bottom:6px">${q}</div>${(quad[q] || []).map((s) => `<span class="pill" title="3m vs S&P ${s.rsVsSpx3m}%, 1m ${s.rsVsSpx1m}%">${esc(s.name)} <span class="${s.m1 >= 0 ? 'up' : 'dn'}">${s.m1 > 0 ? '+' : ''}${num(s.m1, 1)}%</span></span>`).join('') || '<span class="dim small">none</span>'}</div>`).join('')}</div>`)}
+    ${card(`Sector rotation ${help('Each sector ETF vs the S&P 500. Leading: beating it over 3 months and still gaining. Weakening: beat it over 3 months but losing steam. Improving: behind over 3 months but gaining lately. Lagging: behind on both. Sectors tend to move round the graph clockwise: Improving, Leading, Weakening, Lagging.')}`,
+    `<div class="mapper"><div class="seg2" data-seg="rot">${[['sectors', '11 sectors'], ['industries', 'Industries'], ['styles', 'Styles & size']].map(([k, l]) => `<button data-v="${k}" class="${k === rotG ? 'on' : ''}">${l}</button>`).join('')}</div></div><div id="rotc">${rotationChart(m, rotG)}</div>` +
+    (!Object.keys(quad).length || Object.keys(quad).every((k) => !k || k === 'undefined' || k === 'null') ? '<div class="dim small">Needs the S&P 500 price history, which the free sources refused in the last data run. It fills in once that comes through.</div>' : `<div class="quad">${['Improving', 'Leading', 'Lagging', 'Weakening'].map((q) => `<div><div class="small ${q === 'Leading' ? 'up' : q === 'Lagging' ? 'dn' : 'dim'}" style="font-weight:600;margin-bottom:6px">${q}</div>${(quad[q] || []).map((s) => `<span class="pill" title="3m vs S&P ${s.rsVsSpx3m}%, 1m ${s.rsVsSpx1m}%">${esc(s.name)} <span class="${s.m1 >= 0 ? 'up' : 'dn'}">${s.m1 > 0 ? '+' : ''}${num(s.m1, 1)}%</span></span>`).join('') || '<span class="dim small">none</span>'}</div>`).join('')}</div>`))}
     ${card('Sectors, industries & styles (ETFs)', `<div class="scrollx"><table class="grid">${head}${(m.sectors || []).map(row).join('')}</table></div>`)}
     ${curve.length ? card(`US Treasury yield curve ${help('Interest rates for lending to the US government for different lengths of time. An upside-down curve (short rates above long rates) has often come before recessions.')}`, curveChart(curve)) : ''}
     ${(m.risk || []).length ? card('Risk & liquidity gauges', `<div class="ecogrid">${m.risk.map(ecoTile).join('')}</div>`) : ''}
@@ -86,6 +98,73 @@ export async function markets(el) {
       ${m.shortVolume ? card(`Short-sale volume, your stocks (${day(m.shortVolume.date)}) ${help(m.shortVolume.note)}`, `<table class="grid"><tr><th>Ticker</th><th class="r">Short %</th><th class="r">Short volume</th></tr>${Object.entries(m.shortVolume.data).sort((a, b) => b[1].pct - a[1].pct).map(([t, v]) => `<tr><td>${tk(t === 'BRKB' ? 'BRK.B' : t)}</td><td class="r"><span class="cell" style="${shade(v.pct, 30, 65, false)}">${v.pct}%</span></td><td class="r">${big(v.short)}</td></tr>`).join('')}</table>`) : ''}
     </div>
     <p class="dim small">Sources: Nasdaq / Yahoo Finance (prices), FRED / St. Louis Fed (rates and gauges), ApeWisdom (Reddit), FINRA (short volume). Updated ${day(m.generated)}.</p>`;
+  const rs = el.querySelector('[data-seg="rot"]');
+  if (rs) rs.onclick = (e) => {
+    const b = e.target.closest('button'); if (!b) return; rotG = b.dataset.v;
+    rs.querySelectorAll('button').forEach((x) => x.classList.toggle('on', x === b));
+    el.querySelector('#rotc').innerHTML = rotationChart(m, rotG);
+  };
+}
+
+let rotG = 'sectors';
+// Sector rotation graph: x = 3-month return minus the S&P 500's, y = 1-month. Tail = where it stood 1, 2, 3 and 4 weeks ago.
+// x and y are each ETF's return minus SPY's, on the same days, in percentage points
+const ROT_GROUPS = { sectors: ['XLK', 'XLC', 'XLY', 'XLP', 'XLF', 'XLV', 'XLI', 'XLE', 'XLB', 'XLU', 'XLRE'],
+  industries: ['SMH', 'IGV', 'XBI', 'ITA', 'KRE', 'XHB', 'URA', 'ARKK'], styles: ['IWM', 'MTUM', 'QUAL', 'VLUE', 'USMV', 'RSP'] };
+const SHORT = { 'Consumer discretionary': 'Discretionary', 'Consumer staples': 'Staples', 'Aerospace & defense': 'Aerospace', 'Innovation (ARK)': 'ARK Innovation',
+  'Low volatility factor': 'Low volatility', 'Uranium/nuclear': 'Uranium', 'Equal-weight S&P 500': 'Equal weight' };
+const QC = { Leading: '#4cc38a', Weakening: '#f2c94c', Lagging: '#f0616d', Improving: '#8b93ff' };
+const quadOf = (x, y) => (x >= 0 ? (y >= 0 ? 'Leading' : 'Weakening') : (y >= 0 ? 'Improving' : 'Lagging'));
+function rotationChart(m, group) {
+  const pool = [...(m.sectors || []), ...(m.cross || [])];
+  const items = ROT_GROUPS[group].map((t) => pool.find((x) => x.t === t)).filter(Boolean).map((s) => {
+    const tail = s.trail || [];   // robot: where it stood 20, 15, 10 and 5 sessions ago
+    const x = s.rsVsSpx3m ?? (s.m3 != null ? s.m3 - ((m.cross || []).find((c) => c.t === '^GSPC')?.m3 || 0) : null);
+    const y = s.rsVsSpx1m ?? (s.m1 != null ? s.m1 - ((m.cross || []).find((c) => c.t === '^GSPC')?.m1 || 0) : null);
+    return x == null || y == null ? null : { t: s.t, name: s.name, x, y, tail };
+  }).filter(Boolean);
+  if (!items.length) return '';
+  const W = 720, H = 440, P = 34;
+  const all = items.flatMap((i) => [[i.x, i.y], ...i.tail]);
+  const mx = Math.max(2, ...all.map((p) => Math.abs(p[0]))) * 1.12, my = Math.max(2, ...all.map((p) => Math.abs(p[1]))) * 1.12;
+  const X = (v) => P + ((v + mx) / (2 * mx)) * (W - 2 * P), Y = (v) => H - P - ((v + my) / (2 * my)) * (H - 2 * P);
+  const cx = X(0), cy = Y(0);
+  const tint = (x0, y0, x1, y1, c) => `<rect x="${x0}" y="${y0}" width="${x1 - x0}" height="${y1 - y0}" fill="${c}" opacity=".06"/>`;
+  let svg = tint(cx, P, W - P, cy, QC.Leading) + tint(cx, cy, W - P, H - P, QC.Weakening) + tint(P, cy, cx, H - P, QC.Lagging) + tint(P, P, cx, cy, QC.Improving);
+  svg += `<line x1="${P}" x2="${W - P}" y1="${cy}" y2="${cy}" stroke="rgba(255,255,255,.18)"/><line x1="${cx}" x2="${cx}" y1="${P}" y2="${H - P}" stroke="rgba(255,255,255,.18)"/>`;
+  const ql = (x, y, a, q) => `<text x="${x}" y="${y}" text-anchor="${a}" fill="${QC[q]}" font-size="11" font-weight="600" opacity=".85">${q}</text>`;
+  svg += ql(W - P - 6, P + 14, 'end', 'Leading') + ql(W - P - 6, H - P - 8, 'end', 'Weakening') + ql(P + 6, H - P - 8, 'start', 'Lagging') + ql(P + 6, P + 14, 'start', 'Improving');
+  svg += `<text x="${W - P}" y="${cy - 6}" text-anchor="end" fill="#5c6068" font-size="10">3 months vs S&amp;P →</text><text x="${cx + 6}" y="${P - 8}" fill="#5c6068" font-size="10">↑ 1 month vs S&amp;P</text>`;
+  const fmt = (v) => `${v > 0 ? '+' : ''}${v.toFixed(1)}`;
+  svg += `<text x="${P}" y="${cy + 14}" fill="#5c6068" font-size="10">${fmt(-mx)}</text><text x="${W - P}" y="${cy + 14}" text-anchor="end" fill="#5c6068" font-size="10">${fmt(mx)}</text>`;
+  svg += `<text x="${cx - 6}" y="${P + 4}" text-anchor="end" fill="#5c6068" font-size="10">${fmt(my)}</text><text x="${cx - 6}" y="${H - P}" text-anchor="end" fill="#5c6068" font-size="10">${fmt(-my)}</text>`;
+  // keep labels off the axis titles, the quadrant names and the end values
+  const placed = [[W - P - 118, cy - 17, 118, 14], [cx + 2, P - 20, 110, 14], [W - P - 76, P + 2, 76, 16], [W - P - 76, H - P - 20, 76, 16], [P, H - P - 20, 60, 16], [P, P + 2, 70, 16],
+    [P, cy + 3, 34, 14], [W - P - 34, cy + 3, 34, 14]], dots = items.map((i) => [X(i.x), Y(i.y)]);
+  for (const i of items) {
+    const pts = [...i.tail, [i.x, i.y]].map(([a, b]) => [X(a), Y(b)]), q = quadOf(i.x, i.y), c = QC[q];
+    const tip = `${i.name} (${i.t}): last 3 months ${fmt(i.x)} points vs the S&P 500, last month ${fmt(i.y)}. ${q}.`;
+    svg += `<g><title>${esc(tip)}</title>`;
+    if (pts.length > 1) svg += `<polyline points="${pts.map((p) => p.join(',')).join(' ')}" fill="none" stroke="${c}" stroke-opacity=".45" stroke-width="1.5"/>`;
+    svg += pts.slice(0, -1).map(([a, b], k) => `<circle cx="${a}" cy="${b}" r="${1.5 + k * 0.5}" fill="${c}" opacity="${0.3 + k * 0.12}"/>`).join('');
+    const [hx, hy] = pts[pts.length - 1];
+    svg += `<circle cx="${hx}" cy="${hy}" r="5.5" fill="${c}" stroke="#08090a" stroke-width="2"/>`;
+    // label: first free spot around the dot
+    const label = SHORT[i.name] || i.name.replace(/ factor$/, ''), w = label.length * 6.4 + 4, h = 13;
+    let best = null;
+    for (const dy of [0, -14, 14, -28, 28]) for (const side of [1, -1]) {
+      const lx = side > 0 ? hx + 9 : hx - 9 - w, ly = hy - h / 2 + dy;
+      if (lx < P || lx + w > W - P + 30 || ly < 4 || ly + h > H - 4) continue;
+      const hit = placed.some((b) => lx < b[0] + b[2] && lx + w > b[0] && ly < b[1] + b[3] && ly + h > b[1]) || dots.some(([a, b]) => a > lx - 4 && a < lx + w + 4 && b > ly - 4 && b < ly + h + 4);
+      if (!hit) { best = [lx, ly, w, h]; break; }
+    }
+    best = best || [hx + 9, hy - h / 2, w, h]; placed.push(best);
+    const ly = best[1] + h / 2;
+    if (Math.abs(ly - hy) > 8) svg += `<line x1="${hx}" y1="${hy}" x2="${best[0] > hx ? best[0] : best[0] + best[2]}" y2="${ly}" stroke="rgba(255,255,255,.25)"/>`;
+    svg += `<text x="${best[0] + 2}" y="${best[1] + 10}" fill="#d6d8dc" font-size="11">${esc(label)}</text></g>`;
+  }
+  return `<div class="scrollx"><svg class="rot" viewBox="0 0 ${W} ${H}" role="img" aria-label="Sector rotation graph">${svg}</svg></div>
+    <div class="dim small">Big dot: the last close. Small dots and line: where it stood 1, 2, 3 and 4 weeks ago. Moving up and to the right means it is gaining on the S&amp;P 500. Point at a dot for the numbers.</div>`;
 }
 
 function curveChart(curve) {

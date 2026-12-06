@@ -9,6 +9,35 @@ const AUTO = { '1D': '5m', '5D': '15m', '1M': '1h', '3M': '1D', '6M': '1D', YTD:
 const IVL = ['5m', '15m', '1h', '4h', '1D', '1W'];
 const MIN = { '5m': 5, '15m': 15, '1h': 60, '4h': 240 };
 const UP = '#4cc38a', DN = '#f0616d';
+const EVC = { E: '#8b93ff', B: UP, S: DN, C: '#f2c94c' };
+const EVN = { E: 'earnings day', B: 'insider buy', S: 'insider sale (not pre-planned)', C: 'Congress trade' };
+
+// put each event on the bar it belongs to: the same or next trading day (daily), the week that holds it (weekly)
+function snapEvents(evs, data, weekly) {
+  const times = data.map((x) => x.time), n = times.length, out = new Map();
+  if (!n || typeof times[0] !== 'string') return out;
+  const lb = (v) => { let lo = 0, hi = n; while (lo < hi) { const m = (lo + hi) >> 1; if (times[m] < v) lo = m + 1; else hi = m; } return lo; };
+  const lastPlus = new Date(Date.parse(times[n - 1] + 'T00:00:00Z') + (weekly ? 6 : 0) * 86400000).toISOString().slice(0, 10);
+  for (const e of evs) {
+    if (!e.date || e.date < times[0] || e.date > lastPlus) continue;
+    let i = lb(e.date); if (weekly && (i >= n || times[i] !== e.date)) i -= 1; if (i < 0 || i >= n) continue;
+    const time = times[i]; if (!out.has(time)) out.set(time, []); out.get(time).push(e);
+  }
+  return out;
+}
+function markersFor(snapped) {
+  const m = [];
+  for (const [time, list] of snapped) {
+    const seen = new Set();
+    for (const e of list) {
+      const key = e.k + (e.k === 'C' ? e.dir : ''); if (seen.has(key)) continue; seen.add(key);
+      const below = e.k === 'B' || (e.k === 'C' && e.dir === 'b');
+      m.push({ time, position: below ? 'belowBar' : 'aboveBar', color: EVC[e.k], text: e.k,
+        shape: e.k === 'E' ? 'circle' : e.k === 'C' ? 'square' : below ? 'arrowUp' : 'arrowDown', size: e.k === 'E' ? 1 : 0.8 });
+    }
+  }
+  return m.sort((a, b) => (a.time < b.time ? -1 : a.time > b.time ? 1 : 0));
+}
 
 const intraCache = {};
 async function intraday(t) {
@@ -91,26 +120,27 @@ const opts = (el, intra) => ({
   handleScale: { axisPressedMouseMove: false }, localization: { priceFormatter: (p) => num(p) },
 });
 
-export async function priceChart(host, t, { height = 400, defRange = '6M' } = {}) {
+export async function priceChart(host, t, { height = 400, defRange = '6M', events = null } = {}) {
   const pref = JSON.parse(localStorage.getItem('tt.chart') || '{}');
-  const st = { range: pref.range || defRange, ivl: 'auto', type: pref.type || 'line', cmp: false, ma: pref.ma ?? true };
+  const st = { range: pref.range || defRange, ivl: 'auto', type: pref.type || 'line', cmp: false, ma: pref.ma ?? true, ev: pref.ev ?? true };
+  let evList = null;
   host.innerHTML = `<div class="pc">
     <div class="pc-bar"><div class="seg2" data-g="range">${RANGES.map(([k]) => `<button data-v="${k}">${k}</button>`).join('')}</div>
       <div class="pc-right"><select data-g="ivl" title="Candle / point size"><option value="auto">Auto</option>${IVL.map((k) => `<option value="${k}">${k}</option>`).join('')}</select>
       <div class="seg2" data-g="type"><button data-v="line">Line</button><button data-v="candle">Candles</button></div>
-      <button class="tgl" data-g="cmp" title="Compare with the S&P 500 in %">vs S&P</button><button class="tgl" data-g="ma" title="20 / 50 / 200 day averages">Averages</button></div></div>
+      <button class="tgl" data-g="cmp" title="Compare with the S&P 500 in %">vs S&P</button><button class="tgl" data-g="ma" title="20 / 50 / 200 day averages">Averages</button>${events ? '<button class="tgl" data-g="ev" title="Marks on the chart: E earnings day, B insider buy, S insider sale (not pre-planned), C Congress trade">Events</button>' : ''}</div></div>
     <div class="pc-legend"></div><div class="pc-canvas" style="height:${height}px"></div><div class="pc-note dim small"></div></div>`;
   const canvas = host.querySelector('.pc-canvas'), legend = host.querySelector('.pc-legend'), note = host.querySelector('.pc-note');
   let chart = null, ro = null;
   const sync = () => {
     host.querySelectorAll('[data-g="range"] button').forEach((b) => b.classList.toggle('on', b.dataset.v === st.range));
     host.querySelectorAll('[data-g="type"] button').forEach((b) => b.classList.toggle('on', b.dataset.v === st.type));
-    host.querySelector('[data-g="cmp"]').classList.toggle('on', st.cmp); host.querySelector('[data-g="ma"]').classList.toggle('on', st.ma);
+    host.querySelector('[data-g="cmp"]').classList.toggle('on', st.cmp); host.querySelector('[data-g="ma"]').classList.toggle('on', st.ma); host.querySelector('[data-g="ev"]')?.classList.toggle('on', st.ev);
     host.querySelector('[data-g="ivl"]').value = st.ivl;
   };
   const draw = async () => {
     sync();
-    localStorage.setItem('tt.chart', JSON.stringify({ range: st.range, type: st.type, ma: st.ma }));
+    localStorage.setItem('tt.chart', JSON.stringify({ range: st.range, type: st.type, ma: st.ma, ev: st.ev }));
     chart?.remove(); ro?.disconnect(); chart = null;
     const LC = window.LightweightCharts; if (!LC) { canvas.innerHTML = '<div class="dim pad">Chart library missing</div>'; return; }
     const ivl = st.ivl === 'auto' ? AUTO[st.range] : st.ivl;
@@ -165,6 +195,14 @@ export async function priceChart(host, t, { height = 400, defRange = '6M' } = {}
         chart.priceScale('right').applyOptions({ mode: 2 });
       } catch { /* no SPY data */ }
     }
+    let evAt = new Map(), evNote = '';
+    if (events && st.ev && !intra) {
+      if (!evList) { try { evList = await events(); } catch { evList = []; } }
+      evAt = snapEvents(evList, data, ivl === '1W');
+      const mk = markersFor(evAt); if (mk.length) main.setMarkers(mk);
+      const kinds = [...new Set([...evAt.values()].flat().map((e) => e.k))];
+      if (kinds.length) evNote = ' · marks: ' + ['E', 'B', 'S', 'C'].filter((k) => kinds.includes(k)).map((k) => `${k} ${EVN[k]}`).join(', ');
+    }
     chart.timeScale().fitContent();
     const byTime = new Map(data.map((x) => [typeof x.time === 'object' ? JSON.stringify(x.time) : x.time, x]));
     const showLegend = (x) => {
@@ -173,16 +211,18 @@ export async function priceChart(host, t, { height = 400, defRange = '6M' } = {}
       const when = x.real ? both(x.real, { date: true }) : `<span class="dim">${esc(x.time)}</span>`;
       legend.innerHTML = `<b>${num(x.close)}</b> <span class="${ch >= 0 ? 'up' : 'dn'}">${pct(ch)}</span> <span class="dim small">${st.range}</span>
         <span class="dim small">O ${num(x.open)} H ${num(x.high)} L ${num(x.low)} · Vol ${Number(x.v || 0).toLocaleString('en-US')}</span> ${when}`;
+      const ev = evAt.get(x.time);
+      if (ev?.length) legend.innerHTML += `<div class="pc-ev">${ev.slice(0, 4).map((e) => `<span><i style="background:${EVC[e.k]}">${e.k}</i>${e.html}</span>`).join('')}${ev.length > 4 ? `<span class="dim">+${ev.length - 4} more</span>` : ''}</div>`;
     };
     showLegend(data[data.length - 1]);
     chart.subscribeCrosshairMove((p) => { showLegend(p?.time != null ? byTime.get(typeof p.time === 'object' ? JSON.stringify(p.time) : p.time) : data[data.length - 1]); });
-    note.textContent = src + ' · charts: TradingView Lightweight Charts';
+    note.textContent = src + evNote + ' · charts: TradingView Lightweight Charts';
     ro = new ResizeObserver(() => chart?.applyOptions({ width: canvas.clientWidth })); ro.observe(canvas);
   };
   host.querySelector('.pc-bar').onclick = (e) => {
     const b = e.target.closest('button'); if (!b) return;
     const g = b.closest('[data-g]')?.dataset.g || b.dataset.g;
-    if (g === 'range') { st.range = b.dataset.v; st.ivl = 'auto'; } else if (g === 'type') st.type = b.dataset.v; else if (g === 'cmp') st.cmp = !st.cmp; else if (g === 'ma') st.ma = !st.ma;
+    if (g === 'range') { st.range = b.dataset.v; st.ivl = 'auto'; } else if (g === 'type') st.type = b.dataset.v; else if (g === 'cmp') st.cmp = !st.cmp; else if (g === 'ma') st.ma = !st.ma; else if (g === 'ev') st.ev = !st.ev;
     draw();
   };
   host.querySelector('[data-g="ivl"]').onchange = (e) => {
@@ -195,4 +235,43 @@ export async function priceChart(host, t, { height = 400, defRange = '6M' } = {}
   };
   await draw();
   return { remove: () => { chart?.remove(); ro?.disconnect(); } };
+}
+
+// Market pulse: the latest session of an index fund in 5-minute steps, with VWAP and the previous session's high, low and close.
+export async function pulse(host, t, label) {
+  const LC = window.LightweightCharts; if (!LC || !host) return;
+  const rows = await intraday(t);
+  const byDay = new Map();
+  for (const r of rows) { const d = wall(new Date(r[0] * 1000), NY).ymd; if (!byDay.has(d)) byDay.set(d, []); byDay.get(d).push(r); }
+  const days = [...byDay.keys()].sort();
+  if (!days.length) { host.innerHTML = `<div class="dim small">${esc(t)}: no 5-minute bars yet</div>`; return; }
+  const cur = byDay.get(days[days.length - 1]), prev = days.length > 1 ? byDay.get(days[days.length - 2]) : null;
+  const data = aggIntra(cur, 5);
+  let pv = 0, vv = 0; const vwap = data.map((x) => { const tp = (x.high + x.low + x.close) / 3; pv += tp * (x.v || 0); vv += x.v || 0; return { time: x.time, value: vv ? pv / vv : x.close }; });
+  const last = data[data.length - 1], vw = vwap[vwap.length - 1].value;
+  const pH = prev ? Math.max(...prev.map((r) => r[2])) : null, pL = prev ? Math.min(...prev.map((r) => r[3])) : null, pC = prev ? prev[prev.length - 1][4] : null;
+  const ref = pC ?? data[0].open, ch = (last.close / ref - 1) * 100, vsV = (last.close / vw - 1) * 100;
+  const hi = Math.max(...data.map((x) => x.high)), lo = Math.min(...data.map((x) => x.low));
+  const where = pH == null ? '' : last.close > pH ? '<span class="up">above yesterday\'s high</span>' : last.close < pL ? '<span class="dn">below yesterday\'s low</span>' : 'inside yesterday\'s range';
+  const live = (Date.now() / 1000 - last.real) < 15 * 60;
+  host.innerHTML = `<div class="pulse-h"><b>${esc(label || t)}</b> <span class="mono">${num(last.close)}</span> ${pct(ch)}${pC == null ? ' <span class="dim small">since the open</span>' : ''}
+      <span class="dim small">${vsV >= 0 ? 'above' : 'below'} VWAP by ${Math.abs(vsV).toFixed(2)}%${where ? ' · ' + where : ''}</span></div>
+    <div class="pulse-c"></div>
+    <div class="dim small">${live ? 'Live, last bar' : 'Last bar'} ${both(last.real, { date: true })}</div>
+    <div class="dim small">Range ${num(lo)} to ${num(hi)}${pH != null ? `, yesterday ${num(pL)} to ${num(pH)}` : ''}</div>`;
+  const el = host.querySelector('.pulse-c');
+  const o = opts(el, true); o.height = 170; o.rightPriceScale.scaleMargins = { top: 0.1, bottom: 0.1 }; o.handleScroll = false; o.handleScale = false;
+  const chart = LC.createChart(el, o);
+  const col = ch >= 0 ? UP : DN;
+  const s = chart.addAreaSeries({ lineColor: col, topColor: col + '30', bottomColor: col + '00', lineWidth: 2, priceLineVisible: false, lastValueVisible: true, crosshairMarkerRadius: 3 });
+  s.setData(data.map((x) => ({ time: x.time, value: x.close })));
+  const v = chart.addLineSeries({ color: '#8b93ff', lineWidth: 1, lineStyle: 2, priceLineVisible: false, lastValueVisible: false, crosshairMarkerVisible: false });
+  v.setData(vwap);
+  const line = (price, color, title) => price != null && s.createPriceLine({ price, color, lineStyle: 3, lineWidth: 1, axisLabelVisible: false, title });
+  line(pH, 'rgba(76,195,138,.55)', 'prev high'); line(pL, 'rgba(240,97,109,.55)', 'prev low'); line(pC, 'rgba(255,255,255,.3)', 'prev close');
+  // keep yesterday's high and low on screen even if today never reached them
+  if (pH != null) { const pad = chart.addLineSeries({ color: 'rgba(0,0,0,0)', lineWidth: 1, priceLineVisible: false, lastValueVisible: false, crosshairMarkerVisible: false });
+    pad.setData([{ time: data[0].time, value: pH }, { time: last.time, value: pL }]); }
+  chart.timeScale().fitContent();
+  const ro = new ResizeObserver(() => chart.applyOptions({ width: el.clientWidth })); ro.observe(el);
 }

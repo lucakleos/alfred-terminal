@@ -283,6 +283,28 @@ export function calItem(e) {
   </article>`;
 }
 
+// two trading weeks at a glance: one box per weekday, the busiest boxes brighter, click a day to jump to it
+function weekStrip(ev) {
+  const tdy = todayNY(), d0 = new Date(tdy + 'T12:00:00Z'), wd = d0.getUTCDay();
+  const mon = addDays(tdy, wd === 0 ? 1 : wd === 6 ? 2 : 1 - wd);
+  const days = []; for (let w = 0; w < 2; w++) for (let k = 0; k < 5; k++) days.push(addDays(mon, w * 7 + k));
+  const short = (e) => (e.kind === 'earnings' && e.tickers?.length ? `${e.tickers.join(', ')} earnings`
+    : e.title.replace(/\s*\(.*?\)\s*/g, ' ').replace(/^(US|U\.S\.)\s+/, '').trim());
+  const rank = (e) => (e.impact === 'high' ? 0 : e.kind === 'earnings' ? 1 : e.impact === 'med' ? 2 : 3);
+  const cells = days.map((d) => {
+    const list = ev.filter((e) => e.date === d).sort((a, b) => rank(a) - rank(b) || (a.ts || 0) - (b.ts || 0));
+    const hiN = list.filter((e) => e.impact === 'high').length, closed = list.some((e) => e.kind === 'market' && /closed|holiday/i.test(e.title));
+    const dt = new Date(d + 'T12:00:00Z');
+    const head = `${dt.toLocaleDateString('en-GB', { weekday: 'short', timeZone: 'UTC' })} ${dt.getUTCDate()} ${MON[dt.getUTCMonth()]}`;
+    const seen = new Set(), uniq = list.filter((e) => { const k = short(e).toLowerCase(); if (seen.has(k)) return false; seen.add(k); return true; });
+    const items = uniq.slice(0, 4).map((e) => `<span class="wk-i ${(KIND[e.kind] || [])[1] || ''}${e.impact === 'high' ? ' hi' : ''}" title="${esc(e.title)}">${esc(short(e))}</span>`).join('');
+    return `<button class="wk-d${d < tdy ? ' past' : ''}${d === tdy ? ' now' : ''}${closed ? ' closed' : ''}" data-day="${d}" style="--heat:${Math.min(hiN, 3) / 3}">
+      <span class="wk-h"><b>${head}</b></span>
+      ${items || '<span class="dim small">quiet</span>'}${uniq.length > 4 ? `<span class="dim small">+${uniq.length - 4} more</span>` : ''}</button>`;
+  });
+  return `<div class="wk"><span class="dim small">${wd === 0 || wd === 6 ? 'Coming week' : 'This week'}</span><div class="wk-row">${cells.slice(0, 5).join('')}</div><span class="dim small">The week after</span><div class="wk-row">${cells.slice(5).join('')}</div></div>`;
+}
+
 export async function comingPage(el) {
   const cal = await lazy('calendar', 'calendar.json').catch(() => null);
   if (!cal) { el.innerHTML = '<h2>What\'s coming</h2><p class="dim">The calendar is built by the robots on their next run. Check back in a few minutes.</p>'; return; }
@@ -301,13 +323,14 @@ export async function comingPage(el) {
       if (e.date !== cur) {
         cur = e.date;
         const n = list.filter((x) => x.date === cur);
-        html += `<div class="ev-day"><span>${dayHead(cur)}</span><span class="dim small">${n.length} event${n.length > 1 ? 's' : ''}${n.filter((x) => x.impact === 'high').length ? ` · ${n.filter((x) => x.impact === 'high').length} high impact` : ''}</span></div>`;
+        html += `<div class="ev-day" id="day-${cur}"><span>${dayHead(cur)}</span><span class="dim small">${n.length} event${n.length > 1 ? 's' : ''}${n.filter((x) => x.impact === 'high').length ? ` · ${n.filter((x) => x.impact === 'high').length} high impact` : ''}</span></div>`;
       }
       html += calItem(e);
     }
     el.innerHTML = `<h2>What's coming ${help('Everything scheduled or likely in the next weeks: economic data, Fed events, earnings of your stocks, dividends, options expiry, holidays and clock changes, plus events that might happen with a measured chance.')}</h2>
       <p class="lede">What is fixed, what is likely and what might happen, with the estimate, the previous number and what usually happens to prices on such days.</p>
       ${next ? `<div class="ev-next"><span class="dim small">Next big event</span><b>${esc(next.title)}</b><span>${dayHead(next.date)} · ${nc.ny} New York · ${nc.es} Spain</span><span class="cd">${until(next.ts * 1000)}</span></div>` : ''}
+      <section class="card tight"><h3>Two weeks at a glance ${help('One box per trading day. Brighter boxes have more high-impact events (bold). Click a day to jump to its details below.')}</h3>${weekStrip(ev)}</section>
       <div class="ev-legend2">${Object.values(CERT).map(([l, c2, t]) => `<span><span class="cb ${c2}">${l}</span> <span class="dim small">${t}</span></span>`).join('')}</div>
       <div class="ev-bar">
         <div class="seg2">${C_RANGE.map(([k, l]) => chip('r', k, l, cq.range)).join('')}</div>
@@ -318,6 +341,11 @@ export async function comingPage(el) {
       <div class="ev-count dim small">${list.length} events · ${esc(cal.baseNote || '')} · updated ${ago(Date.parse(cal.generated))}</div>
       <div class="ev-list">${html || '<div class="dim pad">Nothing in this window. Try a longer range or fewer filters.</div>'}</div>`;
     el.querySelectorAll('[data-r]').forEach((b) => (b.onclick = () => { cq.range = b.dataset.r; draw(); }));
+    el.querySelectorAll('.wk-d').forEach((b) => (b.onclick = () => {
+      const go = () => el.querySelector(`#day-${b.dataset.day}`)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      if (!el.querySelector(`#day-${b.dataset.day}`)) { cq.range = '2w'; cq.kind = 'all'; cq.high = false; cq.q = ''; draw(); }
+      setTimeout(go, 30);
+    }));
     el.querySelectorAll('[data-k]').forEach((b) => (b.onclick = () => { cq.kind = b.dataset.k; draw(); }));
     el.querySelector('#c-hi').onchange = (e) => { cq.high = e.target.checked; draw(); };
     el.querySelector('#c-q').onchange = (e) => { cq.q = e.target.value; draw(); };

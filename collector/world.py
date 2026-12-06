@@ -79,6 +79,18 @@ def _perf(rows):
             "spark": [round(x, 4) for x in c[-130:][::2]]}
 
 
+def _rrg(rows, spy, back=(20, 15, 10, 5, 0)):
+    """[[3-month, 1-month] return minus SPY's, in points] at 20, 15, 10, 5 and 0 sessions ago, on the days both traded."""
+    if not rows or not spy:
+        return None
+    pairs = [(r[4], spy[r[0]]) for r in rows if r[0] in spy and r[4] and spy[r[0]]]
+    if len(pairs) < 63 + max(back) + 1:
+        return None
+    a, b, n = [p[0] for p in pairs], [p[1] for p in pairs], len(pairs)
+    rs = lambda k, w: round((a[k] / a[k - w] - b[k] / b[k - w]) * 100, 2)
+    return [[rs(n - 1 - k, 63), rs(n - 1 - k, 21)] for k in back]
+
+
 def fred(sid, start_years=6):
     j = get("https://api.stlouisfed.org/fred/series/observations",
             params={"series_id": sid, "api_key": FRED_KEY, "file_type": "json",
@@ -142,10 +154,12 @@ def run():
                                                    "note": "World Bank (latest reported years)" if wb_used else "IMF World Economic Outlook (latest years are IMF forecasts)"})
     # ---- cross-asset, sectors, factors
     markets = {"generated": iso(), "cross": [], "sectors": []}
+    hist_rows = {}
     for lst, key in ((CROSS, "cross"), (SECTOR_ETF, "sectors")):
         for sym, label in lst:
             try:
-                pf = _perf(yahoo_daily(sym))
+                hist_rows[sym] = yahoo_daily(sym)
+                pf = _perf(hist_rows[sym])
                 if pf:
                     markets[key].append({"t": sym, "name": label, **pf})
                     continue
@@ -171,8 +185,19 @@ def run():
                     errors[f"y_{sym}"] += f" / proxy: {str(e)[:60]}"
     # relative-rotation style numbers for sectors: strength vs S&P and its momentum
     spx = next((x for x in markets["cross"] if x["t"] == "^GSPC"), None)
+    try:   # same source and same days for both sides: each ETF vs SPY, plus where it stood 1-4 weeks ago (the graph's tail)
+        spy = {r[0]: r[4] for r in (yahoo_daily("SPY") or [])}
+    except Exception as e:
+        spy, errors["rrg_spy"] = {}, str(e)[:80]
+    for s in markets["sectors"] + [x for x in markets["cross"] if x["t"] == "RSP"]:
+        tr = _rrg(hist_rows.get(s["t"]), spy)
+        if tr:
+            s["rsVsSpx3m"], s["rsVsSpx1m"] = tr[-1]
+            s["trail"] = tr[:-1]
+            s["quadrant"] = ("Leading" if s["rsVsSpx3m"] >= 0 and s["rsVsSpx1m"] >= 0 else "Weakening" if s["rsVsSpx3m"] >= 0
+                             else "Improving" if s["rsVsSpx1m"] >= 0 else "Lagging")
     if spx:
-        for s in markets["sectors"]:
+        for s in [x for x in markets["sectors"] if "trail" not in x]:
             s["rsVsSpx1m"] = round((s["m1"] or 0) - (spx["m1"] or 0), 2)
             s["rsVsSpx3m"] = round((s["m3"] or 0) - (spx["m3"] or 0), 2)
             s["quadrant"] = ("Leading" if s["rsVsSpx3m"] >= 0 and s["rsVsSpx1m"] >= 0 else "Weakening" if s["rsVsSpx3m"] >= 0

@@ -5,6 +5,7 @@ import * as CO from './company.js';
 import { comingUpCard, companyTimeline, latestRows } from './timeline.js';
 import { worldStrip } from './world.js';
 import { outlookStrip } from './outlook.js';
+import { pulse } from './pchart.js';
 import { bars as barSpark, big, entity, esc, help, meter, niceName, num, pct, person, rvolCell, sevDot, spark, table, tabs, tk, trendBar } from './ui.js';
 
 let liveHook = null;
@@ -47,6 +48,8 @@ export async function home(el) {
       <div><span class="dim">Unusual volume</span><b>${(v.unusualVolume || []).map((t) => tk(t)).join(' ') || '–'}</b></div>
       <div><span class="dim">Events today</span><b>${(v.eventsToday || []).map((e) => esc(e.name)).join(', ') || 'none'}</b></div>
     </div></div>
+  ${card(`Market pulse ${help('The latest session of the three index funds in 5-minute steps (New York time). Dashed purple line: VWAP, the average price paid today weighted by volume; many intraday traders treat it as fair value, so price above it means buyers are in control. Dotted lines: yesterday\'s high (green), low (red) and close (grey). Breaking yesterday\'s high or low is a common intraday trigger. Bars come from the robots every hour during the session, or live when the price feed is on.')}`,
+    '<div class="pulse3"><div id="pl-SPY"></div><div id="pl-QQQ"></div><div id="pl-IWM"></div></div>', 'tight')}
   <div class="groups">${(v.groups || []).map((g) => `<a href="#/heat" class="gtile ${g.chg > 0 ? 'up' : 'dn'}"><span>${esc(g.label)}</span><b>${pct(g.chg)}</b><span class="dim small">trend ${g.trend}</span></a>`).join('')}</div>
   <div class="cols2" style="align-items:start">
     <div>${card(`Opportunity board ${help('Ranked by how much is happening (trend strength, volume, gaps, catalysts, insider buys, news). It tells you where to look; you pick entries from the candles.')}`,
@@ -65,6 +68,7 @@ export async function home(el) {
     </div>
   </div>
   ${await reportTeaser()}`;
+  for (const [t, l] of [['SPY', 'S&P 500 (SPY)'], ['QQQ', 'Nasdaq 100 (QQQ)'], ['IWM', 'Small caps (IWM)']]) pulse(el.querySelector('#pl-' + t), t, l).catch(() => {});
   liveHook = null;
 }
 

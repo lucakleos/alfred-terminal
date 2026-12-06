@@ -68,7 +68,12 @@ def price_factors(bars, spy):
         "ret60": _r((last / c[-61] - 1) * 100) if len(c) > 61 else None,
         "hi52": _r(hi52), "lo52": _r(lo52), "fromHi52": _r((last / hi52 - 1) * 100), "fromLo52": _r((last / lo52 - 1) * 100),
         "vol20": _r(rets[-20:].std() * math.sqrt(252) * 100, 1),
+        "spark": [_r(x) for x in c[-22:]],   # last month of closes, for the watchlist sparkline
     }
+    # last 20 sessions: [date, volume vs the 20 sessions before it, % change], for the volume streaks grid
+    if len(v) >= 42:
+        f["volDays"] = [[bars[i][0], _r(v[i] / v[i - 20:i].mean()) if v[i - 20:i].mean() else None, _r((c[i] / c[i - 1] - 1) * 100)]
+                        for i in range(len(v) - 20, len(v))]
     # volume: trend, buying vs selling pressure (up-day vs down-day volume), on-balance volume direction
     up = c[1:] > c[:-1]
     vv = v[1:]
