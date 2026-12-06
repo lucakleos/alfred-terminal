@@ -376,20 +376,70 @@ def adcom(errors, names):
                     it["text"] = (a.group(1) if a else body[:1600])
                 except Exception as e:
                     errors["adcom_page"] = str(e)[:80]
+        except Exception as e:
+            errors["adcom_fda"] = str(e)[:100]
+        # fda.gov often blocks robots: the same meetings are announced in the Federal Register (official, free JSON API)
+        try:
+            items += fedreg_adcom(errors, st.get("items") or [])
+        except Exception as e:
+            errors["adcom_fedreg"] = str(e)[:100]
+        if items:
             st = {"at": time.time(), "items": items}
             cache_put("sig_adcom", st)
-        except Exception as e:
-            errors["adcom"] = str(e)[:100]
+        else:
+            errors["adcom"] = "no source answered"
             items = st.get("items") or []
-    cats = []
+    cats, seen = [], set()
     for it in items:
         low = (it.get("text") or "").lower() + " " + it["title"].lower()
         for t, nm in names.items():
-            if nm and len(nm) >= 6 and re.search(r"\b" + re.escape(nm) + r"\b", low):
+            if nm and len(nm) >= 6 and re.search(r"\b" + re.escape(nm) + r"\b", low) and (t, it["date"]) not in seen:
+                seen.add((t, it["date"]))
                 sent = _sentence(it.get("text") or it["title"], re.escape(nm.split()[0]))
                 cats.append({"t": t, "co": nm.title(), "kind": "adcom", "date": it["date"], "approx": False, "label": it["date"],
-                             "title": "FDA expert panel (advisory committee) meeting", "text": sent, "source": {"name": "FDA advisory committee calendar", "url": it["url"]}})
+                             "title": "FDA expert panel (advisory committee) meeting", "text": sent,
+                             "source": {"name": it.get("src") or "FDA advisory committee calendar", "url": it["url"]}})
     return cats, {"meetings": len(items)}
+
+
+def fedreg_adcom(errors, old_items, budget=16):
+    """FDA advisory committee meeting notices from the Federal Register API. The meeting date is in the 'dates' field,
+    the agenda (drug, company) in the notice text."""
+    since = (today() - dt.timedelta(days=150)).isoformat()
+    js = get("https://www.federalregister.gov/api/v1/documents.json", params=[
+        ("conditions[agencies][]", "food-and-drug-administration"), ("conditions[type][]", "NOTICE"),
+        ("conditions[term]", '"advisory committee" "notice of meeting"'), ("conditions[publication_date][gte]", since),
+        ("per_page", "100"), ("order", "newest"),
+        ("fields[]", "title"), ("fields[]", "html_url"), ("fields[]", "raw_text_url"), ("fields[]", "dates"),
+        ("fields[]", "abstract"), ("fields[]", "publication_date")], host_gap=0.5, tries=2)
+    out, n = [], 0
+    for d in js.get("results") or []:
+        if "advisory committee" not in (d.get("title") or "").lower():
+            continue
+        dm = DATE_RX.search(d.get("dates") or "") or DATE_RX.search(d.get("abstract") or "")
+        if not dm:
+            continue
+        try:
+            when = dt.date(int(dm[3]), MON[dm[1][:3].lower()], int(dm[2]))
+        except Exception:
+            continue
+        if when < today() - dt.timedelta(days=120):
+            continue
+        it = {"date": when.isoformat(), "title": (d.get("title") or "")[:200], "url": d.get("html_url") or "", "src": "Federal Register (FDA notice)",
+              "text": d.get("abstract") or ""}
+        old = next((o for o in old_items if o.get("url") == it["url"] and o.get("full")), None)
+        if old:
+            it["text"], it["full"] = old["text"], True
+        elif d.get("raw_text_url") and n < budget:
+            n += 1
+            try:
+                body = re.sub(r"\s+", " ", get(d["raw_text_url"], as_json=False, host_gap=0.5, tries=2))
+                a = re.search(r"Agenda[:.\s](.{0,1800})", body)
+                it["text"], it["full"] = (a.group(1) if a else body[:1800]), True
+            except Exception as e:
+                errors["adcom_text"] = str(e)[:80]
+        out.append(it)
+    return out
 
 
 def trials(errors, health, names, budget=18):
