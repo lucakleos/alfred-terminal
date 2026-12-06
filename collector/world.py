@@ -47,6 +47,10 @@ CROSS = [("^GSPC", "S&P 500"), ("^NDX", "Nasdaq 100"), ("^RUT", "Russell 2000"),
          ("NG=F", "Natural gas"), ("HG=F", "Copper"), ("BTC-USD", "Bitcoin"), ("ETH-USD", "Ether"), ("TLT", "20y+ Treasuries ETF"),
          ("HYG", "High-yield bond ETF"), ("^STOXX50E", "Euro Stoxx 50"), ("^IBEX", "IBEX 35"), ("^N225", "Nikkei 225"),
          ("^HSI", "Hang Seng"), ("^FTSE", "FTSE 100"), ("^GDAXI", "DAX")]
+# ETFs that track things Nasdaq doesn't serve (used only if the real series can't be fetched)
+PROXY = {"^GSPC": "SPY", "^NDX": "QQQ", "^RUT": "IWM", "^DJI": "DIA", "DX-Y.NYB": "UUP", "EURUSD=X": "FXE", "USDJPY=X": "FXY",
+         "GC=F": "GLD", "SI=F": "SLV", "CL=F": "USO", "NG=F": "UNG", "HG=F": "CPER", "BTC-USD": "IBIT", "ETH-USD": "ETHA",
+         "^STOXX50E": "FEZ", "^IBEX": "EWP", "^N225": "EWJ", "^HSI": "EWH", "^FTSE": "EWU", "^GDAXI": "EWG", "^TNX": "IEF"}
 SECTOR_ETF = [("XLK", "Technology"), ("XLC", "Communication"), ("XLY", "Consumer discretionary"), ("XLP", "Consumer staples"),
               ("XLF", "Financials"), ("XLV", "Health care"), ("XLI", "Industrials"), ("XLE", "Energy"), ("XLB", "Materials"),
               ("XLU", "Utilities"), ("XLRE", "Real estate"), ("SMH", "Semiconductors"), ("IGV", "Software"), ("XBI", "Biotech"),
@@ -141,8 +145,17 @@ def run():
                 pf = _perf(yahoo_daily(sym))
                 if pf:
                     markets[key].append({"t": sym, "name": label, **pf})
+                    continue
             except Exception as e:
                 errors[f"y_{sym}"] = str(e)[:80]
+            if sym in PROXY:  # index/future/FX blocked: use the ETF that tracks it
+                try:
+                    pf = _perf(yahoo_daily(PROXY[sym]))
+                    if pf:
+                        markets[key].append({"t": sym, "name": f"{label} (via {PROXY[sym]} ETF)", "proxy": PROXY[sym], **pf})
+                        errors.pop(f"y_{sym}", None)
+                except Exception as e:
+                    errors[f"y_{sym}"] += f" / proxy: {str(e)[:60]}"
     # relative-rotation style numbers for sectors: strength vs S&P and its momentum
     spx = next((x for x in markets["cross"] if x["t"] == "^GSPC"), None)
     if spx:

@@ -26,12 +26,19 @@ def daily(sym):
 NASDAQ_CLASS = {"SPY": "etf", "QQQ": "etf", "IWM": "etf", "RSP": "etf", "TLT": "etf", "HYG": "etf"}
 
 
+NASDAQ_INDEX = {"^GSPC": "SPX", "^NDX": "NDX", "^RUT": "RUT", "^DJI": "INDU", "^VIX": "VIX", "^VIX9D": "VIX9D", "^VIX3M": "VIX3M"}
+
+
 def nasdaq_daily(sym):
-    if "^" in sym or "=" in sym or sym.endswith("-USD"):
+    if sym in NASDAQ_INDEX:
+        classes, code = ["index"], NASDAQ_INDEX[sym]
+    elif "^" in sym or "=" in sym or sym.endswith("-USD"):
         raise RuntimeError("nasdaq: not a stock")
+    else:
+        classes, code = ([NASDAQ_CLASS[sym]] if sym in NASDAQ_CLASS else ["stocks", "etf"]), sym.replace("-", ".")
     end = dt.date.today()
-    for cls in ([NASDAQ_CLASS[sym]] if sym in NASDAQ_CLASS else ["stocks", "etf"]):
-        j = get(f"https://api.nasdaq.com/api/quote/{sym.replace('-', '.')}/historical",
+    for cls in classes:
+        j = get(f"https://api.nasdaq.com/api/quote/{code}/historical",
                 params={"assetclass": cls, "fromdate": (end - dt.timedelta(days=1850)).isoformat(), "todate": end.isoformat(), "limit": 9999},
                 headers={"User-Agent": BROWSER_UA, "Accept": "application/json", "Origin": "https://www.nasdaq.com",
                          "Referer": "https://www.nasdaq.com/"}, host_gap=0.6, tries=2)
