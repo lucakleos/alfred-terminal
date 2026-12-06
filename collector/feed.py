@@ -53,7 +53,7 @@ OFFICIAL_PUB = {"business wire", "businesswire", "pr newswire", "prnewswire", "g
 MAJOR_PUB = {"reuters", "bloomberg", "bloomberg.com", "associated press", "ap news", "ap", "the wall street journal", "wsj", "wall street journal",
              "financial times", "ft", "cnbc", "barron's", "barrons", "marketwatch", "the new york times", "new york times", "axios", "politico",
              "the washington post", "washington post", "dow jones", "fortune", "the economist", "cnn", "cnn business", "bbc", "the information",
-             "nikkei asia", "semafor", "fox business", "yahoo finance", "business insider", "the guardian", "los angeles times", "fierce biotech",
+             "nikkei asia", "semafor", "fox business", "business insider", "the guardian", "los angeles times", "fierce biotech",
              "fiercebiotech", "stat", "stat news", "endpoints news", "the verge", "techcrunch", "defense news", "breaking defense", "spacenews",
              "american banker", "s&p global", "investing.com"}
 ANALYSIS_PUB = {"the motley fool", "motley fool", "seeking alpha", "seekingalpha", "zacks", "zacks investment research", "benzinga", "investorplace",
@@ -61,6 +61,10 @@ ANALYSIS_PUB = {"the motley fool", "motley fool", "seeking alpha", "seekingalpha
                 "marketbeat", "nasdaq", "thestreet", "forbes", "kiplinger", "investor's business daily", "investopedia", "barchart", "rttnews",
                 "the globe and mail", "finbold", "quiver quantitative", "stocktwits", "investors business daily", "gobankingrates", "msn",
                 "invezz", "ainvest", "stock titan", "benzinga india", "proactive investors", "247wallst", "the street", "trefis", "validea"}
+# sites that mostly republish other outlets' stories or user posts: the original writer is not clear
+AGGREGATOR_PUB = {"yahoo finance", "yahoo! finance canada", "yahoo finance uk", "yahoo finance australia", "yahoo finance singapore", "yahoo", "msn",
+                  "tradingview", "moomoo", "biggo finance", "pluang", "tikr.com", "ad hoc news", "tradingkey", "marketscreener", "finviz",
+                  "investing.com india", "head topics", "newsbreak", "ground news", "shattered.io", "crypto briefing", "inkl", "flipboard"}
 RUMOR = re.compile(r"\b(reportedly|people familiar|familiar with the matter|sources (?:say|said|tell)|according to (?:people|sources|a person)|"
                    r"in talks|in advanced talks|weighs|weighing|considering|considers|explores|exploring|said to (?:be|consider|plan)|rumou?r|"
                    r"could announce|is said to|mulls|mulling)\b", re.I)
@@ -90,9 +94,10 @@ def _norm_pub(p):
 def trust(pub, title, via=None):
     """-> (level, why, tier). Levels: official, reliable, unconfirmed, opinion, unverified."""
     p = _norm_pub(pub)
-    tier = "official" if p in OFFICIAL_PUB else "major" if p in MAJOR_PUB else "analysis" if p in ANALYSIS_PUB else "unknown"
-    if tier == "unknown" and p in ("yahoo",):
-        tier = "unknown"
+    if LAWFIRM.search(title or ""):
+        return "unverified", "Advert from a law firm looking for clients for a lawsuit. It means a lawsuit exists or is being prepared, not that the claims are proven.", "aggregator"
+    tier = ("official" if p in OFFICIAL_PUB else "major" if p in MAJOR_PUB else "analysis" if p in ANALYSIS_PUB
+            else "aggregator" if p in AGGREGATOR_PUB else "unknown")
     if RUMOR.search(title or ""):
         return "unconfirmed", "Relies on unnamed sources or describes plans that are not decided yet. Not confirmed by the company.", tier
     if tier == "official":
@@ -105,9 +110,15 @@ def trust(pub, title, via=None):
         return "opinion", f"{pub} mainly publishes analysis and commentary for investors.", tier
     if p == "yahoo":
         return "unverified", "Came through Yahoo Finance's feed without the original publisher's name. Check before acting on it.", tier
+    if tier == "aggregator":
+        return "unverified", f"{pub} mostly republishes stories from other sites, so the original writer is not clear. Check before acting on it.", tier
     return "unverified", f"Smaller or unknown publisher ({pub or 'not given'}). Check before acting on it.", tier
 
 
+LAWFIRM = re.compile(r"\b(law firm|class action (lawsuit )?(filed|deadline|reminder)|filing of a (securities )?class action|investors? (who|that) (lost|suffered)|shareholder alert|investor alert|deadline alert|lead plaintiff|"
+                     r"rosen law|pomerantz|levi & korsinsky|bragar|faruqi|glancy|bronstein|kessler topaz|schall law|gross law|frank r\. cruz|"
+                     r"robbins geller|kirby mcinerney|portnoy|block & leviton|johnson fistel|halper sadeh|bernstein liebhard|hagens berman|"
+                     r"securities fraud (lawsuit|investigation)|encourages .* investors|reminds .* investors)\b", re.I)
 TRUST_RANK = {"official": 5, "reliable": 4, "unconfirmed": 2, "unverified": 1, "opinion": 0}
 
 
@@ -267,12 +278,56 @@ ECON = [  # regex on the event name -> key, FRED release for history, impact, pl
 ]
 
 
+# sub-lines and minor weekly numbers: shown only in the official calendars, not here (too much noise)
+MINOR = re.compile(r"index, ?n\.?s\.?a|cpi index|cpi, n\.s\.a|index, s\.a|interest rate projection|\bu6\b|ism .*(employment|prices|new orders|business activity|"
+                   r"inventories|deliveries|backlog|export|import)|michigan (current|consumer expectations|5-year)|gdpnow|redbook|\bmba\b|mortgage|"
+                   r"\beia\b|api weekly|cushing|distillate|gasoline|heating oil|refinery|bill auction|crude oil imports|employment trends|ipsos|"
+                   r"\bnfib\b|consumer credit|wholesale|^exports|^imports|productivity|unit labor|business inventories|leading index|"
+                   r"treasury (budget|statement)|tic |capacity utilization|import price|export price|construction spending|factory orders|"
+                   r"baker hughes|rig count|cftc|money supply|fed's balance|reserve balances|4-week|8-week|17-week|52-week|7-year note|5-year tips|"
+                   r"10-year tips|20-year bond|2-year frn|average weekly hours|participation rate|government payrolls|manufacturing payrolls|"
+                   r"real earnings|cpi.*n\.s\.a|ism .*inventor|retail sales ex|nonfarm productivity|core retail sales|cleveland cpi|dallas fed|"
+                   r"gdp sales|gdp price index|^core pce prices|^pce prices|ex\. food/energy/transport|adp employment change weekly", re.I)
+FOLDED = re.compile(r"fomc (economic projections|press conference|member)|interest rate projection|^fed .*(speaks|testifies)|speech", re.I)
+
+
 def econ_info(name):
     low = (name or "").lower()
+    if FOLDED.search(low):
+        return {"key": "folded", "rel": None, "impact": "low", "plain": "", "read": None, "minor": True}
+    if MINOR.search(low):
+        return {"key": None, "rel": None, "impact": "low", "plain": "", "read": None, "minor": True}
     for rx, key, rel, imp, plain, read in ECON:
         if re.search(rx, low):
             return {"key": key, "rel": rel, "impact": imp, "plain": plain, "read": read}
     return {"key": None, "rel": None, "impact": "low", "plain": "", "read": None}
+
+
+def _label_pairs(econ):
+    """Two rows with the same name (ignoring case) on one day are usually the monthly and the yearly reading."""
+    by = {}
+    for v in econ.values():
+        by.setdefault((v["date"], v["name"].lower()), []).append(v)
+    for lst in by.values():
+        if len(lst) == 2 and not any(x.get("label") for x in lst):
+            nums = [abs(_num(x.get("previous") or x.get("consensus")) or 0) for x in lst]
+            if min(nums) > 0 and max(nums) / min(nums) >= 3:
+                small = 0 if nums[0] < nums[1] else 1
+                lst[small]["label"] = f"{lst[small]['name']} (month over month)"
+                lst[1 - small]["label"] = f"{lst[1 - small]['name']} (year over year)"
+    return econ
+
+
+def _unit(v):
+    m = re.search(r"(-?\d[\d,]*(?:\.\d+)?)\s*([%KMBT]?)", str(v or ""))
+    return m.group(2) if m else None
+
+
+def _sane_cons(cons, prev):
+    """Nasdaq's estimate column is sometimes shifted to the wrong row: drop an estimate whose unit differs from the previous number's."""
+    if cons and prev and _unit(cons) is not None and _unit(prev) is not None and _unit(cons) != _unit(prev):
+        return None
+    return cons
 
 
 SCEN = {
@@ -400,7 +455,7 @@ def build(over, alerts, graph):
     px = Px(cache_get("bars", {}))
     filings = cache_get("sec_filings", {})
     ext_earn = cache_get("ext_earn", {})
-    econ = cache_get("ext_econ", {})
+    econ = _label_pairs(cache_get("ext_econ", {}))
     ff = cache_get("ext_ff", {})
     relhist = cache_get("ext_relhist", {})
     now = now_utc()
@@ -440,17 +495,22 @@ def build(over, alerts, graph):
         if info["key"] == "fomc":
             fomc_rows.setdefault(e["date"], e)
             continue
+        if info.get("minor"):
+            continue
         m = _ff_match(ff, e["date"], e["name"])
         impact = info["impact"]
         if m and m.get("impact") == "High":
             impact = "high"
         elif m and m.get("impact") == "Medium" and impact == "low":
             impact = "med"
+        if impact == "low":
+            continue
         ny_time = (m or {}).get("nyTime") or e["nyTime"]
         cal.append({"id": f"econ:{k}", "date": e["date"], "nyTime": ny_time, "ts": _ts(e["date"], ny_time), "kind": "econ",
                     "title": e.get("label") or e["name"], "plain": info["plain"] or e.get("desc", "")[:220], "impact": impact,
                     "certainty": "scheduled", "certaintyWhy": "On the official US release calendar (government agencies publish dates months ahead).",
-                    "consensus": e.get("consensus") or (m or {}).get("forecast"), "previous": e.get("previous") or (m or {}).get("previous"),
+                    "consensus": _sane_cons(e.get("consensus") or (m or {}).get("forecast"), e.get("previous") or (m or {}).get("previous")),
+                    "previous": e.get("previous") or (m or {}).get("previous"),
                     "source": {"name": "US government release calendar (via Nasdaq; impact level from ForexFactory)", "url": "https://www.nasdaq.com/market-activity/economic-calendar"},
                     "effect": effect_for(info["rel"]), "last": _last_release(econ, e, px), "actual": e.get("actual"), "scenarios": SCEN.get(info["read"])})
     for d in sorted(set(FOMC_DAYS) | set(fomc_rows)):
@@ -557,10 +617,13 @@ def build(over, alerts, graph):
         if not (lo <= e["date"] <= tdy) or not e.get("actual"):
             continue
         info = econ_info(e["name"])
+        if info.get("minor"):
+            continue
         m = _ff_match(ff, e["date"], e["name"])
         impact = "high" if (m and m.get("impact") == "High") or info["impact"] == "high" else "med" if info["impact"] == "med" or (m and m.get("impact") == "Medium") else "low"
         if impact == "low":
             continue
+        e = dict(e, consensus=_sane_cons(e.get("consensus"), e.get("previous")))
         txt, sgn = surprise_text(info["read"], e["actual"], e.get("consensus"))
         spy = px.ret("SPY", e["date"])
         ts = _ts(e["date"], (m or {}).get("nyTime") or e["nyTime"] or "08:30")
@@ -653,10 +716,12 @@ def build(over, alerts, graph):
                       "trust": {"level": "official", "why": "Official disclosure filed by the member of Congress."},
                       "compare": [f"Reported {lag} days after the trade (the law allows up to 45 days)"] if lag is not None else [],
                       "reaction": None, "tickers": list(dict.fromkeys(x["t"] for x in xs))[:8]})
-    items += news_stories(px, links, lo_ts)
-    items = [i for i in items if i.get("ts")]
+    old_ts = (now - dt.timedelta(days=7)).timestamp()
+    news = [n for n in news_stories(px, links, lo_ts) if n["importance"] >= 2 or n["ts"] >= old_ts]
+    news.sort(key=lambda i: -i["ts"])
+    items = [i for i in items + news[:2200] if i.get("ts")]
     items.sort(key=lambda i: -i["ts"])
-    write_json(DATA / "feed.json", {"generated": now.isoformat(timespec="seconds").replace("+00:00", "Z"), "days": FEED_DAYS, "items": items[:2500]})
+    write_json(DATA / "feed.json", {"generated": now.isoformat(timespec="seconds").replace("+00:00", "Z"), "days": FEED_DAYS, "items": items})
     return {"calendar": len(cal), "feed": len(items)}
 
 
@@ -747,7 +812,7 @@ def news_stories(px, links, lo_ts):
             if (x.get("ts") or 0) >= lo_ts:
                 raw.append({"t": t, "ts": x["ts"], "title": x.get("headline") or "", "pub": x.get("source") or "", "url": x.get("url"), "sum": x.get("summary") or "", "sent": x.get("sent")})
         for x in gn.get(t, []):
-            if (x.get("ts") or 0) >= lo_ts and _mentions_t(x["title"], t):
+            if (x.get("ts") or 0) >= lo_ts and _mentions_t(x["title"], t) and _businessy(x["title"], x.get("pub")):
                 raw.append({"t": t, "ts": x["ts"], "title": x["title"], "pub": x.get("pub") or "", "url": x.get("url"), "sum": "", "sent": None})
     for x in mk:
         if (x.get("ts") or 0) >= lo_ts:
@@ -854,6 +919,17 @@ def news_stories(px, links, lo_ts):
         s.pop("w", None)
         s.setdefault("compare", [])
     return out
+
+
+BUSINESS = re.compile(r"\b(stocks?|shares?|earnings|revenue|profits?|investors?|analysts?|acqui\w*|merger|takeover|lawsuit|sued|sec\b|fda|"
+                      r"ceo|cfo|guidance|outlook|dividend|buyback|price target|upgrade[sd]?|downgrade[sd]?|layoffs?|tariffs?|ipo|quarterly|"
+                      r"q[1-4]\b|results|valuation|antitrust|probe|stake|wall street|nasdaq|s&p|market cap|sell-?off|rally)\b", re.I)
+
+
+def _businessy(title, pub):
+    """Google News search also returns sport, lifestyle and marketing pieces that merely name a company."""
+    tier = trust(pub, title)[2]
+    return tier in ("official", "major", "analysis") or bool(BUSINESS.search(title or ""))
 
 
 def _amt(s):

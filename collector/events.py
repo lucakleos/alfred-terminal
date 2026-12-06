@@ -59,7 +59,7 @@ def _weekdays(a, b):
 
 
 # ---------------------------------------------------------------- economic calendar
-def econ(days_back=10, days_ahead=21):
+def econ(days_back=10, days_ahead=35):
     """US releases. Nasdaq's calendar answers ?date=D with the events of D-1 (checked Dec 2026), so ask for D+1."""
     errors, store = {}, cache_get("ext_econ", {})
     start, end = today() - dt.timedelta(days=days_back), today() + dt.timedelta(days=days_ahead)
@@ -184,9 +184,9 @@ def earnings():
             d = j.get("data") or {}
             txt = _clean(d.get("reportText"))
             m = REPORT.search(txt)
-            cons = re.search(r"consensus EPS forecast for the quarter is \$?(-?[\d.]+)", txt)
+            cons = re.search(r"consensus EPS forecast for the quarter is \$?(-?\d+(?:\.\d+)?)", txt)
             n_an = re.search(r"based on\s+(\d+)\s+analysts", txt)
-            last = re.search(r"same quarter last year was \$?(-?[\d.]+)", txt)
+            last = re.search(r"same quarter last year was \$?(-?\d+(?:\.\d+)?)", txt)
             q = re.search(r"fiscal Quarter ending (\w+ \d{4})", txt)
             rec["next"] = {"date": _mdy(m.group(1)) if m else None, "when": (m.group(2) or "").lower() if m else "",
                            "eps": float(cons.group(1)) if cons else None, "analysts": int(n_an.group(1)) if n_an else None,
@@ -287,11 +287,13 @@ def run(mode="daily"):
         errors.update(econ(days_back=1, days_ahead=1))   # pick up actuals as they are released
         errors.update(gnews(days=1))
         return errors
-    for fn in (econ, forexfactory, fed, earnings, dividends, gnews):
+    # look further back once a week (and until the store holds about two months) so "last time" exists for monthly releases
+    deep = mode == "weekly" or len({v["date"] for v in (cache_get("ext_econ", {}) or {}).values()}) < 40
+    for fn in (lambda: econ(days_back=45 if deep else 10), forexfactory, fed, earnings, dividends, gnews):
         try:
             errors.update(fn() or {})
         except Exception as e:
-            errors[fn.__name__] = str(e)[:150]
+            errors[getattr(fn, "__name__", "econ")] = str(e)[:150]
     if mode == "weekly" or not cache_get("ext_relhist"):
         errors.update(release_history())
     return errors

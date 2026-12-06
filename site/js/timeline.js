@@ -55,7 +55,7 @@ const TRUST = {
   official: ['✓ Official', 't-off'], confirmed: ['✓✓ Confirmed', 't-conf'], reliable: ['✓ Reliable newsroom', 't-rel'], measured: ['= Measured', 't-off'],
   unconfirmed: ['? Unconfirmed', 't-unc'], unverified: ['· Not verified', 't-unv'], opinion: ['” Opinion', 't-op'],
 };
-const TIER = { official: 'official source', major: 'major newsroom', analysis: 'analysis / opinion site', unknown: 'unknown or small publisher' };
+const TIER = { official: 'official source', major: 'major newsroom', analysis: 'analysis / opinion site', aggregator: 'republishes other sites', unknown: 'unknown or small publisher' };
 const REL = { supplier: 'supply chain', customer: 'supply chain', peer: 'peer', partner: 'partner', competitor: 'competitor', investor: 'investor link', regulator: 'regulator' };
 const CERT = {
   scheduled: ['✓ Scheduled', 'c-sch', 'The date and time are officially fixed.'],
