@@ -942,3 +942,12 @@ table.scgrid th { height: 40px; } table.scgrid th span { transform: rotate(-60de
 .sctab td.r { white-space: nowrap; } .sctab td.scbw { white-space: nowrap; } .sctab td.scbw .dim { display: inline-block; width: 36px; }
 .sctab .scbar { width: 120px; }
 @media (max-width:760px) { .sctab .scbar { width: 90px; } .sctab td:first-child .dim { display: none; } .sctab td:first-child b { font-weight: 600; font-size: 12.5px; } .sctab td:first-child { max-width: 120px; white-space: normal; } }
+
+/* before you trade (company overview) */
+.pt-list { display: grid; gap: 0; }
+.pt-row { display: grid; grid-template-columns: 14px 150px 1fr; gap: 8px; align-items: baseline; padding: 7px 0; border-bottom: 1px solid var(--line); font-size: 13px; }
+.pt-row:last-child { border-bottom: 0; }
+.pt-l { color: var(--sub); font-size: 12px; }
+.pt-dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: var(--faint); transform: translateY(-1px); }
+.pt-dot.ok { background: rgba(255,255,255,.25); } .pt-dot.good { background: var(--up); } .pt-dot.watch { background: #f3d38a; } .pt-dot.warn { background: var(--dn); }
+@media (max-width:760px) { .pt-row { grid-template-columns: 12px 1fr; } .pt-v { grid-column: 2; font-size: 12.5px; } }

@@ -1,7 +1,7 @@
 // Company deep-dive tabs: overview (chart + profile + key stats), textbook financial statements, volume, insiders, Congress.
 import { partyChip, radarFor, sigCard } from './radar.js';
 import { signed } from './aitech.js';
-import { both, day } from './time.js';
+import { both, day, bothWall, dayName, nyToday, sessionsAhead, upcomingSession } from './time.js';
 import { S, allAlerts, bars, lazy, safe, volPace } from './store.js';
 import { big, esc, help, niceName, num, pct, person, rvolCell, table, tk } from './ui.js';
 import { priceChart } from './pchart.js';
@@ -94,6 +94,57 @@ async function vsSector(c) {
       { h: '', r: 1, f: (k) => { const a = val(k[0]), b = sec[k[0]]?.med; if (a == null || b == null) return ''; const better = k[3] ? a < b : a > b; return `<span class="${better ? 'up' : 'dn'} small">${better ? 'better' : 'worse'}</span>`; } }], ks));
 }
 
+// ---------------------------------------------------------------- before you trade (pre-trade checklist)
+// Facts only, no advice: what is coming, how much it normally moves, what moves with it, fresh filings, insiders, where price sits.
+async function preTrade(c, f) {
+  const t = c.t, today = nyToday(), sess = upcomingSession(), soon = sessionsAhead(sess, 3);
+  const [cal, ds, cor] = await Promise.all([lazy('calendar', 'calendar.json').catch(() => null), lazy('outlookStocks', 'outlook_stocks.json').catch(() => null), lazy('corr', 'correlations.json').catch(() => null)]);
+  const x = ds?.stocks?.[t] || {}, rows = [];
+  const dot = (k) => `<i class="pt-dot ${k}"></i>`;
+  // 1) next event for this stock, and market-wide high-impact events in the next 3 sessions
+  const evs = (cal?.events || []).filter((e) => e.date >= today && e.certainty !== 'possible');
+  const mine = evs.find((e) => (e.tickers || []).includes(t));
+  const nx = x.earn?.next;
+  if (nx?.date && (!mine || nx.date <= mine.date) && nx.k) rows.push([nx.k <= 3 ? 'warn' : nx.k <= 10 ? 'watch' : 'ok', 'Earnings', `${esc(dayName(nx.date, { year: false }))}${/after|amc/i.test(nx.when || '') ? ' after the close' : /before|bmo/i.test(nx.when || '') ? ' before the open' : ''}${nx.est ? ' <span class="dim">(estimated)</span>' : ''} · ${nx.k === 1 ? '<b class="warm">reacts next session</b>' : `${nx.k} sessions away`}${x.earn?.summ?.medAbs ? ` · usual reaction ±${num(x.earn.summ.medAbs * 100, 1)}%` : ''}`]);
+  else if (mine) rows.push([mine.date <= soon ? 'warn' : 'watch', 'Next event', `<a href="#/coming">${esc(mine.title)}</a> · ${esc(dayName(mine.date, { year: false }))}${mine.nyTime ? ` · ${bothWall(mine.date, mine.nyTime)}` : ''}`]);
+  const mkt = evs.filter((e) => e.impact === 'high' && e.date <= soon && !(e.tickers || []).length).slice(0, 3);
+  rows.push([mkt.length ? 'watch' : 'ok', 'Market events', mkt.length ? mkt.map((e) => `<a href="#/coming">${esc(e.title.replace(/\s*\(.*?\)\s*$/, ''))}</a> <span class="dim">${e.nyTime ? bothWall(e.date, e.nyTime) : esc(dayName(e.date, { year: false }))}</span>`).join(' · ') : 'No high-impact data or Fed events in the next 3 sessions']);
+  const idx = evs.filter((e) => /rebalance|reconstitution|witching|options expiry/i.test(e.title) && e.date <= sessionsAhead(sess, 5))[0];
+  if (idx) rows.push(['watch', 'Busy close', `<a href="#/coming">${esc(idx.title)}</a> · ${esc(dayName(idx.date, { year: false }))}: expect heavy volume at 16:00 NY / 22:00 Spain`]);
+  // 2) how much it normally moves
+  if (f?.atrPct != null || x.range?.move != null) rows.push([(x.range?.pctile || 0) >= 0.8 ? 'watch' : 'ok', 'Normal move', `${x.range?.move != null ? `next session ±${num(x.range.move * 100, 1)}% open to close${x.range.word ? ` (${esc(x.range.word)})` : ''}` : ''}${f?.atrPct != null ? ` · daily range (ATR 14) ${num(f.atr, 2)} = ${num(f.atrPct, 1)}% of price` : ''} · <a href="#/tools">size the position</a>`]);
+  // 3) what moves with it
+  const o = cor?.order || [], i = o.indexOf(t);
+  if (i >= 0) {
+    const row = cor.matrix[i], pairs = o.map((u, j) => [u, row[j]]).filter(([u]) => u !== t && u !== 'SPY' && u !== 'QQQ').sort((a, b) => b[1] - a[1]).slice(0, 3);
+    const spy = row[o.indexOf('SPY')], qqq = row[o.indexOf('QQQ')];
+    rows.push(['ok', 'Moves with', `${pairs.map(([u, r]) => `${tk(u)} <span class="dim">${num(r, 2)}</span>`).join(' · ')}${spy != null ? ` · S&P 500 <span class="dim">${num(spy, 2)}</span>` : ''}${qqq != null ? ` · Nasdaq 100 <span class="dim">${num(qqq, 2)}</span>` : ''} <a href="#/correlations" class="dim small">(60 days)</a>`]);
+  }
+  // 4) fresh primary-source filings (company's own SEC filings, last 5 days)
+  const cut = (d) => { const z = new Date(d + 'T12:00:00Z'); z.setUTCDate(z.getUTCDate() - 5); return z.toISOString().slice(0, 10); };
+  const fresh = (c.filings || []).filter((g) => g.date >= cut(today) && !/^(4|3|5|144|SC 13G.*)$/.test(g.form)).slice(0, 3);
+  const late = fresh.some((g) => /^NT /.test(g.form));
+  rows.push([late ? 'warn' : fresh.length ? 'watch' : 'ok', 'New filings', fresh.length ? fresh.map((g) => `<a href="${esc(g.url)}" target="_blank" rel="noopener">${esc(g.form)}</a> <span class="dim">${esc(dayName(g.date, { year: false }))}${/^NT /.test(g.form) ? ' · late-filing notice' : g.items ? ` · items ${esc(g.items)}` : ''}</span>`).join(' · ') : `None in the last 5 days <a href="#/c/${encodeURIComponent(t)}/filings" class="dim small">(all filings)</a>`]);
+  // 5) insiders, last 30 days (unplanned trades only count as a signal)
+  const c30 = (() => { const z = new Date(today + 'T12:00:00Z'); z.setUTCDate(z.getUTCDate() - 30); return z.toISOString().slice(0, 10); })();
+  const ins = (c.insiderTxns || []).filter((q) => q.date >= c30);
+  const buys = ins.filter((q) => q.code === 'P'), sells = ins.filter((q) => q.code === 'S' && !q.plan), planned = ins.filter((q) => q.code === 'S' && q.plan);
+  const sum = (a) => a.reduce((s2, q) => s2 + (q.value || 0), 0);
+  rows.push([buys.length ? 'good' : sells.length ? 'watch' : 'ok', 'Insiders (30 days)', `${buys.length ? `<b class="up">${buys.length} buy${buys.length > 1 ? 's' : ''} $${big(sum(buys))}</b>` : 'no buys'} · ${sells.length ? `<span class="dn">${sells.length} unplanned sale${sells.length > 1 ? 's' : ''} $${big(sum(sells))}</span>` : 'no unplanned sales'}${planned.length ? ` · <span class="dim">${planned.length} pre-planned sale${planned.length > 1 ? 's' : ''}</span>` : ''} <a href="#/c/${encodeURIComponent(t)}/insiders" class="dim small">(details)</a>`]);
+  // 6) where the price sits
+  if (f?.last != null) {
+    const above = [['20', f.vsSma20], ['50', f.vsSma50], ['200', f.vsSma200]].filter(([, v]) => v != null);
+    const up = above.filter(([, v]) => v > 0).length;
+    rows.push([up === above.length ? 'good' : up === 0 ? 'warn' : 'watch', 'Trend', `${above.map(([n, v]) => `${n}-day avg <span class="${v >= 0 ? 'up' : 'dn'}">${v >= 0 ? '+' : ''}${num(v, 1)}%</span>`).join(' · ')}${f.rsi != null ? ` · RSI ${num(f.rsi, 0)}${f.rsi >= 70 ? ' <span class="warm">(stretched up)</span>' : f.rsi <= 30 ? ' <span class="warm">(stretched down)</span>' : ''}` : ''}${f.fromHi52 != null ? ` · ${num(f.fromHi52, 0)}% from 52w high` : ''}`]);
+  }
+  if (x.events?.volSpike?.p != null) {
+    const v = x.events.volSpike, r = v.base ? v.p / v.base : 1;
+    rows.push([r >= 1.5 ? 'watch' : 'ok', 'Volume spike odds', `${num(v.p * 100, 0)}% next session <span class="dim">(usual ${num(v.base * 100, 0)}%)</span> · last session ${f?.rvol != null ? `${num(f.rvol, 1)}x normal volume` : ''}`]);
+  }
+  return card(`Before you trade ${esc(t)} ${help('A quick checklist built from the site\'s own data: what is coming, how much the stock normally moves, what moves with it, fresh SEC filings, insider trades and where the price sits. Facts only, not advice. Yellow = worth a look, red = handle with care.')}`,
+    `<div class="pt-list">${rows.map(([k, l, v]) => `<div class="pt-row">${dot(k)}<span class="pt-l">${l}</span><span class="pt-v">${v}</span></div>`).join('')}</div>`, 'tight pretrade');
+}
+
 export async function cOverview(body, c, f) {
   await lazy('graph', 'graph.json').catch(() => null);
   const rels = groupRels(c);
@@ -104,6 +155,7 @@ export async function cOverview(body, c, f) {
   const eh = (c.earningsHist || []).slice().reverse();
   body.innerHTML = `<div id="pchart"></div>${factorTiles(f)}
     ${card(`Key statistics <span class="small dim" style="text-transform:none;letter-spacing:0">last 12 months</span> ${help('Mostly from Finnhub: trailing 12 months (the last four quarters) and today\'s price. The Valuation vs sector card below uses the last full fiscal year instead, so the same ratio can differ.')}`, `<div class="statgrid5">${keyStats(c, f)}</div>`)}
+    <div id="ptcard"></div>
     <div id="olcard"></div>
     <div class="cols2e">
       ${card('Profile', `<div class="profile" id="wiki"><p class="dim">Loading description…</p></div>
@@ -129,6 +181,7 @@ export async function cOverview(body, c, f) {
     </div><div id="pastcalls"></div>`;
   pastCalls(c.t).then((h) => { const el = body.querySelector('#pastcalls'); if (el) el.innerHTML = h; });
   stockOutlookCard(c.t).then((h) => { const el = body.querySelector('#olcard'); if (el) el.innerHTML = h; }).catch(() => {});
+  preTrade(c, f).then((h) => { const el = body.querySelector('#ptcard'); if (el) el.innerHTML = h; }).catch((e) => console.warn('pre-trade', e));
   priceChart(body.querySelector('#pchart'), c.t, { events: () => chartEvents(c) });
   vsSector(c).then((h) => { const el = body.querySelector('#vssector'); if (el) el.innerHTML = h; });
   wiki(pr.name ? (c.name || pr.name) : c.name).then((w) => {
