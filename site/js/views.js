@@ -582,7 +582,7 @@ export async function settingsView(el, restartLive) {
       <label>Alpaca secret key <input id="as" type="password" value="${esc(settings.get('alpacaSecret'))}"></label>
       <p class="dim small">Gives 5- and 15-minute candles for the last days (free IEX data).</p>`)}
     <button id="save" class="btn">Save and reconnect</button> <span id="saved" class="dim"></span>
-    ${card('Data status', `<table class="grid">${Object.entries(S.meta?.sources || {}).map(([k, s]) => `<tr><td>${esc(k)}</td><td>${s.ok ? 'updated ' + both(s.ok) : '<span class="dn">never</span>'}</td><td class="small dim">${errSummary(s.errors)}</td></tr>`).join('')}</table>
+    ${card('Data status', `<table class="grid">${Object.entries(S.meta?.sources || {}).map(([k, s]) => `<tr><td>${esc(k)}</td><td>${s.ok ? 'updated ' + both(s.ok) : '<span class="dn">never</span>'}</td><td class="small dim">${errSummary(s.errors)}</td></tr>`).join('')}</table><p class="small dim" style="margin-top:10px">Archive: one snapshot of everything per trading day, kept forever in <a href="https://github.com/lucakleos/alfred-terminal/releases" target="_blank" rel="noopener">GitHub Releases ↗</a> (monthly folders, open while signed in to GitHub).</p>
       <p class="dim small">Site data generated ${both(S.meta?.generated)} (${esc(S.meta?.mode || '')} run).</p>`)}`;
   el.querySelector('#save').onclick = () => {
     settings.set('finnhub', el.querySelector('#fh').value.trim());
