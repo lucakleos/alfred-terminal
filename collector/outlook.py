@@ -365,13 +365,17 @@ def release_days(errors):
 
 
 GDQ = {"mkt": '("stock market" OR "wall street" OR "stock prices" OR "S&P 500") sourcelang:english',
-       "eco": '(economy OR inflation OR recession OR "interest rates" OR unemployment) sourcecountry:US sourcelang:english'}
+       "eco": '("us economy" OR inflation OR recession OR "interest rates" OR "jobs report") sourcelang:english'}
 
 
 def _gdelt(q, mode, a, b):
-    j = get("https://api.gdeltproject.org/api/v2/doc/doc",
-            params={"query": q, "mode": mode, "format": "json", "startdatetime": a, "enddatetime": b},
-            headers={"User-Agent": BROWSER_UA}, host_gap=6.0, tries=2, timeout=60)
+    txt = get("https://api.gdeltproject.org/api/v2/doc/doc",
+              params={"query": q, "mode": mode, "format": "json", "startdatetime": a, "enddatetime": b},
+              headers={"User-Agent": BROWSER_UA}, host_gap=6.0, tries=2, timeout=60, as_json=False)
+    try:
+        j = json.loads(txt)
+    except Exception:
+        raise RuntimeError("not JSON: " + re.sub(r"\s+", " ", txt or "")[:70])
     day = {}
     for s in (j or {}).get("timeline") or []:
         for x in s.get("data") or []:
@@ -732,10 +736,6 @@ def m_news(X):
            if not np.isnan(out["mkt"].iloc[-1]) else "Stock-market news: no new data"]
     if "eco" in out and not np.isnan(out["eco"].iloc[-1]):
         why.append(f"Economy news tone change: {out['eco'].iloc[-1]:+.1f}σ")
-    if vol.notna().sum() > 60 and a in vol.index:
-        v20 = vol.shift(1).rolling(20, min_periods=10).mean().get(a)
-        if v20:
-            why.append(f"Amount of market news: {vol.loc[a:].mean() / v20:.1f}× normal")
     if st.get("mkt_today") is not None:
         why.append(f"Today so far (UTC): tone {st['mkt_today']:+.2f}")
     return s, why, None

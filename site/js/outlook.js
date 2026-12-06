@@ -201,7 +201,7 @@ function crowd(el, D, t) {
     ${card(`Kalshi ${help('A regulated US exchange where people bet real money on where the index closes. The prices are the crowd\'s chances.')}`, k ? `
       <div class="rg"><div><span class="dim small">Chance ${t === 'QQQ' ? 'Nasdaq 100' : 'S&amp;P 500'} closes above ${num(k.prev, 0)} (yesterday)</span><b>${P(k.p)}</b></div>
       <div><span class="dim small">Most likely close (middle of the bets)</span><b>${num(k.median, 0)}</b><span class="dim small">${k.prev ? signed(((k.median / k.prev) - 1) * 100, 2) : ''}</span></div>
-      <div><span class="dim small">Volume</span><b>${num(k.vol, 0)}</b><span class="dim small">contracts</span></div></div>${kc}
+      ${k.vol ? `<div><span class="dim small">Volume</span><b>${num(k.vol, 0)}</b><span class="dim small">contracts</span></div>` : ''}</div>${kc}
       <p class="small"><a href="${esc(k.url)}" target="_blank" rel="noopener">${esc(k.title || 'Kalshi market')} ↗</a> · live record ${L.kalshi?.calls ? `${L.kalshi.hits}/${L.kalshi.calls}` : 'starts now'}</p>` : '<p class="dim">No Kalshi market open for this session yet. They usually open the afternoon before.</p>')}
     ${card(`Polymarket ${help('A prediction market where people bet on whether the index ends the day up or down.')}`, pm ? `
       <div class="rg"><div><span class="dim small">Chance of an up day</span><b>${P(pm.p)}</b></div><div><span class="dim small">Volume</span><b>$${num(pm.vol, 0)}</b></div></div>
