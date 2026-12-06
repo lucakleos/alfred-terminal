@@ -214,8 +214,8 @@ function riskCard(D, T, t) {
   const eco = [
     rec ? gaugeTile({ label: 'US recession within 12 months', p: rec.p, base: null, sub: `NY Fed model · 10y−3m spread ${num(rec.spread, 2)}`, tip: `${D.macroInfo?.recession?.formula || ''}. Above 30% has come before every recession since 1968.` }) : '',
     sahm ? gaugeTile({ label: 'Sahm rule', p: Math.min(1, sahm.v / 1), base: 0.5, big: num(sahm.v, 2), sub: `${sahm.v >= 0.5 ? '<span class="dn">triggered</span>' : 'not triggered'} · trigger 0.50 · ${esc(dshort(sahm.d))}`, tip: D.macroInfo?.sahm?.formula }) : '',
-    nf ? gaugeTile({ label: 'Financial conditions', p: nf.pct, base: 0.5, big: signed(nf.v, 2, ''), sub: `${nf.v > 0 ? 'tighter' : 'looser'} than average · ${esc(dshort(nf.d))}`, tip: `${D.macroInfo?.nfci?.formula || ''}. Gauge = where today sits in the last 10 years.` }) : '',
-    sf ? gaugeTile({ label: 'Financial stress', p: sf.pct, base: 0.5, big: signed(sf.v, 2, ''), sub: `${sf.v > 0 ? 'above' : 'below'} normal · ${esc(dshort(sf.d))}`, tip: `${D.macroInfo?.stlfsi?.formula || ''}. Gauge = where today sits in the last 10 years.` }) : '',
+    nf ? gaugeTile({ label: 'Financial conditions', p: nf.pct, base: 0.5, big: `${nf.v > 0 ? '+' : ''}${num(nf.v, 2)}`, sub: `${nf.v > 0 ? 'tighter' : 'looser'} than average · ${esc(dshort(nf.d))}`, tip: `${D.macroInfo?.nfci?.formula || ''}. Gauge = where today sits in the last 10 years.` }) : '',
+    sf ? gaugeTile({ label: 'Financial stress', p: sf.pct, base: 0.5, big: `${sf.v > 0 ? '+' : ''}${num(sf.v, 2)}`, sub: `${sf.v > 0 ? 'above' : 'below'} normal · ${esc(dshort(sf.d))}`, tip: `${D.macroInfo?.stlfsi?.formula || ''}. Gauge = where today sits in the last 10 years.` }) : '',
     gd ? gaugeTile({ label: `GDPNow ${esc(gd.quarter)}`, p: Math.max(0, Math.min(1, (gd.v + 2) / 8)), base: 0.5, big: `${gd.v > 0 ? '+' : ''}${num(gd.v, 1)}%`, sub: 'growth estimate, annual rate', tip: D.macroInfo?.gdpnow?.formula }) : '',
     sk ? gaugeTile({ label: 'Cboe SKEW', p: sk.pct, base: 0.5, big: num(sk.v, 0), sub: `crash insurance: higher than ${P(sk.pct)} of the last year`, tip: D.macroInfo?.skew?.formula }) : '',
   ].join('');
@@ -388,7 +388,7 @@ function mapScatter(D, T) {
   const pts = Object.entries(M.xy || {}).filter(([, p]) => p[0] != null);
   if (pts.length < 3) return '<p class="dim">Not enough models yet.</p>';
   const mx = Math.max(0.3, ...pts.map(([, p]) => Math.abs(p[0]))) * 1.15, my = Math.max(0.3, ...pts.map(([, p]) => Math.abs(p[1]))) * 1.15;
-  const W = 600, H = 380, x = (v) => 20 + ((v + mx) / (2 * mx)) * (W - 40), y = (v) => 16 + ((my - v) / (2 * my)) * (H - 40);
+  const W = 600, H = 460, x = (v) => 20 + ((v + mx) / (2 * mx)) * (W - 40), y = (v) => 16 + ((my - v) / (2 * my)) * (H - 40);
   // labels: right of the dot (left near the right edge), pushed down when they would overlap an earlier one
   const placed = [], lab = {};
   for (const [k, p] of [...pts].sort((a, b) => b[1][1] - a[1][1])) {
@@ -404,14 +404,12 @@ function mapScatter(D, T) {
   }
   return `<svg class="svgc mapc" viewBox="0 0 ${W} ${H}">
     <line class="axis" x1="${x(-mx)}" x2="${x(mx)}" y1="${y(0)}" y2="${y(0)}"/><line class="axis" x1="${x(0)}" x2="${x(0)}" y1="${y(my)}" y2="${y(-my)}"/>
-    <text x="${x(-mx)}" y="${y(0) - 6}">◀ contrarian</text><text x="${x(mx)}" y="${y(0) - 6}" text-anchor="end">trend-following ▶</text>
-    ${pts.map(([k, p]) => `<g><title>${esc(A[k]?.name)} · ${esc((GROUPS.find(([g]) => g === GROUP_OF[k]) || [])[1])} · independence ${M.indep?.[k] ?? '–'}</title>
-      <circle cx="${x(p[0])}" cy="${y(p[1])}" r="7" fill="${GCOL[GROUP_OF[k]] || '#888'}" stroke="#0f1011" stroke-width="2"/>
-      ${Math.abs(lab[k].y - 4 - y(p[1])) > 6 ? `<line x1="${x(p[0])}" y1="${y(p[1])}" x2="${lab[k].x + (lab[k].anchor === 'end' ? 2 : -2)}" y2="${lab[k].y - 4}" stroke="rgba(255,255,255,.25)"/>` : ''}
-      <text class="ml" x="${lab[k].x}" y="${lab[k].y}" text-anchor="${lab[k].anchor}">${esc(A[k]?.name || k)}</text></g>`).join('')}
+    ${pts.map(([k, p]) => (Math.abs(lab[k].y - 4 - y(p[1])) > 6 ? `<line x1="${x(p[0])}" y1="${y(p[1])}" x2="${lab[k].x + (lab[k].anchor === 'end' ? 2 : -2)}" y2="${lab[k].y - 4}" stroke="rgba(255,255,255,.25)"/>` : '')).join('')}
+    ${pts.map(([k, p]) => `<circle cx="${x(p[0])}" cy="${y(p[1])}" r="7" fill="${GCOL[GROUP_OF[k]] || '#888'}" stroke="#0f1011" stroke-width="2"><title>${esc(A[k]?.name)} · ${esc((GROUPS.find(([g]) => g === GROUP_OF[k]) || [])[1])} · independence ${M.indep?.[k] ?? '–'}</title></circle>`).join('')}
+    ${pts.map(([k]) => `<text class="ml" x="${lab[k].x}" y="${lab[k].y}" text-anchor="${lab[k].anchor}" paint-order="stroke" stroke="#0f1011" stroke-width="3">${esc(A[k]?.name || k)}</text>`).join('')}
   </svg>
   <div class="legend">${GROUPS.filter(([g]) => pts.some(([k]) => GROUP_OF[k] === g)).map(([g, l]) => `<span><i class="dot" style="background:${GCOL[g]}"></i>${esc(l)}</span>`).join('')}</div>
-  <p class="small dim">Models close together give the same opinions on the same days; far apart = they see the market differently. Left to right is the biggest difference between the models (${P(M.explained?.[0])} of how their opinions vary), top to bottom the second biggest (${P(M.explained?.[1])}). From ${num(M.n, 0)} test sessions, next-session opinions.</p>`;
+  <p class="small dim">Models close together give the same opinions on the same days; far apart = they see the market differently. Left to right is the biggest difference between the models (${P(M.explained?.[0])} of how their opinions vary; here mostly trend followers on one side), top to bottom the second biggest (${P(M.explained?.[1])}). From ${num(M.n, 0)} test sessions, next-session opinions.</p>`;
 }
 
 function mapTab(el, D, T, t) {
