@@ -44,7 +44,8 @@ def roster(errors):
     done = set(st.get("days", []))
     tick_of = {}
     for t, c in (cache_get("cik_map", {}) or {}).items():
-        tick_of.setdefault(str(int(c)), t)
+        if not t.startswith("_") and str(c).isdigit():      # skip the "_date" stamp
+            tick_of.setdefault(str(int(c)), t)
     cut = today() - dt.timedelta(days=KEEP_DAYS)
     want = []
     d = today()
