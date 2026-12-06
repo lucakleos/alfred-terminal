@@ -831,8 +831,12 @@ def build(sources):
             e = people_index.setdefault(cik, {"cik": cik, "name": p["name"], "roles": []})
             e["roles"].append({"t": t, "title": p["title"], "director": p["director"], "officer": p["officer"],
                                "tenPct": p["tenPct"], "first": p["first"], "last": p["last"]})
+    # other listed companies where each person filed as an insider in the last 4 months (whole market, from the daily index)
+    roles_st = cache_get("market_roles", {}) or {}
+    from insiders_market import elsewhere
     for cik, e in people_index.items():
         e["txns"] = [dict(x, t=t) for t in TICKERS for x in ins_txn.get(t, []) if x["cik"] == cik][:40]
+        e["elsewhere"] = elsewhere(cik, roles_st.get("o", {}), roles_st.get("iss", {}), skip={r["t"] for r in e["roles"]})[:12]
     write_json(DATA / "people.json", people_index)
     if congress.get("trades"):
         mine = set(TICKERS)

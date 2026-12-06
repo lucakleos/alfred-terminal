@@ -4,6 +4,7 @@
 import { S, lazy } from './store.js';
 import { esc, help, niceName, num, tk } from './ui.js';
 import { card, dshort, signed } from './aitech.js';
+import { elsewhereChips } from './views.js';
 
 const TABS = [['radar', 'Radar'], ['catalysts', 'Catalyst calendar'], ['tracks', 'Politician track records'], ['how', 'How it works']];
 const LVL = { strong: ['Strong', 'lv-s'], watch: ['Worth a look', 'lv-w'], low: ['Weak', 'lv-l'] };
@@ -68,9 +69,13 @@ export function sigCard(s, compact = false) {
     <div class="sig-m">
       <div class="sig-h">${who} ${verb} ${stock} <span class="amt">${amt}</span></div>
       <div class="dim small">${isC ? 'Politician' : 'Company insider'} · traded ${esc(dshort(s.date))} · reported ${esc(dshort(s.filed))}${s.industry ? ' · ' + esc(s.industry) : ''}${s.mcapM ? ` · $${num(s.mcapM >= 1000 ? s.mcapM / 1000 : s.mcapM, 1)}${s.mcapM >= 1000 ? 'B' : 'M'} company` : ''}</div>
+      ${s.alsoAt?.length ? `<div class="small sig-also"><span class="dim">Also insider at ${help('Other listed companies where this person filed an insider form in the last 4 months (SEC daily index, whole market).')}</span> ${elsewhereChips(s.alsoAt, 6)}</div>` : ''}
       ${compact ? '' : timeline(s)}
-      <ul class="sig-r">${rs.map((r) => `<li class="${r.pts < 0 ? 'neg' : ''}"><b>${r.pts > 0 ? '+' : ''}${r.pts}</b><span>${esc(r.text)}${r.cat?.source?.url ? ` <a href="${esc(r.cat.source.url)}" target="_blank" rel="noopener" class="small">source ↗</a>` : ''}${r.cat?.text && r.cat.kind !== 'earnings' ? `<em>“${esc(r.cat.text.slice(0, 200))}”</em>` : ''}</span></li>`).join('')}</ul>
-      ${compact ? '' : buzz(s.buzz)}
+      ${(() => {   // the three biggest reasons always show; the rest (and what people are saying) open on a click
+        const li = (r) => `<li class="${r.pts < 0 ? 'neg' : ''}"><b>${r.pts > 0 ? '+' : ''}${r.pts}</b><span>${esc(r.text)}${r.cat?.source?.url ? ` <a href="${esc(r.cat.source.url)}" target="_blank" rel="noopener" class="small">source ↗</a>` : ''}${r.cat?.text && r.cat.kind !== 'earnings' ? `<em>“${esc(r.cat.text.slice(0, 200))}”</em>` : ''}</span></li>`;
+        const more = rs.slice(3), bz = compact ? '' : buzz(s.buzz);
+        return `<ul class="sig-r">${rs.slice(0, 3).map(li).join('')}</ul>${more.length || bz ? `<details class="ev-more"><summary>${more.length ? `${more.length} more reason${more.length > 1 ? 's' : ''}` : ''}${more.length && bz ? ' · ' : ''}${bz ? 'what people are saying' : ''}</summary>${more.length ? `<ul class="sig-r">${more.map(li).join('')}</ul>` : ''}${bz}</details>` : ''}`;
+      })()}
     </div>
     <div class="sig-x">
       <div><span class="dim small">Since the trade</span>${signed(m.sinceTrade)}</div>
@@ -138,12 +143,12 @@ function tabCatalysts(el) {
     for (const c of L) (months[c.date.slice(0, 7)] ||= []).push(c);
     const seg = `<div class="seg2" data-k="ck">${[['all', 'All'], ['fda', 'FDA decisions'], ['adcom', 'FDA panels'], ['trial', 'Trial results'], ['contract', 'Contracts']].map(([v, l]) => `<button data-v="${v}" class="${st.ck === v ? 'on' : ''}">${l}</button>`).join('')}</div>`;
     el.innerHTML = `<div class="filters">${seg}<label class="tg2"><input type="checkbox" id="ctr" ${st.ctr ? 'checked' : ''}> Only stocks someone traded</label><span class="dim small">${L.length} events</span></div>
-      ${Object.keys(months).sort().map((m) => card(new Date(m + '-15').toLocaleString('en', { month: 'long', year: 'numeric' }),
+      ${Object.keys(months).sort().map((m, mi) => card(`${new Date(m + '-15').toLocaleString('en', { month: 'long', year: 'numeric' })} <span class="dim small" style="text-transform:none;letter-spacing:0">${months[m].length} date${months[m].length > 1 ? 's' : ''}</span>`,
         `<div class="catl">${months[m].map((c) => `<div class="cat ${c.signals?.length ? 'traded' : ''}">
           <div class="cat-d"><b>${c.approx ? esc(c.label) : esc(dshort(c.date))}</b><em>${c.date >= today() ? `in ${days(today(), c.date)} days` : `${days(c.date, today())} days ago`}</em></div>
           <div><div class="ev-tags"><span class="kc ${(KIND[c.kind] || [])[1] || ''}">${esc((KIND[c.kind] || [c.kind])[0])}</span>${S.byT?.[c.t] ? tk(c.t) : `<b>${esc(c.t)}</b>`} <span class="dim">${esc((c.co || '').slice(0, 50))}</span>${c.approx ? ' <span class="tg">approximate</span>' : ''}</div>
             <div class="ev-s">${esc(c.title)}${c.text ? ` · <span class="dim">“${esc(c.text.slice(0, 220))}”</span>` : ''}</div>
-            <div class="small">${c.signals?.length ? `<a href="#/radar/radar/${encodeURIComponent(c.t)}" class="hot">${c.signals.length} radar case${c.signals.length > 1 ? 's' : ''} in this stock →</a> · ` : ''}<span class="dim">Source:</span> <a href="${esc(c.source?.url)}" target="_blank" rel="noopener">${esc(c.source?.name || '')} ↗</a></div></div></div>`).join('')}</div>`)).join('') || card('', '<p class="dim">No catalysts found yet. They appear after the next daily robot run.</p>')}
+            <div class="small">${c.signals?.length ? `<a href="#/radar/radar/${encodeURIComponent(c.t)}" class="hot">${c.signals.length} radar case${c.signals.length > 1 ? 's' : ''} in this stock →</a> · ` : ''}<span class="dim">Source:</span> <a href="${esc(c.source?.url)}" target="_blank" rel="noopener">${esc(c.source?.name || '')} ↗</a></div></div></div>`).join('')}</div>`, mi >= 2 ? 'shut' : '')).join('') || card('', '<p class="dim">No catalysts found yet. They appear after the next daily robot run.</p>')}
       <p class="dim small">FDA decision dates come from what each company wrote in its own SEC filings (EDGAR full-text search for "PDUFA"); the FDA itself does not publish them. Panels: FDA advisory committee calendar. Trials: ClinicalTrials.gov (primary completion date, phase 2 and 3). Contracts: USAspending.gov.</p>`;
     el.querySelector('.seg2').onclick = (e) => { const b = e.target.closest('button'); if (b) { st.ck = b.dataset.v; draw(); } };
     el.querySelector('#ctr').onchange = (e) => { st.ctr = e.target.checked; draw(); };

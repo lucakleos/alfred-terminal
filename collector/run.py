@@ -51,6 +51,8 @@ def main(mode):
     elif mode == "outlook":
         import outlook
         step("outlook", lambda: outlook.run("daily"))
+        import scorecard
+        step("scorecard", scorecard.run)
     elif mode == "radar":
         # Smart-money radar only: Congress trades, then the radar robot
         import congress
@@ -91,6 +93,10 @@ def main(mode):
         # Session outlook: models re-tested once a day, betting markets refreshed every hour
         import outlook
         step("outlook", lambda: outlook.run(mode))
+        if mode != "intraday":
+            # weekly model scorecard (what each model called on the 40 stocks last week and how it went)
+            import scorecard
+            step("scorecard", scorecard.run)
         if mode == "weekly":
             step("politics", politics.run)
 

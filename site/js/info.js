@@ -49,10 +49,14 @@ function show(icon) {
 function hide() { hideT = setTimeout(() => { if (box) box.className = ''; cur = null; }, 60); }
 
 export function initInfo() {
-  document.addEventListener('mouseover', (e) => { const i = e.target.closest?.('.help'); if (i) show(i); else if (cur) hide(); });
+  // "i" icons and relative times ("today", "3h ago": class .when) share the same box
+  document.addEventListener('mouseover', (e) => { const i = e.target.closest?.('.help, .when'); if (i) show(i); else if (cur) hide(); });
   document.addEventListener('focusin', (e) => { const i = e.target.closest?.('.help'); if (i) show(i); });
   document.addEventListener('focusout', (e) => { if (e.target.closest?.('.help')) hide(); });
   // a tap on a phone shows the box; a click on an icon inside a sortable header or link must not sort / navigate
-  document.addEventListener('click', (e) => { const i = e.target.closest?.('.help'); if (i) { e.preventDefault(); e.stopPropagation(); show(i); } }, true);
+  document.addEventListener('click', (e) => {
+    const i = e.target.closest?.('.help'); if (i) { e.preventDefault(); e.stopPropagation(); show(i); return; }
+    const w = e.target.closest?.('.when'); if (w && !w.closest('a, button')) show(w);
+  }, true);
   addEventListener('scroll', () => cur && hide(), true);
 }

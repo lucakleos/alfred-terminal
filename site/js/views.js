@@ -32,7 +32,7 @@ export async function home(el) {
   const news = await lazy('news', 'news.json').catch(() => ({ market: [], watchlist: [] }));
   const upcoming = (macro.events || []).slice(0, 8);
   const coming = await comingUpCard().catch(() => null);
-  const latest = await latestRows(10).catch(() => null);
+  const latest = await latestRows(6).catch(() => null);
   const wstrip = await worldStrip().catch(() => null);
   const ostrip = await outlookStrip().catch(() => null);
   const earn = ov.tickers.filter((f) => f.earnings && !f.earnings.est && f.earnings.days <= 14).sort((a, b) => a.earnings.days - b.earnings.days);
@@ -55,7 +55,7 @@ export async function home(el) {
     <div>${card(`Opportunity board ${help('Ranked by how much is happening (trend strength, volume, gaps, catalysts, insider buys, news). It tells you where to look; you pick entries from the candles.')}`,
     table([{ h: 'Tkr', f: (o) => tk(o.t) }, { h: 'Att', r: 1, f: (o) => `<span class="att a${Math.min(4, Math.floor(o.attention / 20))}">${o.attention}</span>` },
       { h: 'Bias', f: (o) => `<span class="${/ull/.test(o.bias) ? 'up' : /ear/.test(o.bias) ? 'dn' : 'dim'}">${esc(o.bias)}</span>` },
-      { h: 'Why', f: (o) => `<span class="small">${esc((o.reasons || []).join(' · '))}</span>` }], opp))}
+      { h: 'Why', f: (o) => `<span class="small">${esc((o.reasons || []).join(' · '))}</span>` }], opp, { cls: 'show-8' }))}
     ${latest != null ? card(`What happened (last 3 days, important only) <a href="#/news" class="small" style="float:right;text-transform:none;letter-spacing:0">All news &amp; events →</a>`, latest || '<div class="dim">Nothing important in the last 3 days.</div>')
       : card('Watchlist news', (news.watchlist || []).slice(0, 12).map((n) => newsRow(n, true)).join('') || '<div class="dim">No news yet</div>')}</div>
     <div>
@@ -64,7 +64,7 @@ export async function home(el) {
     ${ostrip ? card(`Session outlook <a href="#/outlook" class="small" style="float:right;text-transform:none;letter-spacing:0">All 17 models →</a>`, ostrip, 'tight') : ''}
     ${wstrip ? card(`World &amp; AI <span style="float:right;text-transform:none;letter-spacing:0" class="small"><a href="#/world">World →</a> · <a href="#/ai">AI &amp; Tech →</a></span>`, wstrip, 'tight') : ''}
     ${card('Earnings (next 14 days)', earn.length ? earn.map((f) => `<div class="row">${tk(f.t)} <span>${day(f.earnings.date)} · ${{ bmo: 'before open', amc: 'after close' }[f.earnings.hour] || 'time tbc'}</span><span class="dim">in ${f.earnings.days}d</span></div>`).join('') : '<div class="dim">None in your watchlist</div>', 'tight')}
-    ${card('Market news', (news.market || []).slice(0, 8).map(newsRow).join('') || '<div class="dim">No news yet</div>', 'tight')}
+    ${card('Market news', (news.market || []).slice(0, 5).map(newsRow).join('') || '<div class="dim">No news yet</div>', 'tight')}
     </div>
   </div>
   ${await reportTeaser()}`;
@@ -281,15 +281,24 @@ async function drawIntraday(el, t, tf, note) {
   new ResizeObserver(() => chart.applyOptions({ width: el.clientWidth })).observe(el);
 }
 
+// other companies where a person filed as an insider in the last 4 months (whole market): your 40 open here, the rest open SEC's insider list
+export function elsewhereChips(list, n = 6) {
+  if (!list?.length) return '';
+  const mine = (t) => !!S.byT[t];
+  const chip = ([t, name, last, cik]) => (mine(t) ? tk(t)
+    : `<a class="tkc o" href="https://www.sec.gov/cgi-bin/own-disp?action=getissuer&CIK=${esc(cik || '')}" target="_blank" rel="noopener" title="${esc(name)}: last insider filing ${esc(day(last))}. Opens SEC's list of insider trades for this company.">${esc(t)}</a>`);
+  return `<span class="tkcs">${list.slice(0, n).map(chip).join('')}${list.length > n ? `<span class="dim small">+${list.length - n}</span>` : ''}</span>`;
+}
+
 async function cPeople(body, c) {
   const pidx = await lazy('people', 'people.json');
-  const others = (cik) => (pidx[cik]?.roles || []).filter((r) => r.t !== c.t).map((r) => tk(r.t)).join(' ');
+  const others = (cik) => [(pidx[cik]?.roles || []).filter((r) => r.t !== c.t).map((r) => tk(r.t)).join(' '), elsewhereChips(pidx[cik]?.elsewhere, 5)].filter(Boolean).join(' ');
   const cut = new Date(Date.now() - 460 * 86400000).toISOString().slice(0, 10);
   const cur = c.people.filter((p) => p.last >= cut && (p.director || p.officer));
   const past = c.people.filter((p) => !(p.last >= cut && (p.director || p.officer)));
   const cols = [{ h: 'Name', f: (p) => person(p.cik, p.name) }, { h: 'Role', f: (p) => esc(p.title || (p.director ? 'Director' : p.tenPct ? '10% owner' : '')) },
     { h: '', f: (p) => `${p.officer ? '<span class="pill">Officer</span>' : ''}${p.director ? '<span class="pill">Board</span>' : ''}${p.tenPct ? '<span class="pill">10%+</span>' : ''}` },
-    { h: 'First / last SEC filing', f: (p) => `${day(p.first)} – ${day(p.last)}` }, { h: 'Also insider at', f: (p) => others(p.cik) || '<span class="dim small">none of your 40</span>' }];
+    { h: 'First / last SEC filing', f: (p) => `${day(p.first)} – ${day(p.last)}` }, { h: 'Also insider at', f: (p) => others(p.cik) || '<span class="dim small">nowhere else (4 months of filings)</span>' }];
   body.innerHTML = `<p class="dim small">Built automatically from SEC insider filings (Forms 3/4/5), so it updates by itself when someone joins or leaves. ${help('A new name appears after their first Form 3. If someone stops filing for 15 months they move to "past" and a check is raised.')}</p>
     ${card(`Current directors & officers (${cur.length})`, table(cols, cur))}
     ${past.length ? card(`Past / other filers (${past.length})`, table(cols, past)) : ''}`;
@@ -409,14 +418,16 @@ async function cInsiders(body, c) {
 }
 
 async function cNews(body, c) {
-  let n = 60;
-  const tl = await companyTimeline(c.t).catch(() => null);
+  let n = 15, np = 15;
+  const tl0 = await companyTimeline(c.t, 1).catch(() => null);
   const draw = () => {
+    const tl = tl0 && { ...tl0, past: tl0.pastList ? tl0.pastList(np) : tl0.past };
     body.innerHTML = (tl && tl.nComing ? card(`Coming up for ${esc(c.t)} (${tl.nComing})`, `<div class="ev-list">${tl.coming}</div>`) : '')
-      + (tl ? card(`What happened, last 30 days (${tl.nPast}) ${help('News, filings, earnings, insider and Congress trades and robot alerts about this company, with the source, how reliable it is and how the stock moved since. Opinion pieces are left out here.')}`, `<div class="ev-list">${tl.past || '<div class="dim">Nothing yet.</div>'}</div>`) : '')
+      + (tl ? card(`What happened, last 30 days (${tl.nPast}) ${help('News, filings, earnings, insider and Congress trades and robot alerts about this company, with the source, how reliable it is and how the stock moved since. Opinion pieces are left out here.')}`, `<div class="ev-list">${tl.past || '<div class="dim">Nothing yet.</div>'}</div>${tl.nPast > np ? `<button class="btn more" id="pmore" style="margin-top:10px">Show ${Math.min(25, tl.nPast - np)} older</button>` : ''}`) : '')
       + card(`News, last 3 months (${c.news.length}) ${help('Stories that mention this company, kept 3 months here (6 months in the robots\' memory for Alfred). Tone is a simple word-based score from -1 (negative) to +1 (positive).')}`,
-      (c.news.slice(0, n).map((x) => newsRow(x)).join('') || '<div class="dim">No news</div>') + (c.news.length > n ? '<button class="btn more" style="margin-top:10px">Show older</button>' : ''));
-    const m = body.querySelector('.more'); if (m) m.onclick = () => { n += 100; draw(); };
+      (c.news.slice(0, n).map((x) => newsRow(x)).join('') || '<div class="dim">No news</div>') + (c.news.length > n ? `<button class="btn more" id="nmore" style="margin-top:10px">Show ${Math.min(30, c.news.length - n)} older</button>` : ''), 'shut');
+    const m = body.querySelector('#nmore'); if (m) m.onclick = () => { n += 30; draw(); };
+    const mp = body.querySelector('#pmore'); if (mp) mp.onclick = () => { np += 25; draw(); };
   };
   draw();
 }
@@ -446,6 +457,9 @@ export async function personView(el, cik) {
   el.innerHTML = `<h2>${esc(niceName(p.name))} <span class="dim small">SEC id ${esc(cik)}</span></h2>
     ${card('Roles at your watchlist companies', table([{ h: 'Company', f: (r) => tk(r.t) }, { h: 'Role', f: (r) => esc(r.title || (r.director ? 'Director' : r.tenPct ? '10% owner' : '')) },
       { h: 'First / last filing', f: (r) => `${day(r.first)} – ${day(r.last)}` }], p.roles))}
+    ${card(`Also insider at (whole market) ${help('Other listed companies where this person filed an insider form (3, 4 or 5) in the last 4 months, from SEC\'s daily index of all filings. Your 40 open in the terminal; the others open SEC\'s list of insider trades for that company.')}`,
+      p.elsewhere?.length ? table([{ h: 'Company', f: (x) => elsewhereChips([x], 1) }, { h: 'Name', f: (x) => esc(x[1]) }, { h: 'Last insider filing', f: (x) => day(x[2]) }], p.elsewhere)
+        : '<div class="dim small">No other company in the last 4 months of SEC insider filings.</div>')}
     ${card('Trades', table([{ h: 'Date', f: (x) => day(x.date) }, { h: 'Company', f: (x) => tk(x.t) }, { h: 'Type', f: (x) => esc(x.what) },
       { h: 'Shares', r: 1, f: (x) => num(x.shares, 0) }, { h: 'Value', r: 1, f: (x) => big(x.value, '$') }, { h: '', f: (x) => x.url ? `<a href="${esc(x.url)}" target="_blank" rel="noopener">SEC ↗</a>` : '' }], p.txns || []))}
     <p><a href="https://www.sec.gov/cgi-bin/browse-edgar?action=getcompany&CIK=${esc(cik)}&type=&dateb=&owner=include&count=40" target="_blank" rel="noopener">All of this person's SEC filings ↗</a> (shows every company they are an insider at, not only your watchlist)</p>`;

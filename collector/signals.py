@@ -1002,6 +1002,31 @@ def run(mode="daily"):
             cong_buys.setdefault(x["t"], []).append(x)
     S1 = score_congress(cong, mem_of, members, info, cats_by_t, hear, P, ins_buys)
     S2, flags = score_insiders(mins, info, cats_by_t, P, cong_buys)
+    # wider net: the other companies where each insider files (whole market, last 4 months), and whether they bought there too
+    try:
+        from insiders_market import elsewhere
+        rst = cache_get("market_roles", {}) or {}
+        ro, ri = rst.get("o", {}), rst.get("iss", {})
+        buys_by = {}
+        for x in mins:
+            if x["code"] == "P" and x.get("cik") and x.get("t"):
+                buys_by.setdefault(str(int(x["cik"])), set()).add(x["t"])
+        for s in S2:
+            other = elsewhere(s.get("cik"), ro, ri, skip={s["t"]})
+            if not other:
+                continue
+            s["alsoAt"] = other[:8]
+            mine = [o[0] for o in other if o[0] in MINE]
+            if mine:
+                s["reasons"].append(_r("mine", 6, f"Also an insider at {', '.join(mine[:3])} (your watchlist)."))
+                s["score"] = min(100, s["score"] + 6)
+            if s["side"] == "buy":
+                also = sorted((buys_by.get(str(int(s["cik"]))) or set()) - {s["t"]}) if s.get("cik") else []
+                if also:
+                    s["reasons"].append(_r("multi", 5, f"Also bought shares of {', '.join(also[:3])} where they are an insider too, in the last 4 months."))
+                    s["score"] = min(100, s["score"] + 5)
+    except Exception as e:
+        errors["alsoAt"] = f"{type(e).__name__}: {str(e)[:100]}"
     cache_put("sig_flags", flags)
     tracks = track_records(S1, members)
     # add the track-record point now that we know it
@@ -1054,6 +1079,7 @@ def run(mode="daily"):
             ["Bought after a big fall", "5"], ["Small company", "5 to 6"],
             ["Good track record (beat the S&P 500 by 4%+)", "8"],
             ["Company insiders", "top executive 15, officer 10, director 6; $1M+ 10; stake +25% 8; 3+ insiders buying 15; unplanned sale 10; well-timed sale 15"],
+            ["Insider at other companies too (whole market, 4 months of filings)", "also an insider at one of your 40: 6; also bought at another company where they are an insider: 5"],
         ]})
     print(f"  signals: {len(sigs)} scored, {sum(1 for s in sigs if s['level'] == 'strong')} strong, {len(upcoming)} catalysts, "
           f"{len(mem_of)} members matched, {round(time.time() - t0)}s, errors: {list(errors)}", flush=True)

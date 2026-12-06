@@ -1,5 +1,5 @@
 // Black Terminal: layout, command line, router, watchlist monitor and alerts panel.
-import { both, countdown, day, offsets, session } from './time.js';
+import { both, countdown, day, exact, offsets, session } from './time.js';
 import { S, allAlerts, loadCore, on, px, seen, startLive, startRefresh, volPace } from './store.js';
 import { esc, num, pct, rvolCell, sevDot, tk, trendBar } from './ui.js';
 import * as V from './views.js';
@@ -7,6 +7,7 @@ import { countUp, flashPrices, flow, initGlow } from './fx.js';
 import { fitCharts } from './charts.js';
 import { journalPage } from './journal.js';
 import { annotate, initInfo } from './info.js';
+import { initPolish, polish } from './polish.js';
 import { glossaryPage } from './learn.js';
 import { alertsPage, comingPage, happenedPage } from './timeline.js';
 import { aiPage } from './aitech.js';
@@ -100,13 +101,13 @@ function tickHeader() {
   $('#session').className = `session ${s.state}`;
   $('#session').innerHTML = `<b>${s.label.charAt(0) + s.label.slice(1).toLowerCase()}</b>${s.holiday ? ' holiday' : ''}${s.early ? ' early close' : ''}
     <span>${s.nextLabel.toLowerCase()} in ${countdown(s.ms)}</span>`;
-  $('#session').title = `${s.nextLabel} at ${new Date(s.next).toUTCString()}`;
+  $('#session').title = `${s.nextLabel}: ${exact(s.next)}`;
   const f = S.feed;
   $('#feed').className = `feed ${f.state}`;
   $('#feed').innerHTML = `<span class="dot"></span>${esc(f.msg)}`;
   if (S.meta) {
     const age = Math.round((now - new Date(S.meta.generated)) / 60000);
-    $('#dataage').innerHTML = `Updated ${age < 90 ? age + 'm' : Math.round(age / 60) + 'h'} ago`;
+    $('#dataage').innerHTML = `<span class="when" data-tip="Robots' last update: ${exact(new Date(S.meta.generated))}">Updated ${age < 90 ? age + 'm' : Math.round(age / 60) + 'h'} ago</span>`;
   }
 }
 
@@ -277,10 +278,11 @@ async function start() {
   window.addEventListener('hashchange', route);
   { // keep SVG chart text readable whatever the card width
     // and add the "i" explanation icons to any new labels
-    let tm = 0; const fit = () => { clearTimeout(tm); tm = setTimeout(() => { fitCharts(document.getElementById('view') || document); annotate(document.getElementById('view')); annotate(document.getElementById('rail')); readableDates(document.getElementById('view')); readableDates(document.getElementById('rail')); }, 60); };
+    let tm = 0; const fit = () => { clearTimeout(tm); tm = setTimeout(() => { fitCharts(document.getElementById('view') || document); annotate(document.getElementById('view')); annotate(document.getElementById('rail')); readableDates(document.getElementById('view')); readableDates(document.getElementById('rail')); polish(document.getElementById('view')); }, 60); };
     new MutationObserver(fit).observe(document.getElementById('view') || document.body, { childList: true, subtree: true });
     new MutationObserver(fit).observe(document.getElementById('rail') || document.body, { childList: true, subtree: true });
     initInfo();
+    initPolish();
     window.addEventListener('resize', fit);
   }
   renderAlerts();

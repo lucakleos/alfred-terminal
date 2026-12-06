@@ -25,7 +25,93 @@ def _index(d):
     return out
 
 
+# ---------------------------------------------------------------- who is an insider where (whole market)
+# EDGAR's daily index lists every insider filing (Forms 3, 4, 5) once under the company and once under each person who
+# filed it, with the same file name. Grouping the lines by file name gives person -> companies for every filing of the
+# last 4 months without opening a single filing (one index file per day). Used for "Also insider at" and by the radar.
+IDX_RX = re.compile(r"^(3|3/A|4|4/A|5|5/A)\s+(.+?)\s+(\d{1,10})\s+(\d{4}-?\d{2}-?\d{2})\s+(edgar/\S+)\s*$")
+ROSTER_DAYS_PER_RUN = 30
+
+
+def _idx_lines(d):
+    return sec_get(f"https://www.sec.gov/Archives/edgar/daily-index/{d.year}/QTR{(d.month - 1) // 3 + 1}/form.{d:%Y%m%d}.idx", as_json=False)
+
+
+def roster(errors):
+    st = cache_get("market_roles", {}) or {}
+    owners = st.get("o", {})      # person CIK -> {company CIK: last filing date}
+    iss = st.get("iss", {})       # company CIK -> [ticker, name]
+    done = set(st.get("days", []))
+    tick_of = {}
+    for t, c in (cache_get("cik_map", {}) or {}).items():
+        tick_of.setdefault(str(int(c)), t)
+    cut = today() - dt.timedelta(days=KEEP_DAYS)
+    want = []
+    d = today()
+    while d > cut:
+        d -= dt.timedelta(days=1)
+        if d.weekday() < 5 and d.isoformat() not in done:
+            want.append(d)
+    # newest days first (yesterday's filings matter most), then fill the 4 months back a few weeks per run
+    got = 0
+    for d in want[:ROSTER_DAYS_PER_RUN]:
+        try:
+            txt = _idx_lines(d)
+        except Exception as e:
+            if "404" in str(e):          # holiday: no index that day
+                done.add(d.isoformat())
+            else:
+                errors[f"roster_{d}"] = str(e)[:80]
+            continue
+        groups = {}
+        for line in txt.splitlines():
+            m = IDX_RX.match(line)
+            if m:
+                groups.setdefault(m.group(5).split("/")[-1], []).append((str(int(m.group(3))), m.group(2).strip()))
+        ds = d.isoformat()
+        for rows in groups.values():
+            cos = [(c, n) for c, n in rows if c in tick_of]
+            if len(cos) != 1:               # no listed company in the group, or two (a company owning 10% of another): skip
+                continue
+            co, name = cos[0]
+            iss[co] = [tick_of[co], name.title() if name.isupper() else name]
+            for c, _ in rows:
+                if c != co:
+                    o = owners.setdefault(c, {})
+                    if o.get(co, "") < ds:
+                        o[co] = ds
+        done.add(ds)
+        got += 1
+    cs = cut.isoformat()
+    owners = {c: {k: v for k, v in o.items() if v >= cs} for c, o in owners.items()}
+    owners = {c: o for c, o in owners.items() if o}
+    used = {k for o in owners.values() for k in o}
+    iss = {k: v for k, v in iss.items() if k in used}
+    cache_put("market_roles", {"generated": iso(), "days": sorted(x for x in done if x >= cs), "o": owners, "iss": iss})
+    multi = sum(1 for o in owners.values() if len(o) > 1)
+    print(f"  insider roster: {got} new days, {len(owners)} people, {multi} at 2+ companies, {len(iss)} companies", flush=True)
+    return owners, iss
+
+
+def elsewhere(cik, owners=None, iss=None, skip=()):
+    """Other listed companies where this person filed as an insider in the last 4 months: [[ticker, name, last date, company CIK]]."""
+    if owners is None:
+        st = cache_get("market_roles", {}) or {}
+        owners, iss = st.get("o", {}), st.get("iss", {})
+    try:
+        o = owners.get(str(int(cik)), {})
+    except (TypeError, ValueError):
+        return []
+    out = [[iss[k][0], iss[k][1], v, k] for k, v in o.items() if k in iss and iss[k][0] not in skip]
+    return sorted(out, key=lambda x: x[2], reverse=True)
+
+
 def run():
+    errors0 = {}
+    try:
+        roster(errors0)
+    except Exception as e:
+        errors0["roster"] = f"{type(e).__name__}: {str(e)[:100]}"
     st = cache_get("market_insiders", {}) or {}
     done = set(st.get("done", []))
     txns = st.get("txns", [])
@@ -85,4 +171,4 @@ def run():
     cache_put("market_insiders", {"generated": iso(), "done": sorted(done)[-20000:], "txns": sorted(txns, key=lambda x: x["filed"], reverse=True),
                                   "clusters": clusters})
     print(f"  {n} new Form 4s, {len(txns)} trades kept", flush=True)
-    return errors
+    return {**errors0, **errors}

@@ -83,11 +83,51 @@ export function isTradingDay(ymd) {
   return d !== 0 && d !== 6 && !HOLIDAYS.has(ymd);
 }
 
-function addDays(ymd, k) {
+export function addDays(ymd, k) {
   const d = new Date(ymd + 'T12:00:00Z');
   d.setUTCDate(d.getUTCDate() + k);
   return d.toISOString().slice(0, 10);
 }
+
+// ---------------------------------------------------------------- exact days and times for "today", "last session", "3h ago"...
+const WD = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+// "Fri 5 Dec 2026"
+export function dayName(ymd, { year = true } = {}) {
+  if (!ymd) return '';
+  const d = new Date(ymd.slice(0, 10) + 'T12:00:00Z');
+  return `${WD[d.getUTCDay()]} ${d.getUTCDate()} ${MONTHS[d.getUTCMonth()]}${year ? ' ' + d.getUTCFullYear() : ''}`;
+}
+// "Fri 5 Dec 2026, 16:00 New York · 22:00 Spain" (the Spain date is added when it is already the next day there)
+export function exact(input) {
+  const t = input instanceof Date ? input : new Date(typeof input === 'number' && input < 1e12 ? input * 1000 : input);
+  if (isNaN(t)) return '';
+  const n = wall(t, NY), e = wall(t, ES);
+  return `${dayName(n.ymd)}, ${hm(n)} New York · ${hm(e)}${e.ymd !== n.ymd ? ' on ' + dayName(e.ymd, { year: false }) : ''} Spain`;
+}
+export const nyToday = (now = new Date()) => wall(now, NY).ymd;
+export function prevSession(ymd) { let d = addDays(ymd, -1); while (!isTradingDay(d)) d = addDays(d, -1); return d; }
+export function nextSession(ymd) { let d = addDays(ymd, 1); while (!isTradingDay(d)) d = addDays(d, 1); return d; }
+export const closeTime = (ymd) => (EARLY.has(ymd) ? '13:00' : '16:00');
+// the latest session that has started (today once the bell has rung, otherwise the one before)
+export function lastSession(now = new Date()) {
+  const t = nyToday(now);
+  return isTradingDay(t) && now >= fromWall(t, '09:30', NY) ? t : prevSession(t);
+}
+// the session still to come or under way (today until the close, otherwise the next one)
+export function upcomingSession(now = new Date()) {
+  const t = nyToday(now);
+  return isTradingDay(t) && now < fromWall(t, closeTime(t), NY) ? t : nextSession(t);
+}
+// "09:30-16:00 New York · 15:30-22:00 Spain" for that day (clock changes included)
+export function sessionHours(ymd) {
+  const o = wall(fromWall(ymd, '09:30', NY), ES), c = wall(fromWall(ymd, closeTime(ymd), NY), ES);
+  return `09:30-${closeTime(ymd)} New York · ${hm(o)}-${hm(c)} Spain${EARLY.has(ymd) ? ' (early close)' : ''}`;
+}
+// first day of a window of n sessions that ends on ymd (or, ahead, the last day of n sessions that start on ymd)
+export function sessionsBack(ymd, n) { let d = ymd; for (let i = 1; i < n; i++) d = prevSession(d); return d; }
+export function sessionsAhead(ymd, n) { let d = ymd; for (let i = 1; i < n; i++) d = nextSession(d); return d; }
+export const isHoliday = (ymd) => HOLIDAYS.has(ymd);
+export const isEarly = (ymd) => EARLY.has(ymd);
 
 // Session state: pre-market 04:00-09:30, regular 09:30-16:00 (13:00 early close), after-hours to 20:00 (NY time).
 export function session(now = new Date()) {

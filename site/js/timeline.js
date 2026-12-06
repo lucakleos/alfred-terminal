@@ -4,7 +4,7 @@
 // where it came from, how reliable that source is, who it affects, how it compares with before and
 // how the price reacted since. Calendar items add how sure the date is, the estimate vs the previous
 // number, and what usually happens on such days (measured on ~5 years of prices).
-import { ES, NY, fromWall, wall } from './time.js';
+import { ES, NY, exact, fromWall, wall } from './time.js';
 import { S, allAlerts, lazy, seen } from './store.js';
 import { esc, help, tk } from './ui.js';
 
@@ -76,26 +76,29 @@ export function feedItem(i, { unread = false, explain = '', compact = false } = 
   const imp = i.importance || 1;
   const url = i.source?.url;
   const title = url ? `<a href="${esc(url)}" target="_blank" rel="noopener">${esc(i.title)}</a>` : esc(i.title);
-  const srcs = i.nSources > 1 ? `<details class="srcs"><summary>${i.nSources} outlets carried it</summary>${(i.sources || []).map((s) =>
-    `<div>${s.url ? `<a href="${esc(s.url)}" target="_blank" rel="noopener">${esc(s.name)}</a>` : esc(s.name)} <span class="dim">${esc(TIER[s.tier] || '')}</span></div>`).join('')}</details>` : '';
+  const srcs = i.nSources > 1 ? (i.sources || []).map((s) =>
+    `<div>${s.url ? `<a href="${esc(s.url)}" target="_blank" rel="noopener">${esc(s.name)}</a>` : esc(s.name)} <span class="dim">${esc(TIER[s.tier] || '')}</span></div>`).join('') : '';
   const r = i.reaction;
+  // always visible: source + reliability badge + the stocks it affects; the rest opens under "Details"
+  const affects = i.tickers?.length && !(compact && i.tickers.length === 1 && i.title.startsWith(i.tickers[0])) ? i.tickers.map((t) => tk(t)).join(' · ') : '';
+  const meta = `<div class="ev-meta"><span class="dim">${esc(i.source?.name || 'Unknown')}${i.nSources > 1 ? ` + ${i.nSources - 1} more` : ''}</span> <span class="tb ${tr[1]}" title="${esc(i.trust?.why || '')}">${tr[0]}</span>${affects ? ` <span class="dim">·</span> ${affects}` : ''}</div>`;
   const facts = [
-    compact ? ['Source', `${esc(i.source?.name || 'Unknown')} <span class="tb ${tr[1]}" title="${esc(i.trust?.why || '')}">${tr[0]}</span>`]
-      : ['Source', `${esc(i.source?.name || 'Unknown')} ${srcs}`],
-    compact ? null : ['Reliability', `<span class="tb ${tr[1]}">${tr[0]}</span> <span class="dim">${esc(i.trust?.why || '')}</span>`],
-    i.tickers?.length && !(compact && i.tickers.length === 1 && i.title.startsWith(i.tickers[0])) ? ['Affects', i.tickers.map((t) => tk(t)).join(' · ')] : null,
+    ['Reliability', `<span class="tb ${tr[1]}">${tr[0]}</span> <span class="dim">${esc(i.trust?.why || '')}</span>`],
+    i.nSources > 1 ? ['Sources', srcs] : null,
     i.linked?.length ? ['Linked', links(i)] : null,
     i.sensitive?.length ? ['Moves most', `${sensitive(i.sensitive)} <span class="dim">(how much more than on a normal day your stocks moved on past releases like this)</span>`] : null,
     i.compare?.length ? ['Compared', i.compare.map(esc).join('<br>')] : null,
     explain ? ['What it means', esc(explain)] : null,
   ].filter(Boolean);
+  const what = [explain ? 'what it means' : '', i.linked?.length ? `linked stocks (${i.linked.length})` : '', i.sensitive?.length ? 'who moves most' : '', i.compare?.length ? 'compared with before' : ''].filter(Boolean);
   return `<article class="ev imp${imp}${unread ? ' unread' : ''}" ${i.alertId ? `data-id="${esc(i.alertId)}"` : ''}>
-    <div class="ev-t"><b>${c.ny}<i>NY</i></b><span>${c.es}<i>ES</i></span><em>${ago(ms)}</em></div>
+    <div class="ev-t"><b>${c.ny}<i>NY</i></b><span>${c.es}<i>ES</i></span><em class="when" data-tip="${esc(exact(ms))}">${ago(ms)}</em></div>
     <div class="ev-m">
       <div class="ev-tags"><span class="kb ${k[1]}">${k[0]}</span>${i.topic && i.topic !== k[0] ? `<span class="tg">${esc(i.topic)}</span>` : ''}${imp === 3 ? '<span class="tg imp">Important</span>' : ''}${i.tone != null && Math.abs(i.tone) >= 0.2 ? `<span class="tg ${cls(i.tone)}">${i.tone > 0 ? 'Positive tone' : 'Negative tone'}</span>` : ''}</div>
       <div class="ev-h">${title}</div>
-      ${i.sub ? `<div class="ev-s">${esc(i.sub)}</div>` : ''}
-      <dl class="ev-f">${facts.map(([a, b]) => `<dt>${a}</dt><dd>${b}</dd>`).join('')}</dl>
+      ${i.sub ? `<div class="ev-s${i.kind === 'news' ? ' src' : ''}">${esc(i.sub)}</div>` : ''}
+      ${meta}
+      <details class="ev-more"><summary>Details${what.length ? `<span class="dim">: ${what.join(', ')}</span>` : ''}</summary><dl class="ev-f">${facts.map(([a, b]) => `<dt>${a}</dt><dd>${b}</dd>`).join('')}</dl></details>
     </div>
     <div class="ev-r">${r && r.pct != null ? `<span class="dim small">${esc(r.t)}</span><b class="${cls(r.pct)}">${signed(r.pct)}</b><span class="dim small">${esc((r.label || '').toLowerCase())}</span>` : ''}</div>
   </article>`;
@@ -116,7 +119,7 @@ const chip = (key, val, label, cur) => `<button data-${key}="${val}" class="${cu
 // ---------------------------------------------------------------- WHAT HAPPENED
 const H_RANGE = [['1h', 'Last hour', 3600], ['today', 'Today', 0], ['3d', '3 days', 3 * 86400], ['7d', '7 days', 7 * 86400], ['30d', '30 days', 30 * 86400]];
 const H_KIND = [['all', 'All'], ['news', 'News'], ['econ', 'Economic data'], ['earnings', 'Earnings'], ['filing', 'SEC filings'], ['insider', 'Insiders'], ['congress', 'Congress'], ['alert', 'Robot alerts']];
-let hq = { range: '3d', kind: 'all', imp: false, hideOp: localStorage.getItem('tt.hideOp') !== '0', hideUnv: false, q: '', n: 100 };
+let hq = { range: '3d', kind: 'all', imp: false, hideOp: localStorage.getItem('tt.hideOp') !== '0', hideUnv: false, q: '', n: 40 };
 
 export async function happenedPage(el) {
   const f = await lazy('timeline', 'feed.json').catch(() => null);
@@ -163,14 +166,14 @@ export async function happenedPage(el) {
       <div class="ev-count dim small">${list.length.toLocaleString()} items${hiddenOp ? ` · ${hiddenOp} opinion pieces hidden` : ''}${hiddenUnv ? ` · ${hiddenUnv} not-verified stories hidden` : ''} · updated ${ago(Date.parse(f.generated))}</div>
       ${trustLegend()}
       <div class="ev-list">${grouped(list.slice(0, hq.n), (i) => feedItem(i)) || '<div class="dim pad">Nothing in this window. Try a longer time range or fewer filters.</div>'}</div>
-      ${list.length > hq.n ? '<button class="btn more">Show older</button>' : ''}`;
-    el.querySelectorAll('[data-r]').forEach((b) => (b.onclick = () => { hq = { ...hq, range: b.dataset.r, n: 100 }; draw(); }));
-    el.querySelectorAll('[data-k]').forEach((b) => (b.onclick = () => { hq = { ...hq, kind: b.dataset.k, n: 100 }; draw(); }));
+      ${list.length > hq.n ? `<button class="btn more">Show ${Math.min(60, list.length - hq.n)} older (${(list.length - hq.n).toLocaleString()} left)</button>` : ''}`;
+    el.querySelectorAll('[data-r]').forEach((b) => (b.onclick = () => { hq = { ...hq, range: b.dataset.r, n: 40 }; draw(); }));
+    el.querySelectorAll('[data-k]').forEach((b) => (b.onclick = () => { hq = { ...hq, kind: b.dataset.k, n: 40 }; draw(); }));
     el.querySelector('#h-imp').onchange = (e) => { hq.imp = e.target.checked; draw(); };
     el.querySelector('#h-op').onchange = (e) => { hq.hideOp = e.target.checked; localStorage.setItem('tt.hideOp', hq.hideOp ? '1' : '0'); draw(); };
     el.querySelector('#h-unv').onchange = (e) => { hq.hideUnv = e.target.checked; draw(); };
-    el.querySelector('#h-q').onchange = (e) => { hq = { ...hq, q: e.target.value, n: 100 }; draw(); };
-    const m = el.querySelector('.more'); if (m) m.onclick = () => { hq.n += 150; draw(); };
+    el.querySelector('#h-q').onchange = (e) => { hq = { ...hq, q: e.target.value, n: 40 }; draw(); };
+    const m = el.querySelector('.more'); if (m) m.onclick = () => { hq.n += 60; draw(); };
   };
   draw();
 }
@@ -260,24 +263,29 @@ export function calItem(e) {
     e.certaintyWhy ? ['How sure', `<span class="cb ${ce[1]}">${ce[0]}</span> <span class="dim">${esc(e.certaintyWhy)}</span>`] : null,
     e.chanceWhy ? ['Chance', `${e.chance != null ? `<b>${e.chance}%</b> ` : ''}<span class="dim">${esc(e.chanceWhy || '')}</span>`] : null,
     e.when ? ['When', esc(e.when)] : null,
-    e.tickers?.length ? ['Affects', e.tickers.map((t) => tk(t)).join(' · ')] : null,
     e.linked?.length ? ['Linked', links(e)] : null,
     e.where ? ['Where', esc(e.where)] : null,
-    ['Source', e.source?.url ? `<a href="${esc(e.source.url)}" target="_blank" rel="noopener">${esc(e.source.name)} ↗</a>` : esc(e.source?.name || '')],
   ].filter(Boolean);
   const right = e.certainty === 'possible'
     ? `<b class="big2">${e.chance != null ? `${e.chance}%` : '?'}</b><span class="dim small">chance</span>`
     : `<span class="imp-m i${im[1]}"><i></i><i></i><i></i></span><span class="dim small">${im[0].replace(' impact', '')}<br>impact</span>`;
+  // always visible: what, when, the numbers, who it affects and the source; history and the fine print open under "Details"
+  const b = e.effect?.base, st = e.earn?.stats;
+  const peek = [b ? `S&P usually ±${b.avgAbs.toFixed(2)}% on these days (±${b.normalAbs.toFixed(2)}% normal)` : '', st ? `after past reports ±${st.avgAbsMove}% on average` : '',
+    e.scenarios ? 'scenarios' : '', e.linked?.length ? `linked stocks (${e.linked.length})` : ''].filter(Boolean);
+  const src = e.source?.url ? `<a href="${esc(e.source.url)}" target="_blank" rel="noopener">${esc(e.source.name)} ↗</a>` : esc(e.source?.name || '');
+  const meta = `<div class="ev-meta">${e.tickers?.length ? `${e.tickers.map((t) => tk(t)).join(' · ')} <span class="dim">·</span> ` : ''}<span class="dim">${src}</span></div>`;
+  const more = effectBox(e) + earnBox(e) + (e.scenarios ? `<div class="ev-scen">${e.scenarios.map(([a, b2]) => `<div><b>${esc(a)}:</b> <span class="dim">${esc(b2)}</span></div>`).join('')}</div>` : '')
+    + (facts.length ? `<dl class="ev-f">${facts.map(([a, b2]) => `<dt>${a}</dt><dd>${b2}</dd>`).join('')}</dl>` : '');
   return `<article class="ev cal imp${im[1]} ${e.certainty}${out ? ' out' : ''}">
-    <div class="ev-t">${timeCol(e, c, hasTime)}<em>${out ? 'out now' : ms ? until(ms) : ''}</em></div>
+    <div class="ev-t">${timeCol(e, c, hasTime)}<em${ms ? ` class="when" data-tip="${esc(exact(ms))}"` : ''}>${out ? 'out now' : ms ? until(ms) : ''}</em></div>
     <div class="ev-m">
       <div class="ev-tags"><span class="cb ${ce[1]}">${ce[0]}</span><span class="kb ${k[1]}">${k[0]}</span><span class="tg">${im[0]}</span></div>
       <div class="ev-h">${esc(e.title)}</div>
       ${e.plain ? `<div class="ev-s">${esc(e.plain)}</div>` : ''}
-      ${nums.length ? `<div class="ev-nums">${nums.map(([a, b]) => `<div><span class="l">${a}</span><span>${b}</span></div>`).join('')}</div>` : ''}
-      ${e.scenarios ? `<div class="ev-scen">${e.scenarios.map(([a, b]) => `<div><b>${esc(a)}:</b> <span class="dim">${esc(b)}</span></div>`).join('')}</div>` : ''}
-      ${effectBox(e)}${earnBox(e)}
-      <dl class="ev-f">${facts.map(([a, b]) => `<dt>${a}</dt><dd>${b}</dd>`).join('')}</dl>
+      ${nums.length ? `<div class="ev-nums">${nums.map(([a, b2]) => `<div><span class="l">${a}</span><span>${b2}</span></div>`).join('')}</div>` : ''}
+      ${meta}
+      ${more ? `<details class="ev-more"><summary>Details${peek.length ? `<span class="dim">: ${esc(peek.join(' · '))}</span>` : ''}</summary>${more}</details>` : ''}
     </div>
     <div class="ev-r">${right}</div>
   </article>`;
@@ -384,7 +392,7 @@ const ALX = {
 };
 const A_KIND = [['all', 'All'], ['high', 'Important'], ['price', 'Price & volume'], ['setup', 'Setups'], ['insider', 'Insiders'], ['filing', 'Filings'], ['news', 'News spikes'], ['earnings', 'Earnings & macro'], ['world', 'World & AI'], ['live', 'Live (this browser)']];
 const A_RANGE = [['1', 'Today', 1], ['7', '7 days', 7], ['30', '30 days', 30], ['120', '4 months', 120]];
-let aq = { range: '7', kind: 'all', q: '', unread: false, n: 120 };
+let aq = { range: '7', kind: 'all', q: '', unread: false, n: 50 };
 const SEVW = { high: 'Important', med: 'Worth a look', low: 'FYI' };
 
 function alertAsItem(a, fx) {
@@ -426,14 +434,14 @@ export async function alertsPage(el) {
       </div>
       <div class="ev-count dim small">${list.length} alerts</div>
       <div class="ev-list">${grouped(items, (i) => feedItem(i, { unread: !read[i.alertId], explain: i.explain, compact: true })) || '<div class="dim pad">No alerts in this window.</div>'}</div>
-      ${list.length > aq.n ? '<button class="btn more">Show older</button>' : ''}`;
-    el.querySelectorAll('[data-r]').forEach((b) => (b.onclick = () => { aq = { ...aq, range: b.dataset.r, n: 120 }; draw(); }));
-    el.querySelectorAll('[data-k]').forEach((b) => (b.onclick = () => { aq = { ...aq, kind: b.dataset.k, n: 120 }; draw(); }));
+      ${list.length > aq.n ? `<button class="btn more">Show ${Math.min(100, list.length - aq.n)} older (${list.length - aq.n} left)</button>` : ''}`;
+    el.querySelectorAll('[data-r]').forEach((b) => (b.onclick = () => { aq = { ...aq, range: b.dataset.r, n: 50 }; draw(); }));
+    el.querySelectorAll('[data-k]').forEach((b) => (b.onclick = () => { aq = { ...aq, kind: b.dataset.k, n: 50 }; draw(); }));
     el.querySelector('#a-un').onchange = (e) => { aq.unread = e.target.checked; draw(); };
-    el.querySelector('#a-q').onchange = (e) => { aq = { ...aq, q: e.target.value, n: 120 }; draw(); };
+    el.querySelector('#a-q').onchange = (e) => { aq = { ...aq, q: e.target.value, n: 50 }; draw(); };
     el.querySelector('#a-all').onclick = () => { list.forEach((a) => seen(a.id)); draw(); };
     el.querySelector('.ev-list').onclick = (e) => { const it = e.target.closest('[data-id]'); if (it) { seen(it.dataset.id); it.classList.remove('unread'); } };
-    const m = el.querySelector('.more'); if (m) m.onclick = () => { aq.n += 200; draw(); };
+    const m = el.querySelector('.more'); if (m) m.onclick = () => { aq.n += 100; draw(); };
   };
   draw();
 }
@@ -444,7 +452,7 @@ export async function companyTimeline(t, n = 40) {
   const cal = await lazy('calendar', 'calendar.json').catch(() => null);
   const mine = (f?.items || []).filter((i) => (i.tickers || []).includes(t) && i.trust?.level !== 'opinion');
   const coming = (cal?.events || []).filter((e) => (e.tickers || []).includes(t));
-  return { past: grouped(mine.slice(0, n), (i) => feedItem(i)), coming: coming.map(calItem).join(''), nPast: mine.length, nComing: coming.length };
+  return { past: grouped(mine.slice(0, n), (i) => feedItem(i)), pastList: (k) => grouped(mine.slice(0, k), (i) => feedItem(i)), coming: coming.map(calItem).join(''), nPast: mine.length, nComing: coming.length };
 }
 
 // compact rows for the Today page: the latest important things, with source reliability and the move since
