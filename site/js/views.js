@@ -4,6 +4,7 @@ import { S, allAlerts, bars, company as loadCompany, lazy, px, seen, settings, v
 import * as CO from './company.js';
 import { comingUpCard, companyTimeline, latestRows } from './timeline.js';
 import { worldStrip } from './world.js';
+import { outlookStrip } from './outlook.js';
 import { bars as barSpark, big, entity, esc, help, meter, niceName, num, pct, person, rvolCell, sevDot, spark, table, tabs, tk, trendBar } from './ui.js';
 
 let liveHook = null;
@@ -32,6 +33,7 @@ export async function home(el) {
   const coming = await comingUpCard().catch(() => null);
   const latest = await latestRows(10).catch(() => null);
   const wstrip = await worldStrip().catch(() => null);
+  const ostrip = await outlookStrip().catch(() => null);
   const earn = ov.tickers.filter((f) => f.earnings && f.earnings.days <= 14).sort((a, b) => a.earnings.days - b.earnings.days);
   const vibeCls = /on/i.test(v.label) ? 'up' : /off/i.test(v.label) ? 'dn' : 'neu';
   el.innerHTML = `
@@ -56,6 +58,7 @@ export async function home(el) {
     <div>
     ${coming != null ? card(`Coming up <a href="#/calendar" class="small" style="float:right;text-transform:none;letter-spacing:0">Calendar →</a>`, coming || '<div class="dim">Nothing scheduled.</div>', 'tight')
       : card('Coming up (economy)', upcoming.length ? upcoming.map((e) => `<div class="row upc"><span class="${e.kind === 'fomc' ? 'hot' : ''}">${esc(e.name)}</span>${bothWall(e.date, e.nyTime)}</div>`).join('') : '<div class="dim">No data yet</div>', 'tight')}
+    ${ostrip ? card(`Session outlook <a href="#/outlook" class="small" style="float:right;text-transform:none;letter-spacing:0">All 10 models →</a>`, ostrip, 'tight') : ''}
     ${wstrip ? card(`World &amp; AI <span style="float:right;text-transform:none;letter-spacing:0" class="small"><a href="#/world">World →</a> · <a href="#/ai">AI &amp; Tech →</a></span>`, wstrip, 'tight') : ''}
     ${card('Earnings (next 14 days)', earn.length ? earn.map((f) => `<div class="row">${tk(f.t)} <span>${day(f.earnings.date)} · ${{ bmo: 'before open', amc: 'after close' }[f.earnings.hour] || 'time tbc'}</span><span class="dim">in ${f.earnings.days}d</span></div>`).join('') : '<div class="dim">None in your watchlist</div>', 'tight')}
     ${card('Market news', (news.market || []).slice(0, 8).map(newsRow).join('') || '<div class="dim">No news yet</div>', 'tight')}
@@ -694,6 +697,8 @@ export function helpView(el) {
     <tr><td><code>HEAT</code></td><td>Heatmap of today's moves</td></tr>
     <tr><td><code>NET</code></td><td>Connections map of everything</td></tr>
     <tr><td><code>CORR</code></td><td>Correlations</td></tr><tr><td><code>ECO</code></td><td>Economy & calendar</td></tr>
+    <tr><td><code>OUTLOOK</code> · <code>FORECAST</code></td><td>Session outlook: what ten forecasting models expect for the next session, how much they agree, expected range, betting markets</td></tr>
+    <tr><td><code>RADAR</code> · <code>PDUFA</code></td><td>Smart-money radar: politician and insider trades checked against FDA dates, trials, contracts and committees</td></tr>
     <tr><td><code>AI</code> · <code>MODELS</code> · <code>CAPEX</code></td><td>AI &amp; Tech: AI news, who leads (US vs China), open models, builders, AI spending, tech events</td></tr>
     <tr><td><code>WORLD</code> · <code>OIL</code> · <code>TRADE</code> · <code>FX</code> · <code>RISK</code> · <code>CB</code></td><td>World: map, US vs China, energy and metals, trade and tariffs, war and risk gauges, currencies, central banks</td></tr>
     <tr><td><code>NEWS</code> · <code>CAL</code> · <code>ALRT</code></td><td>What happened (news &amp; events timeline) · what's coming (calendar) · alerts</td></tr>

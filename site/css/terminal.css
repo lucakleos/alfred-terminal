@@ -609,3 +609,45 @@ a.pt:hover { border-color: var(--line2); background: var(--panel2); color: var(-
 .cchip.cc-b { border-color: rgba(139, 147, 255, .35); color: var(--accent3); } .cchip b { color: var(--text); font-weight: 600; margin-left: 4px; }
 a.rsc { display: inline-block; min-width: 26px; text-align: center; font: 600 11px/1.7 var(--mono); border-radius: 5px; padding: 0 5px; background: rgba(255, 255, 255, .06); color: var(--sub); }
 a.rsc.strong { background: rgba(240, 97, 109, .16); color: #ff9aa3; } a.rsc.watch { background: rgba(242, 201, 76, .14); color: var(--warm); }
+/* session outlook */
+.ol-hero { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); gap: 22px; }
+.olh-big { font-size: 26px; font-weight: 600; letter-spacing: -.02em; margin: 6px 0 2px; } .olh-big.up { color: var(--up); } .olh-big.dn { color: var(--dn); }
+.olh-cnt { font-size: 13px; margin-bottom: 10px; }
+.olh-b { display: flex; flex-direction: column; gap: 12px; border-left: 1px solid var(--line); padding-left: 20px; }
+.olh-stat { display: flex; flex-direction: column; gap: 2px; } .olh-stat b { font-size: 15px; font-weight: 600; }
+.seats { display: flex; flex-wrap: wrap; gap: 6px; }
+.seat { display: inline-flex; align-items: center; gap: 6px; padding: 4px 9px 4px 7px; border-radius: 8px; font-size: 12px; border: 1px solid var(--line); background: rgba(255, 255, 255, .03); color: var(--sub); }
+.seat i { font-style: normal; font-size: 10px; width: 16px; height: 16px; display: inline-grid; place-items: center; border-radius: 50%; background: rgba(255, 255, 255, .06); }
+.seat.up { border-color: rgba(76, 195, 138, .35); color: var(--text); } .seat.up i { background: rgba(76, 195, 138, .2); color: var(--up); }
+.seat.dn { border-color: rgba(240, 97, 109, .35); color: var(--text); } .seat.dn i { background: rgba(240, 97, 109, .2); color: var(--dn); }
+.seat.na { opacity: .45; }
+.mgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(360px, 1fr)); gap: 14px; margin-top: 14px; }
+.mgrid > div > .card, .mgrid > .card { height: 100%; margin: 0; }
+.mcard { display: flex; flex-direction: column; gap: 8px; }
+.mc-h { display: flex; justify-content: space-between; align-items: center; gap: 8px; } .mc-n { font-size: 15px; }
+.vw { font: 600 11px/1.8 var(--mono); padding: 0 8px; border-radius: 6px; background: rgba(255, 255, 255, .06); color: var(--dim); white-space: nowrap; }
+.vw.up { background: rgba(76, 195, 138, .15); color: var(--up); } .vw.dn { background: rgba(240, 97, 109, .15); color: var(--dn); }
+.opm { position: relative; height: 26px; margin: 2px 0; }
+.opm::before { content: ""; position: absolute; left: 0; right: 0; top: 8px; height: 6px; border-radius: 3px; background: linear-gradient(90deg, rgba(240, 97, 109, .45), rgba(255, 255, 255, .06) 50%, rgba(76, 195, 138, .45)); }
+.opm-z { position: absolute; top: 6px; height: 10px; background: rgba(255, 255, 255, .07); border-radius: 3px; }
+.opm-0 { position: absolute; left: 50%; top: 4px; height: 14px; border-left: 1px dashed rgba(255, 255, 255, .35); }
+.opm-m { position: absolute; top: 3px; width: 16px; height: 16px; margin-left: -8px; border-radius: 50%; background: var(--sub); border: 3px solid var(--panel); box-shadow: 0 0 0 1px rgba(255, 255, 255, .2); }
+.opm-m.up { background: var(--up); } .opm-m.dn { background: var(--dn); }
+.opm-l, .opm-r { position: absolute; top: 16px; font-size: 10px; color: var(--dim); } .opm-l { left: 0; } .opm-r { right: 0; }
+.mc-p { font-size: 13px; color: var(--sub); } .mc-p b { color: var(--text); }
+.mc-w { margin: 0; padding-left: 16px; font-size: 12.5px; color: var(--sub); line-height: 1.5; display: flex; flex-direction: column; gap: 2px; }
+.mc-r { color: var(--sub); line-height: 1.5; } .mc-r b { color: var(--text); }
+.lk { display: inline-block; font-size: 10.5px; padding: 0 7px; border-radius: 5px; border: 1px solid var(--line2); color: var(--dim); margin-left: 4px; white-space: nowrap; }
+.lk.lk-g { border-color: rgba(76, 195, 138, .5); color: var(--up); } .lk.lk-m { border-color: rgba(242, 201, 76, .45); color: var(--warm); } .lk.lk-b { border-color: rgba(240, 97, 109, .45); color: var(--dn); }
+.odots { display: flex; gap: 3px; flex-wrap: wrap; } .odots i { font-style: normal; font-size: 9px; width: 16px; height: 16px; display: grid; place-items: center; border-radius: 4px; background: rgba(255, 255, 255, .05); color: var(--dim); }
+.odots i.ok { background: rgba(76, 195, 138, .18); color: var(--up); } .odots i.bad { background: rgba(240, 97, 109, .16); color: var(--dn); }
+.mc-f summary { cursor: pointer; font-size: 12px; color: var(--accent3); } .mc-f p { font-size: 12.5px; color: var(--sub); line-height: 1.5; margin: 6px 0; }
+.fml { white-space: pre-wrap; font: 11.5px/1.6 var(--mono); color: var(--text); background: rgba(255, 255, 255, .03); border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; margin: 6px 0; }
+.rg { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; } .rg > div { display: flex; flex-direction: column; gap: 2px; } .rg b { font-size: 18px; font-weight: 600; }
+.rgbar { position: relative; display: grid; grid-template-columns: 3fr 4fr 2fr 1fr; margin-top: 12px; height: 22px; border-radius: 6px; overflow: hidden; background: linear-gradient(90deg, rgba(94, 200, 229, .18), rgba(139, 147, 255, .18) 50%, rgba(242, 201, 76, .22) 80%, rgba(240, 97, 109, .3)); }
+.rgbar span { font-size: 10.5px; color: var(--sub); display: grid; place-items: center; border-right: 1px solid rgba(0, 0, 0, .3); }
+.rgfill { position: absolute; top: 0; bottom: 0; width: 3px; margin-left: -1px; background: #fff; box-shadow: 0 0 8px rgba(255, 255, 255, .7); }
+.sw { display: inline-block; width: 9px; height: 9px; border-radius: 3px; margin-right: 7px; vertical-align: 0; }
+.olstrip { display: grid; grid-template-columns: 1.6fr 1fr 1fr 1fr; gap: 12px; color: var(--text); }
+.olstrip > span { display: flex; flex-direction: column; gap: 2px; } .olstrip b { font-size: 14px; } .olstrip b.up { color: var(--up); } .olstrip b.dn { color: var(--dn); }
+@media (max-width: 1100px) { .ol-hero { grid-template-columns: 1fr; } .olh-b { border-left: 0; padding-left: 0; } .rg { grid-template-columns: 1fr 1fr; } .olstrip { grid-template-columns: 1fr 1fr; } }

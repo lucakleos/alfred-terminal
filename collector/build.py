@@ -428,6 +428,7 @@ def make_alerts(over, filings, insiders_txn, macro_events, prev):
         print("world alerts failed:", e)
     try:
         _radar_alerts(add)
+        _outlook_alerts(add)
     except Exception as e:
         print("radar alerts failed:", e)
     cutoff = iso(now_utc() - dt.timedelta(days=ALERT_KEEP_DAYS))
@@ -447,6 +448,21 @@ def _radar_alerts(add):
         add(f"radar:{s['id']}", "high" if s.get("ahead") else "med", "insider", s["t"],
             f"Radar {s['score']}: {who} {'bought' if s['side'] == 'buy' else 'sold'} {s['t']}",
             " ".join(r["text"] for r in top), "#/radar", iso(dt.datetime.fromisoformat((s.get("filed") or str(today())) + "T21:00:00+00:00")))
+
+
+def _outlook_alerts(add):
+    """When the forecast models all point the same way for the next session (rare), say so once."""
+    O = read_json(DATA / "outlook.json", {}) or {}
+    T = (O.get("targets") or {}).get("SPY") or {}
+    v, s = T.get("votes") or {}, O.get("session")
+    if not s or v.get("bucket") not in ("allUp", "allDown"):
+        return
+    up = v["bucket"] == "allUp"
+    h = (T.get("buckets") or {}).get(v["bucket"]) or {}
+    hist = f" On past days like this SPY's session went {'up' if up else 'down'} {round((h['upRate'] if up else 1 - h['upRate']) * 100)}% of {h['n']} times." if h.get("n") else ""
+    add(f"outlook:{s}:{v['bucket']}", "med", "world", "SPY",
+        f"All forecast models with a view say {'UP' if up else 'DOWN'} for the {s} session ({v['up'] if up else v['down']} of {v['have']})",
+        f"No model points the other way.{hist} See the Session outlook page.", "#/outlook", O.get("generated") or iso())
 
 
 BIG_LABS = {"OpenAI", "Anthropic", "Google", "xAI", "Meta", "DeepSeek", "Alibaba Qwen", "Moonshot (Kimi)", "Mistral", "Zhipu (GLM)"}

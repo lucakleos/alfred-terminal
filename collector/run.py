@@ -48,6 +48,9 @@ def main(mode):
         import intl
         step("aitech", lambda: aitech.run("daily"))
         step("intl", lambda: intl.run("daily"))
+    elif mode == "outlook":
+        import outlook
+        step("outlook", lambda: outlook.run("daily"))
     elif mode == "radar":
         # Smart-money radar only: Congress trades, then the radar robot
         import congress
@@ -85,6 +88,9 @@ def main(mode):
         # Smart-money radar: full refresh once a day, re-scoring only during the session
         import signals
         step("signals", lambda: signals.run(mode))
+        # Session outlook: models re-tested once a day, betting markets refreshed every hour
+        import outlook
+        step("outlook", lambda: outlook.run(mode))
         if mode == "weekly":
             step("politics", politics.run)
 

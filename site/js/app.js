@@ -12,12 +12,14 @@ import { alertsPage, comingPage, happenedPage } from './timeline.js';
 import { aiPage } from './aitech.js';
 import { worldPage } from './world.js';
 import { radarPage } from './radar.js';
+import { outlookPage } from './outlook.js';
 
 const $ = (s) => document.querySelector(s);
 
 
 // ---------------------------------------------------------------- side navigation
 const ICON = {
+  outlook: '<path d="M3 17l5-6 4 3 5-7 4 4"/><path d="M17 7h4v4"/>',
   radar: '<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><path d="M12 12l6-6"/><circle cx="12" cy="12" r="1"/>',
   vol: '<path d="M5 20V12M10 20V6M15 20v-9M20 20V9"/>',
   ins: '<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.8-3.6 3.4-5.5 6.5-5.5s5.7 1.9 6.5 5.5M17 7v6M14 10h6"/>',
@@ -38,7 +40,7 @@ const ICON = {
   world: '<circle cx="12" cy="12" r="9"/><path d="M4 9h16M4 15h16M12 3c3 3 3 15 0 18M12 3c-3 3-3 15 0 18"/>',
   help: '<circle cx="12" cy="12" r="9"/><path d="M9.5 9a2.5 2.5 0 1 1 3.5 2.3c-.8.4-1 1-1 1.7M12 17h.01"/>',
 };
-const NAV = [['Trading', [['#/', 'Today', 'today'], ['#/watchlist', 'Watchlist', 'list'], ['#/heat', 'Heatmap', 'heat'], ['#/volume', 'Volume', 'vol'], ['#/news', 'News & events', 'news'], ['#/calendar', 'Calendar', 'cal'], ['#/alerts', 'Alerts', 'bell'], ['#/report', 'Reports', 'doc'], ['#/journal', 'My trades', 'journal']]],
+const NAV = [['Trading', [['#/', 'Today', 'today'], ['#/outlook', 'Session outlook', 'outlook'], ['#/watchlist', 'Watchlist', 'list'], ['#/heat', 'Heatmap', 'heat'], ['#/volume', 'Volume', 'vol'], ['#/news', 'News & events', 'news'], ['#/calendar', 'Calendar', 'cal'], ['#/alerts', 'Alerts', 'bell'], ['#/report', 'Reports', 'doc'], ['#/journal', 'My trades', 'journal']]],
   ['Macro', [['#/ai', 'AI & Tech', 'ai'], ['#/world', 'World', 'world'], ['#/markets', 'Markets', 'markets'], ['#/economy', 'Economy', 'globe'], ['#/sectors', 'Sectors', 'sectors'], ['#/screener', 'Screener', 'screen']]],
   ['Research', [['#/radar', 'Smart-money radar', 'radar'], ['#/insiders', 'Insider trades', 'ins'], ['#/congress', 'Congress trades', 'cap'], ['#/net', 'Connections', 'net'], ['#/people', 'People', 'people'], ['#/corr', 'Correlations', 'corr'], ['#/checks', 'Checks', 'check']]],
   ['', [['#/tools', 'Tools', 'tools'], ['#/glossary', 'Glossary', 'learn'], ['#/settings', 'Settings', 'gear'], ['#/help', 'Help', 'help']]]];
@@ -54,7 +56,7 @@ const GLOBAL = { HOME: '#/', H: '#/', CORR: '#/corr', NET: '#/net', MAP: '#/net'
   ALRT: '#/alerts', ALERTS: '#/alerts', CHK: '#/checks', CHECKS: '#/checks', RPT: '#/report', REPORT: '#/report',
   SET: '#/settings', SETTINGS: '#/settings', HELP: '#/help', OPP: '#/', HEAT: '#/heat', PPL: '#/people',
   MKT: '#/markets', MARKETS: '#/markets', WEI: '#/markets', ECON: '#/economy', COUNTRY: '#/economy/countries', SECT: '#/sectors', SECTORS: '#/sectors',
-  SCRN: '#/screener', RADAR: '#/radar', SMART: '#/radar', SIGNALS: '#/radar', PDUFA: '#/radar/catalysts', FDA: '#/radar/catalysts', CATALYSTS: '#/radar/catalysts', TRACK: '#/radar/tracks', INSIDER: '#/insiders', INS: '#/insiders', CONGRESS: '#/congress', CONG: '#/congress', VOL: '#/volume', EQS: '#/screener', WL: '#/watchlist', TOOLS: '#/tools', SIZE: '#/tools',
+  SCRN: '#/screener', OUTLOOK: '#/outlook', FORECAST: '#/outlook', COUNCIL: '#/outlook', MODELSREC: '#/outlook/record', RADAR: '#/radar', SMART: '#/radar', SIGNALS: '#/radar', PDUFA: '#/radar/catalysts', FDA: '#/radar/catalysts', CATALYSTS: '#/radar/catalysts', TRACK: '#/radar/tracks', INSIDER: '#/insiders', INS: '#/insiders', CONGRESS: '#/congress', CONG: '#/congress', VOL: '#/volume', EQS: '#/screener', WL: '#/watchlist', TOOLS: '#/tools', SIZE: '#/tools',
   GLOSSARY: '#/glossary', GLOSS: '#/glossary', LEARN: '#/glossary', DEF: '#/glossary',
   CAL: '#/calendar', CALENDAR: '#/calendar', EVENTS: '#/calendar', EVTS: '#/calendar', COMING: '#/calendar',
   AI: '#/ai', TECH: '#/ai', MODELS: '#/ai/race', CAPEX: '#/ai/spend', WORLD: '#/world', INTL: '#/world', GLOBAL: '#/world', CHINA: '#/world',
@@ -200,6 +202,7 @@ async function route() {
       case 'screener': await V.screener(view); break;
       case 'tools': await V.tools(view); break;
       case 'radar': await radarPage(view, parts[1], parts[2]); break;
+      case 'outlook': await outlookPage(view, parts[1], parts[2]); break;
       case 'insiders': await V.insidersPage(view); break;
       case 'congress': await V.congressPage(view, parts[1]); break;
       case 'volume': await V.volumePage(view); break;

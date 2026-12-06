@@ -10,7 +10,7 @@ on:
   workflow_dispatch:
     inputs:
       mode:
-        description: "daily, intraday, weekly, extras (only the AI & Tech and World robots) or radar (only Congress trades + the Smart-money radar)"
+        description: "daily, intraday, weekly, extras (only the AI & Tech and World robots) radar (only Congress trades + the Smart-money radar) or outlook (only the Session outlook models)"
         default: "weekly"
 
 concurrency:
