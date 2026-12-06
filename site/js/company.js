@@ -63,9 +63,14 @@ async function vsSector(c) {
     ['grossMargin', 'Gross margin', '%', false], ['opMargin', 'Operating margin', '%', false], ['roe', 'Return on equity', '%', false], ['revGrowth', 'Revenue growth', '%', false],
     ['debtEquity', 'Debt / equity', 'x', true]];
   const fmt = (v, u) => (v == null ? '–' : u === '%' ? `${(v * 100).toFixed(1)}%` : `${v.toFixed(1)}x`);
+  // when the SEC yearly data lacks a figure (e.g. equity filed under another date), fall back to Finnhub's
+  const m = c.metrics || {}, pc = (x) => (x == null ? null : x / 100);
+  const FB = { pe: m.peTTM, ps: m.psTTM, roe: pc(m.roeTTM), grossMargin: pc(m.grossMarginTTM), opMargin: pc(m.operatingMarginTTM), revGrowth: pc(m.revenueGrowthTTMYoy),
+    debtEquity: m['totalDebt/totalEquityQuarterly'] ?? m['totalDebt/totalEquityAnnual'] };
+  const val = (k) => row[C[k]] ?? FB[k] ?? null;
   return card(`Valuation vs ${esc(row[C.sector])} sector ${help('This company vs the median company in its sector (all US-listed companies, SEC data). Green = better than the sector for that measure.')}`,
-    table([{ h: 'Measure', f: (k) => k[1] }, { h: esc(c.t), r: 1, f: (k) => `<b>${fmt(row[C[k[0]]], k[2])}</b>` }, { h: 'Sector median', r: 1, f: (k) => fmt(sec[k[0]]?.med, k[2]) },
-      { h: '', r: 1, f: (k) => { const a = row[C[k[0]]], b = sec[k[0]]?.med; if (a == null || b == null) return ''; const better = k[3] ? a < b : a > b; return `<span class="${better ? 'up' : 'dn'} small">${better ? 'better' : 'worse'}</span>`; } }], ks));
+    table([{ h: 'Measure', f: (k) => k[1] }, { h: esc(c.t), r: 1, f: (k) => `<b>${fmt(val(k[0]), k[2])}</b>` }, { h: 'Sector median', r: 1, f: (k) => fmt(sec[k[0]]?.med, k[2]) },
+      { h: '', r: 1, f: (k) => { const a = val(k[0]), b = sec[k[0]]?.med; if (a == null || b == null) return ''; const better = k[3] ? a < b : a > b; return `<span class="${better ? 'up' : 'dn'} small">${better ? 'better' : 'worse'}</span>`; } }], ks));
 }
 
 export async function cOverview(body, c, f) {
