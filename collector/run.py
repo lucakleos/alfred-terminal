@@ -3,6 +3,7 @@
   python collector/run.py daily      # everything except the slow weekly sources
   python collector/run.py intraday   # quick refresh: prices, filings, insiders, news
   python collector/run.py weekly     # lobbying, gov contracts, company profiles, peers
+  python collector/run.py extras     # only the AI & Tech and World pages (quick test of those robots)
   python collector/run.py sample     # fill the site with made-up sample data (for previews)
 """
 import sys
@@ -42,6 +43,11 @@ def main(mode):
         sample_macro.sample_intraday()
         for s in ("prices", "sec", "news", "macro", "politics", "universe"):
             sources[s] = {"ok": iso(), "tried": iso(), "errors": {}}
+    elif mode == "extras":
+        import aitech
+        import intl
+        step("aitech", lambda: aitech.run("daily"))
+        step("intl", lambda: intl.run("daily"))
     else:
         import macro
         import news
@@ -65,6 +71,11 @@ def main(mode):
             import insiders_market
             step("insiders_market", insiders_market.run)
             step("congress", congress.run)
+        # AI & Tech and World pages: news + odds every hour, everything else once a day
+        import aitech
+        import intl
+        step("aitech", lambda: aitech.run(mode))
+        step("intl", lambda: intl.run(mode))
         if mode == "weekly":
             step("politics", politics.run)
 

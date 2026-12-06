@@ -10,7 +10,7 @@ on:
   workflow_dispatch:
     inputs:
       mode:
-        description: "daily, intraday or weekly"
+        description: "daily, intraday, weekly or extras (only the AI & Tech and World robots)"
         default: "weekly"
 
 concurrency:
@@ -46,6 +46,7 @@ jobs:
           FRED_KEY: ${{ secrets.FRED_KEY }}
           ALPACA_KEY_ID: ${{ secrets.ALPACA_KEY_ID }}
           ALPACA_SECRET: ${{ secrets.ALPACA_SECRET }}
+          GITHUB_TOKEN: ${{ github.token }}
         timeout-minutes: 45
         run: python -u collector/run.py ${{ steps.mode.outputs.mode }}
       - name: Save results

@@ -62,7 +62,8 @@ FRED_RELEASES = {
     9: "Retail sales", 54: "PCE / personal income", 180: "Initial jobless claims", 192: "JOLTS job openings",
 }
 
-# FOMC decision days (2nd day of the meeting, 2:00 PM New York).
-# 2026 dates are the Fed's published calendar. 2027 is NOT filled yet (guess-free): add when published.
+# FOMC decision days (2nd day of the meeting, 2:00 PM New York), from the Fed's published calendar.
+# 2027: Fed press release 12 Nov 2026 (the 26-27 Oct 2027 meeting is a strategy meeting with no rate decision, so it's left out).
 FOMC_DAYS = ["2026-01-28", "2026-03-18", "2026-04-29", "2026-06-17", "2026-07-29",
-             "2026-09-16", "2026-10-28", "2026-12-09"]
+             "2026-09-16", "2026-10-28", "2026-12-09",
+             "2027-01-27", "2027-03-17", "2027-04-28", "2027-06-09", "2027-07-28", "2027-09-15", "2027-11-17"]
