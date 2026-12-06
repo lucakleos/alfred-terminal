@@ -33,13 +33,37 @@ def fh(path, **params):
     return get(f"{FH}/{path}", params=params, host_gap=1.05)
 
 
+ALIASES = {"GOOGL": ["google", "alphabet", "waymo", "youtube"], "META": ["meta", "facebook", "instagram", "zuckerberg"],
+           "BRK.B": ["berkshire", "buffett"], "TSLA": ["tesla", "musk"], "AMZN": ["amazon", "aws"], "MSFT": ["microsoft", "azure", "openai"],
+           "AAPL": ["apple", "iphone"], "NVDA": ["nvidia", "jensen huang"], "LLY": ["lilly"], "UNH": ["unitedhealth", "optum"],
+           "PG": ["procter"], "KO": ["coca-cola", "coca cola", "coke"], "MCD": ["mcdonald"], "UNP": ["union pacific"], "JPM": ["jpmorgan", "dimon"]}
+
+
+def _about(it, t, cname):
+    """Finnhub's company feed also returns market roundups that merely tag the ticker. Keep a story only
+    if the ticker or company name appears in its headline or summary."""
+    text = f" {it.get('headline') or ''} {it.get('summary') or ''} ".lower()
+    words = [t.lower().replace(".b", ""), cname.lower().split()[0]] + ALIASES.get(t, [])
+    return any((f" {w}" in text or f"({w}" in text or f"${w}" in text) for w in words if len(w) >= 2)
+
+
+MARKET_WORDS = re.compile(r"stock|market|shares|wall street|fed\b|federal reserve|rate|inflation|earnings|economy|economic|dollar|oil|bond|"
+                          r"treasur|ipo|tariff|trade|gdp|jobs|payroll|nasdaq|s&p|dow\b|bitcoin|crypto|bank|invest|price|sales|revenue|"
+                          r"profit|deal|merger|acqui|chip|semiconductor|\bai\b|tech|ceo|company|companies|sec\b|fund|yield|recession|consumer|retail", re.I)
+
+
+def _markety(i):
+    """The 'general' feed mixes in world news (wars, crime). Keep business and market stories only."""
+    return bool(MARKET_WORDS.search(f"{i.get('headline') or ''} {i.get('summary') or ''}"))
+
+
 def run(weekly=False, full=False):
     if not FINNHUB_KEY:
         return {"_all": "FINNHUB_KEY not set"}
     errors = {}
     news = cache_get("news", {})
     frm, to = (today() - dt.timedelta(days=7)).isoformat(), today().isoformat()
-    for t, _, _ in WATCHLIST:
+    for t, cname, _ in WATCHLIST:
         print("  ", t, end=" ", flush=True)
         try:
             items = fh("company-news", symbol=t, **{"from": frm, "to": to})
@@ -49,6 +73,8 @@ def run(weekly=False, full=False):
                 if key in seen:
                     continue
                 seen.add(key)
+                if not _about(it, t, cname):
+                    continue
                 out.append({"ts": it.get("datetime"), "headline": it.get("headline"), "source": it.get("source"),
                             "url": it.get("url"), "summary": (it.get("summary") or "")[:300],
                             "related": it.get("related"),
@@ -61,7 +87,7 @@ def run(weekly=False, full=False):
         gen = fh("news", category="general")
         cache_put("market_news", [{"ts": i.get("datetime"), "headline": i.get("headline"), "source": i.get("source"),
                                    "url": i.get("url"), "sent": sentiment(i.get("headline", "") + " " + i.get("summary", ""))}
-                                  for i in gen[:60]])
+                                  for i in gen if _markety(i)][:60])
     except Exception as e:
         errors["_general"] = str(e)[:150]
     try:

@@ -76,7 +76,16 @@ const opts = (el, intra) => ({
   layout: { attributionLogo: false, background: { color: 'transparent' }, textColor: '#5c6068', fontFamily: 'Inter, -apple-system, sans-serif', fontSize: 11 },
   grid: { vertLines: { visible: false }, horzLines: { color: 'rgba(255,255,255,.035)' } },
   rightPriceScale: { borderVisible: false, scaleMargins: { top: 0.12, bottom: 0.18 } },
-  timeScale: { borderVisible: false, timeVisible: intra, secondsVisible: false, rightOffset: 2, fixLeftEdge: true },
+  timeScale: { borderVisible: false, timeVisible: intra, secondsVisible: false, rightOffset: 2, fixLeftEdge: true,
+    // label day ticks "4 Jun" instead of a bare "4"
+    tickMarkFormatter: (time, type) => {
+      const d = typeof time === 'number' ? new Date(time * 1000) : typeof time === 'string' ? new Date(time + 'T00:00:00Z') : new Date(Date.UTC(time.year, time.month - 1, time.day));
+      const M = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'][d.getUTCMonth()];
+      if (type === 0) return String(d.getUTCFullYear());
+      if (type === 1) return M;
+      if (type === 2) return `${d.getUTCDate()} ${M}`;
+      return `${String(d.getUTCHours()).padStart(2, '0')}:${String(d.getUTCMinutes()).padStart(2, '0')}`;
+    } },
   crosshair: { mode: 0, vertLine: { color: 'rgba(255,255,255,.25)', style: 3, width: 1, labelBackgroundColor: '#1c1d20' },
     horzLine: { color: 'rgba(255,255,255,.15)', style: 3, width: 1, labelBackgroundColor: '#1c1d20' } },
   handleScale: { axisPressedMouseMove: false }, localization: { priceFormatter: (p) => num(p) },

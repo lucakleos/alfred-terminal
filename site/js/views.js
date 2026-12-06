@@ -2,7 +2,7 @@
 import { both, bothWall, day, wall, NY } from './time.js';
 import { S, allAlerts, bars, company as loadCompany, lazy, px, seen, settings, volPace } from './store.js';
 import * as CO from './company.js';
-import { bars as barSpark, big, entity, esc, help, meter, num, pct, person, rvolCell, sevDot, spark, table, tabs, tk, trendBar } from './ui.js';
+import { bars as barSpark, big, entity, esc, help, meter, niceName, num, pct, person, rvolCell, sevDot, spark, table, tabs, tk, trendBar } from './ui.js';
 
 let liveHook = null;
 export const onLive = () => liveHook && liveHook();
@@ -50,26 +50,34 @@ export async function home(el) {
       <div><span class="dim">Events today</span><b>${(v.eventsToday || []).map((e) => esc(e.name)).join(', ') || 'none'}</b></div>
     </div></div>
   <div class="groups">${(v.groups || []).map((g) => `<a href="#/heat" class="gtile ${g.chg > 0 ? 'up' : 'dn'}"><span>${esc(g.label)}</span><b>${pct(g.chg)}</b><span class="dim small">trend ${g.trend}</span></a>`).join('')}</div>
-  <div class="cols2">
-    ${card(`Opportunity board ${help('Ranked by how much is happening (trend strength, volume, gaps, catalysts, insider buys, news). It tells you where to look; you pick entries from the candles.')}`,
+  <div class="cols2" style="align-items:start">
+    <div>${card(`Opportunity board ${help('Ranked by how much is happening (trend strength, volume, gaps, catalysts, insider buys, news). It tells you where to look; you pick entries from the candles.')}`,
     table([{ h: 'Tkr', f: (o) => tk(o.t) }, { h: 'Att', r: 1, f: (o) => `<span class="att a${Math.min(4, Math.floor(o.attention / 20))}">${o.attention}</span>` },
       { h: 'Bias', f: (o) => `<span class="${/ull/.test(o.bias) ? 'up' : /ear/.test(o.bias) ? 'dn' : 'dim'}">${esc(o.bias)}</span>` },
       { h: 'Why', f: (o) => `<span class="small">${esc((o.reasons || []).join(' · '))}</span>` }], opp))}
+    ${card('Watchlist news', (news.watchlist || []).slice(0, 12).map((n) => newsRow(n, true)).join('') || '<div class="dim">No news yet</div>')}</div>
     <div>
-    ${card('Coming up (economy)', upcoming.length ? upcoming.map((e) => `<div class="row"><span class="${e.kind === 'fomc' ? 'hot' : ''}">${esc(e.name)}</span>${bothWall(e.date, e.nyTime)}</div>`).join('') : '<div class="dim">No data yet</div>', 'tight')}
+    ${card('Coming up (economy)', upcoming.length ? upcoming.map((e) => `<div class="row upc"><span class="${e.kind === 'fomc' ? 'hot' : ''}">${esc(e.name)}</span>${bothWall(e.date, e.nyTime)}</div>`).join('') : '<div class="dim">No data yet</div>', 'tight')}
     ${card('Earnings (next 14 days)', earn.length ? earn.map((f) => `<div class="row">${tk(f.t)} <span>${day(f.earnings.date)} · ${{ bmo: 'before open', amc: 'after close' }[f.earnings.hour] || 'time tbc'}</span><span class="dim">in ${f.earnings.days}d</span></div>`).join('') : '<div class="dim">None in your watchlist</div>', 'tight')}
     ${card('Market news', (news.market || []).slice(0, 8).map(newsRow).join('') || '<div class="dim">No news yet</div>', 'tight')}
     </div>
   </div>
-  ${card('Watchlist news', (news.watchlist || []).slice(0, 15).map((n) => newsRow(n, true)).join('') || '<div class="dim">No news yet</div>')}
   ${await reportTeaser()}`;
   liveHook = null;
+}
+
+// plain-English summary of a source's problems (no raw error pages)
+function errSummary(errors) {
+  const e = Object.entries(errors || {}); if (!e.length) return '<span class="up">no problems</span>';
+  const why = (m) => /skipped|failed too often|gave up|429|403|blocked/i.test(m) ? 'source refused or rate-limited us' : /not a stock/i.test(m) ? 'not available from the free feeds' : /timed? ?out/i.test(m) ? 'timed out' : 'could not be read';
+  const groups = {}; for (const [k, m] of e) { const w = why(String(m)); (groups[w] = groups[w] || []).push(k.replace(/^y_/, '').replace(/_lobby$/, '')); }
+  return Object.entries(groups).map(([w, ks]) => `<span title="${esc(ks.join(', '))}">${ks.length} item${ks.length > 1 ? 's' : ''}: ${w} (${esc(ks.slice(0, 5).join(', '))}${ks.length > 5 ? '…' : ''})</span>`).join('<br>');
 }
 
 function newsRow(n, withT) {
   const s = n.sent || 0;
   return `<div class="news"><span class="sent ${s > 0.2 ? 'up' : s < -0.2 ? 'dn' : 'dim'}" title="tone ${s}">${s > 0.2 ? '▲' : s < -0.2 ? '▼' : '■'}</span>
-    ${withT && n.t ? tk(n.t) + ' ' : ''}<a href="${esc(n.url)}" target="_blank" rel="noopener">${esc(n.headline)}</a>
+    <div class="nh">${withT && n.t ? tk(n.t) + ' ' : ''}<a href="${esc(n.url)}" target="_blank" rel="noopener">${esc(n.headline)}</a></div>
     <span class="dim small meta">${esc(n.source || '')} · ${both(n.ts)}</span></div>`;
 }
 
@@ -94,8 +102,8 @@ export async function heat(el) {
 }
 
 // ---------------------------------------------------------------- company
-const CTABS = [['overview', 'Overview'], ['fin', 'Financial statements'], ['volume', 'Volume'], ['insiders', 'Insiders'], ['politics', 'Politics & Congress'],
-  ['people', 'People'], ['network', 'Connections'], ['news', 'News'], ['filings', 'SEC filings'], ['checks', 'Checks']];
+const CTABS = [['overview', 'Overview'], ['fin', 'Financials'], ['volume', 'Volume'], ['insiders', 'Insiders'], ['politics', 'Politics'],
+  ['people', 'People'], ['network', 'Connections'], ['news', 'News'], ['filings', 'Filings'], ['checks', 'Checks']];
 
 export async function company(el, t, tab) {
   liveHook = null;
@@ -281,7 +289,7 @@ async function cPeople(body, c) {
 }
 
 async function cNetwork(body, c) {
-  body.innerHTML = `<p class="dim small">Click any dot to open it. Orange = your watchlist, grey = other companies, blue = people, purple = government. Dashed = not yet verified.</p><div id="net" class="net"></div><div id="netside"></div>`;
+  body.innerHTML = `<p class="dim small">Click a box or dot to open it. Light indigo boxes = your watchlist, grey = other companies, dots = people, purple = government. Dashed line = not yet verified. Scroll to zoom, drag to move.</p><div id="net" class="net"></div><div id="netside"></div>`;
   const g = await lazy('graph', 'graph.json');
   const ids = new Set([c.t]);
   const firstHop = g.edges.filter((e) => e.from === c.t || e.to === c.t);
@@ -300,11 +308,11 @@ const ECOL = { supplier: '#4cc38a', customer: '#4cc38a', partner: '#f3d38a', inv
 function drawGraph(el, g, keep, focus, edgeFilter = () => true) {
   if (!window.vis) { el.innerHTML = '<div class="dim pad">Graph library missing</div>'; return; }
   const nodes = g.nodes.filter(keep).map((n) => ({
-    id: n.id, label: n.kind === 'person' ? n.label.split(' ').slice(0, 3).join(' ') : n.label, title: `${n.name}${n.kind === 'person' ? ' (person)' : ''}`,
+    id: n.id, label: n.kind === 'person' ? niceName(n.label).split(' ').slice(0, 3).join(' ') : n.label, title: `${n.name}${n.kind === 'person' ? ' (person)' : ''}`,
     shape: n.kind === 'person' ? 'dot' : 'box', size: n.kind === 'person' ? 8 : 12,
     color: { background: n.watch ? (n.id === focus ? '#ffffff' : '#8b93ff') : KCOL[n.kind] || '#2a2c33', border: n.id === focus ? '#8b93ff' : '#0000', highlight: { background: '#c4c8ff', border: '#fff' } },
     shapeProperties: { borderRadius: 6 }, margin: 7,
-    font: { color: n.kind === 'person' ? '#c4c8ff' : n.watch ? '#08090a' : '#d0d6e0', face: 'Inter, sans-serif', size: n.kind === 'person' ? 11 : 13 },
+    font: { color: n.kind === 'person' ? '#c4c8ff' : n.watch ? '#08090a' : '#d0d6e0', face: 'Inter, sans-serif', size: n.kind === 'person' ? 13 : 15 },
   }));
   const ids = new Set(nodes.map((n) => n.id));
   const edges = g.edges.filter((e) => ids.has(e.from) && ids.has(e.to) && edgeFilter(e)).map((e) => ({
@@ -316,6 +324,14 @@ function drawGraph(el, g, keep, focus, edgeFilter = () => true) {
   const net = new window.vis.Network(el, { nodes, edges }, {
     physics: { solver: 'forceAtlas2Based', stabilization: { iterations: 200 }, forceAtlas2Based: { gravitationalConstant: -60, springLength: 90 } },
     interaction: { hover: true, tooltipDelay: 100 }, edges: { smooth: false },
+  });
+  // the whole graph is often too spread out to read: zoom in to a readable size around the focus company
+  net.once('stabilizationIterationsDone', () => {
+    net.fit({ animation: false });
+    if (net.getScale() < 0.8) {
+      const pos = focus && ids.has(focus) ? net.getPositions([focus])[focus] : undefined;
+      net.moveTo({ position: pos, scale: 0.8, animation: { duration: 400 } });
+    }
   });
   net.on('doubleClick', (p) => p.nodes[0] && go(p.nodes[0]));
   net.on('click', (p) => p.nodes[0] && go(p.nodes[0]));
@@ -351,14 +367,20 @@ async function cFin(body, c) {
 }
 
 async function cFilings(body, c) {
-  const forms = ['All', '8-K', '10-Q', '10-K', '4', 'DEF 14A', 'SC 13', 'S-', '424'];
+  const forms = [['All', 'All'], ['8-K', '8-K news'], ['10-Q', '10-Q quarterly'], ['10-K', '10-K annual'], ['4', 'Form 4 insiders'], ['DEF 14A', 'Proxy'], ['SC 13', '13D/G big holders'], ['S-', 'S-1/S-3/S-8 share offerings'], ['424', '424 prospectus'], ['144', '144 planned sales']];
+  const FORM_DESC = { '4': 'Insider trade', '4/A': 'Insider trade (amended)', '3': 'New insider: first holdings report', '5': 'Insider annual report', '144': 'Notice of planned insider share sale',
+    '13F-HR': 'Quarterly report of stocks the company holds as an investor', 'NT 10-Q': 'Notice: quarterly report will be late', 'NT 10-K': 'Notice: annual report will be late',
+    'DEF 14A': 'Proxy: board, pay and shareholder vote', 'DEFA14A': 'Extra proxy material', '10-Q': 'Quarterly report', '10-K': 'Annual report', 'S-8': 'Registers shares for employee stock plans',
+    'S-3': 'Shelf registration (can sell new shares)', 'S-3ASR': 'Shelf registration (can sell new shares)', '424B2': 'Prospectus (bond or share offering)', '424B5': 'Prospectus (share offering)',
+    'SC 13G': 'Big holder (5%+) report, passive', 'SC 13G/A': 'Big holder (5%+) report, passive', 'SC 13D': 'Big holder (5%+) report, activist', 'SC 13D/A': 'Big holder (5%+) report, activist', 'SD': 'Conflict minerals report', 'ARS': 'Annual report to shareholders', '11-K': 'Employee savings plan report', 'FWP': 'Offering term sheet' };
+  const what = (x) => { const it = items(x.items); if (it) return it; const d = (x.desc || '').trim(); return !d || d.toUpperCase() === x.form.toUpperCase() || /^FORM /i.test(d) ? FORM_DESC[x.form] || d : d; };
   let sel = 'All';
   const draw = () => {
     const list = c.filings.filter((x) => sel === 'All' || x.form.startsWith(sel));
-    body.innerHTML = `<div class="chips">${forms.map((f) => `<button class="${f === sel ? 'on' : ''}" data-f="${f}">${f}</button>`).join('')}</div>
+    body.innerHTML = `<div class="chips">${forms.map(([f, l]) => `<button class="${f === sel ? 'on' : ''}" data-f="${f}">${l}</button>`).join('')}</div>
       <p class="dim small">Archive of everything ${esc(c.t)} filed with the SEC in the last 3 years (${c.filings.length} shown). 8-K = news events, 10-Q/10-K = quarterly/annual reports with full financial statements, 4 = insider trades, DEF 14A = board & pay (proxy).</p>
       ${table([{ h: 'Filed', f: (x) => day(x.date) }, { h: 'Form', f: (x) => `<b>${esc(x.form)}</b>` },
-        { h: 'What', f: (x) => esc(items(x.items) || x.desc || '') }, { h: '', f: (x) => x.url ? `<a href="${esc(x.url)}" target="_blank" rel="noopener">open ↗</a>` : '' }], list.slice(0, 300))}`;
+        { h: 'What', f: (x) => esc(what(x)) }, { h: '', f: (x) => x.url ? `<a href="${esc(x.url)}" target="_blank" rel="noopener">open ↗</a>` : '' }], list.slice(0, 300))}`;
     body.querySelector('.chips').onclick = (e) => { const b = e.target.closest('button'); if (b) { sel = b.dataset.f; draw(); } };
   };
   draw();
@@ -386,12 +408,12 @@ async function cNews(body, c) {
 async function cPolitics(body, c) {
   const p = c.politics || {}, lob = p.lobbying || {}, con = p.contracts || {};
   body.innerHTML = `<p class="dim small">Matched by name ("${esc(p.searchName || '')}") in the US Senate lobbying database and USAspending.gov, refreshed weekly. Name matching can include similarly named firms.</p>
-    <div class="ftiles"><div class="ft"><span class="dim">Lobbying spend (last 4 reports)</span><b>${big(lob.total_recent, '$')}</b></div>
-    <div class="ft"><span class="dim">Top federal contracts (12 months)</span><b>${big(con.top_total, '$')}</b></div></div>
+    <div class="ftiles"><div class="ft"><span class="dim">Lobbying spend (last 4 reports)</span><b>${lob.filings ? big(lob.total_recent, '$') : '<span class="dim small">not available</span>'}</b></div>
+    <div class="ft"><span class="dim">Top federal contracts (12 months)</span><b>${con.top_total ? big(con.top_total, '$') : '<span class="dim small">none found</span>'}</b></div></div>
     ${card('Lobbying reports', table([{ h: 'Period', f: (x) => esc(x.period) }, { h: 'Lobbying firm', f: (x) => esc(x.registrant) }, { h: 'Amount', r: 1, f: (x) => big(x.amount, '$') },
-      { h: 'Issues', f: (x) => `<span class="small">${esc((x.issues || []).join(', '))}</span>` }, { h: '', f: (x) => x.url ? `<a href="${esc(x.url)}" target="_blank" rel="noopener">report ↗</a>` : '' }], lob.filings || []))}
+      { h: 'Issues', f: (x) => `<span class="small">${esc((x.issues || []).join(', '))}</span>` }, { h: '', f: (x) => x.url ? `<a href="${esc(x.url)}" target="_blank" rel="noopener">report ↗</a>` : '' }], lob.filings || [], { empty: lob.filings ? 'No lobbying reports found under this name.' : 'The Senate lobbying database is refusing our free robot right now. It retries every week.' }))}
     ${card('Government contracts', table([{ h: 'Agency', f: (x) => esc(x.agency) }, { h: 'Amount', r: 1, f: (x) => big(x.amount, '$') }, { h: 'Start', f: (x) => day(x.start) },
-      { h: 'Description', f: (x) => `<span class="small">${esc(x.desc)}</span>` }, { h: '', f: (x) => x.url ? `<a href="${esc(x.url)}" target="_blank" rel="noopener">award ↗</a>` : '' }], con.awards || []))}
+      { h: 'Description', f: (x) => `<span class="small">${esc(x.desc)}</span>` }, { h: '', f: (x) => x.url ? `<a href="${esc(x.url)}" target="_blank" rel="noopener">award ↗</a>` : '' }], con.awards || [], { empty: `No federal contracts found under the name "${esc(p.searchName || c.name)}" in the last 12 months.` }))}
 `;
 }
 
@@ -405,7 +427,7 @@ export async function personView(el, cik) {
   const pidx = await lazy('people', 'people.json');
   const p = pidx[cik];
   if (!p) { el.innerHTML = '<div class="pad">Person not found.</div>'; return; }
-  el.innerHTML = `<h2>${esc(p.name)} <span class="dim small">SEC id ${esc(cik)}</span></h2>
+  el.innerHTML = `<h2>${esc(niceName(p.name))} <span class="dim small">SEC id ${esc(cik)}</span></h2>
     ${card('Roles at your watchlist companies', table([{ h: 'Company', f: (r) => tk(r.t) }, { h: 'Role', f: (r) => esc(r.title || (r.director ? 'Director' : r.tenPct ? '10% owner' : '')) },
       { h: 'First / last filing', f: (r) => `${day(r.first)} – ${day(r.last)}` }], p.roles))}
     ${card('Trades', table([{ h: 'Date', f: (x) => day(x.date) }, { h: 'Company', f: (x) => tk(x.t) }, { h: 'Type', f: (x) => esc(x.what) },
@@ -471,8 +493,8 @@ export async function corr(el) {
   el.innerHTML = `<h2>Correlations <span class="dim small">${esc(c.window)} · as of ${day(c.asOf)}</span></h2>
     <p class="dim small">1.0 = move exactly together, 0 = unrelated, negative = opposite. Two stocks above ~0.7 are nearly the same bet.</p>
     <div class="cols2">${card('Do the diversifiers diversify?', table([{ h: 'Stock', f: (d) => tk(d.t) }, { h: 'Avg vs AI names', r: 1, f: (d) => num(d.avgVsAI) },
-      { h: 'vs Nasdaq 100', r: 1, f: (d) => num(d.vsQQQ) }, { h: 'Closest AI names', f: (d) => d.closest.map(([t, v]) => `${tk(t)} ${num(v)}`).join(' ') },
-      { h: 'Verdict', f: (d) => `<span class="${/Good/.test(d.verdict) ? 'up' : /Too/.test(d.verdict) ? 'dn' : 'warm'}">${esc(d.verdict)}</span>` }], c.diversifiers || []))}
+      { h: 'vs Nasdaq 100', r: 1, f: (d) => num(d.vsQQQ) }, { h: 'Closest AI names', f: (d) => `<span class="small">${d.closest.map(([t, v]) => `${tk(t)} ${num(v)}`).join(' · ')}</span>` },
+      { h: 'Verdict', f: (d) => `<span style="white-space:nowrap" class="${/Good/.test(d.verdict) ? 'up' : /Too/.test(d.verdict) ? 'dn' : 'warm'}">${esc(d.verdict)}</span>` }], c.diversifiers || []).replace('<table', '<div class="scrollx"><table') + '</div>')}
     ${card('Most similar pairs', table([{ h: 'Pair', f: (p) => `${tk(p[0])} + ${tk(p[1])}` }, { h: 'Correlation', r: 1, f: (p) => num(p[2]) }], c.topPairs || []))}</div>
     <div class="scrollx"><table class="heat"><thead><tr><th></th>${c.order.map((t) => `<th class="vert">${tk(t)}</th>`).join('')}</tr></thead><tbody>${
     c.order.map((a, i) => `<tr><th>${tk(a)}</th>${c.matrix[i].map((v, j) => `<td style="background:${col(i === j ? null : v)}" title="${a} vs ${c.order[j]}: ${v}">${i === j ? '' : v == null ? '' : Math.round(v * 100)}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`;
@@ -560,7 +582,7 @@ export async function settingsView(el, restartLive) {
       <label>Alpaca secret key <input id="as" type="password" value="${esc(settings.get('alpacaSecret'))}"></label>
       <p class="dim small">Gives 5- and 15-minute candles for the last days (free IEX data).</p>`)}
     <button id="save" class="btn">Save and reconnect</button> <span id="saved" class="dim"></span>
-    ${card('Data status', `<table class="grid">${Object.entries(S.meta?.sources || {}).map(([k, s]) => `<tr><td>${esc(k)}</td><td>${s.ok ? 'updated ' + both(s.ok) : '<span class="dn">never</span>'}</td><td class="small dim">${esc(Object.entries(s.errors || {}).slice(0, 4).map(([a, b]) => a + ': ' + b).join(' | '))}</td></tr>`).join('')}</table>
+    ${card('Data status', `<table class="grid">${Object.entries(S.meta?.sources || {}).map(([k, s]) => `<tr><td>${esc(k)}</td><td>${s.ok ? 'updated ' + both(s.ok) : '<span class="dn">never</span>'}</td><td class="small dim">${errSummary(s.errors)}</td></tr>`).join('')}</table>
       <p class="dim small">Site data generated ${both(S.meta?.generated)} (${esc(S.meta?.mode || '')} run).</p>`)}`;
   el.querySelector('#save').onclick = () => {
     settings.set('finnhub', el.querySelector('#fh').value.trim());

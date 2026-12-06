@@ -200,6 +200,13 @@ def run():
             f = fin.get(int(cik))
             if f:  # drop impossible values (filer unit mistakes), e.g. a "$5 quadrillion" loss
                 f = {k: v for k, v in f.items() if abs(v) < (8e12 if k in INSTANT else 1.5e12)}
+                # a profit or cash flow bigger than 1.5x sales or 3x the company's market value is a filing error
+                # (e.g. Medline: $1.16T "net income" gave Health Care a P/E of 7.5x)
+                rev, mc = abs(f.get("revenue") or 0), c.get("mcap") or 0
+                for k in ("netIncome", "opIncome", "grossProfit", "ocf", "capex", "dividends", "buybacks", "dna"):
+                    v = f.get(k)
+                    if v is not None and ((rev and abs(v) > 1.5 * rev) or (mc and abs(v) > 3 * mc and abs(v) > 5e8)):
+                        f.pop(k)
                 c["f"] = f
                 c["loc"] = loc.get(int(cik))
         c["size"] = next(label for lim, label in SIZE if c["mcap"] >= lim)

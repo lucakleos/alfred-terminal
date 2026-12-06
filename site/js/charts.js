@@ -20,12 +20,12 @@ export function barChart(items, { h = 170, fmt = fmtBig, color, signColor = true
   if (!items.length) return '<div class="dim small">No data</div>';
   const n = items.length, gap = 0.28, bw = W / n;
   const { y, zero } = scale(items.map((x) => x.v), h);
-  return `<svg class="svgc" viewBox="0 0 ${W} ${h}"><line class="axis" x1="0" x2="${W}" y1="${zero}" y2="${zero}"/>
+  return `<svg class="svgc" data-n="${n}" viewBox="0 0 ${W} ${h}"><line class="axis" x1="0" x2="${W}" y1="${zero}" y2="${zero}"/>
     ${items.map((x, i) => {
       const c = x.color || color || (signColor ? (x.v >= 0 ? ACC : DN) : ACC);
       const top = Math.min(y(x.v), zero), hh = Math.max(1, Math.abs(y(x.v) - zero));
       return `<g><rect class="bar" x="${i * bw + bw * gap / 2}" y="${top}" width="${bw * (1 - gap)}" height="${hh}" rx="2" fill="${c}"><title>${esc(x.label)}: ${esc(x.tip || fmt(x.v))}</title></rect>
-        ${valueLabels && n <= 14 ? `<text x="${i * bw + bw / 2}" y="${x.v >= 0 ? top - 4 : top + hh + 11}" text-anchor="middle">${esc(fmt(x.v))}</text>` : ''}
+        ${valueLabels && n <= 14 ? `<text class="vl" x="${i * bw + bw / 2}" y="${x.v >= 0 ? top - 4 : top + hh + 11}" text-anchor="middle">${esc(fmt(x.v))}</text>` : ''}
         ${i % labelEvery === 0 ? `<text x="${i * bw + bw / 2}" y="${h - 3}" text-anchor="middle">${esc(x.label)}</text>` : ''}</g>`;
     }).join('')}</svg>`;
 }
@@ -81,3 +81,16 @@ export function hbars(items, { fmt = fmtBig, color = ACC, max } = {}) {
     <span class="hb-b"><i style="width:${Math.abs(x.v) / m * 100}%;background:${x.color || (x.v < 0 ? DN : color)}"></i></span><span class="hb-v">${esc(fmt(x.v))}</span></div>`).join('')}</div>`;
 }
 export { UP, DN, ACC };
+
+// SVG charts scale with their box, so a 600-wide chart in a 400px card would shrink its text to ~7px.
+// Keep chart text at a readable ~11px whatever the card width, and drop value labels when bars get too thin.
+export function fitCharts(root = document) {
+  for (const svg of root.querySelectorAll('svg.svgc')) {
+    const vb = svg.viewBox?.baseVal; const w = svg.getBoundingClientRect().width;
+    if (!vb || !vb.width || !w) continue;
+    const k = vb.width / w;
+    svg.style.setProperty('--fs', `${(11 * k).toFixed(1)}px`);
+    const n = +svg.dataset.n || 0;
+    if (n) svg.classList.toggle('novl', w / n < 40);
+  }
+}

@@ -22,7 +22,14 @@ export function pct(x, d = 2, plus = true) {
 }
 
 export const tk = (t, label) => `<a class="tk" href="#/c/${encodeURIComponent(t)}">${esc(label || t)}</a>`;
-export const person = (cik, name) => `<a class="pp" href="#/p/${cik}">${esc(name)}</a>`;
+// SEC filer names come as "HUANG JEN HSUN" or "Kress Colette": show them as "Huang Jen Hsun" (SEC order: last name first)
+export function niceName(n) {
+  if (!n) return '';
+  return String(n).toLowerCase().replace(/(^|[\s\-'(])([a-z])/g, (m, a, b) => a + b.toUpperCase())
+    .replace(/\bMc([a-z])/g, (m, a) => 'Mc' + a.toUpperCase()).replace(/\b(Ii|Iii|Iv)\b/g, (m) => m.toUpperCase())
+    .replace(/\b(Llc|Lp|Inc|Corp|Co|Ltd|Plc|Sa|Nv|Ag)\b\.?/g, (m) => m.length <= 3 && m !== 'Co' ? m.toUpperCase() : m);
+}
+export const person = (cik, name) => `<a class="pp" href="#/p/${cik}" title="${esc(name)}">${esc(niceName(name))}</a>`;
 export function entity(id, label) {
   if (id.startsWith('P:')) return person(id.slice(2), label);
   return `<a class="en" href="#/e/${encodeURIComponent(id)}">${esc(label || id)}</a>`;
@@ -78,7 +85,8 @@ export function tabs(list, active, base) {
 
 export const help = (text) => `<span class="help" title="${esc(text)}">?</span>`;
 
-export function table(cols, rows, { cls = '' } = {}) {
+export function table(cols, rows, { cls = '', empty = 'Nothing to show yet.' } = {}) {
+  if (!rows || !rows.length) return `<div class="dim small">${empty}</div>`;
   return `<table class="grid ${cls}"><thead><tr>${cols.map((c) => `<th class="${c.r ? 'r' : ''}" ${c.tip ? `title="${esc(c.tip)}"` : ''}>${c.h}</th>`).join('')}</tr></thead><tbody>${
     rows.map((r) => `<tr>${cols.map((c) => `<td class="${c.r ? 'r' : ''}">${c.f(r)}</td>`).join('')}</tr>`).join('')}</tbody></table>`;
 }

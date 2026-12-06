@@ -2,6 +2,7 @@
 
 All free, no key. SEC only asks for a contact in the User-Agent and <10 requests/second.
 """
+import re
 import datetime as dt
 import xml.etree.ElementTree as ET
 
@@ -68,6 +69,10 @@ def parse_ownership_xml(xml_text):
             "director": flag("isDirector"), "officer": flag("isOfficer"), "tenPct": flag("isTenPercentOwner"),
             "title": (_t(rel, "officerTitle") if rel is not None else None) or (_t(rel, "otherText") if rel is not None else None),
         })
+    remarks = (_t(root, "remarks") or "").strip()
+    for o in owners:  # "See Remarks" titles: use the remarks text, or a plain label
+        if o["title"] and re.search(r"see\s+(remarks?|explanation|footnote)", o["title"], re.I):
+            o["title"] = (remarks[:80] if remarks and len(remarks) < 120 else "Officer (title in filing)")
     plan = (_t(root, "aff10b5One") or "0").lower() in ("1", "true")
     txns = []
     for tr in root.findall("nonDerivativeTable/nonDerivativeTransaction"):
@@ -219,6 +224,44 @@ def _instant_series(units):
     return {k: v[0] for k, v in out.items()}
 
 
+_NICE = [1.5, 2, 3, 4, 5, 6, 7, 8, 10, 15, 20, 25, 30, 40, 50, 100]
+
+
+def _split_adjust(rows):
+    """Put per-share numbers on today's share basis. Old filings are never restated after a later
+    stock split (e.g. NVDA FY22 EPS 3.85 is pre-2024-split, FY23 0.17 is post-split), so detect
+    jumps in the share count between consecutive periods that match a split ratio and rescale."""
+    def shares(r):
+        if r.get("sharesDiluted"):
+            return r["sharesDiluted"]
+        if r.get("netIncome") and r.get("eps") and abs(r["eps"]) > 0.005:
+            return r["netIncome"] / r["eps"]
+        return None
+    factor = 1.0
+    for i in range(len(rows) - 1, 0, -1):
+        a, b = shares(rows[i - 1]), shares(rows[i])
+        if a and b and a > 0 and b > 0:
+            r = (b / factor) / a  # share count of the later period (still in its own basis) vs the earlier one
+            for n in _NICE:
+                for cand in (n, 1 / n):
+                    if abs(r / cand - 1) < 0.12 and (r >= 1.4 or r <= 0.7):
+                        factor *= cand
+                        break
+                else:
+                    continue
+                break
+        if factor != 1.0:
+            row = rows[i - 1]
+            for k in ("eps", "epsBasic"):
+                if row.get(k) is not None:
+                    row[k] = round(row[k] / factor, 4)
+            for k in ("sharesDiluted", "sharesOut"):
+                if row.get(k) is not None:
+                    row[k] = round(row[k] * factor)
+            row["splitAdj"] = round(factor, 3)
+    return rows
+
+
 def financials(cik):
     facts = sec_get(f"https://data.sec.gov/api/xbrl/companyfacts/CIK{cik}.json")
     gaap = facts.get("facts", {}).get("us-gaap", {})
@@ -243,7 +286,7 @@ def financials(cik):
         shares = max(so, key=lambda u: u["end"])["val"]
     qs = sorted(q_rows.items())[-20:]
     ans = sorted(a_rows.items())[-12:]
-    return {"quarterly": [{"end": e, **v} for e, v in qs], "annual": [{"end": e, **v} for e, v in ans],
+    return {"quarterly": _split_adjust([{"end": e, **v} for e, v in qs]), "annual": _split_adjust([{"end": e, **v} for e, v in ans]),
             "sharesOutstanding": shares}
 
 

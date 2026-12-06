@@ -208,7 +208,9 @@ def attention_score(f):
     score, why, bias = 0.0, [], 0
     tr = f.get("trend") or 0
     score += abs(tr) / 100 * 25
-    bias += 1 if tr >= 20 else -1 if tr <= -20 else 0
+    # bias = direction the evidence leans; the price trend counts double when strong (a news or insider
+    # positive shouldn't flip a stock in a -100 downtrend to "bullish")
+    bias += (2 if tr >= 60 else 1 if tr >= 20 else -2 if tr <= -60 else -1 if tr <= -20 else 0)
     if abs(tr) >= 60:
         why.append(f"{f['trendLabel']} trend ({tr:+d})")
     rv = f.get("rvol") or 0
@@ -219,6 +221,8 @@ def attention_score(f):
     score += min(abs(g) / 4, 1) * 10
     if abs(g) >= 1.5:
         why.append(f"Gapped {g:+.1f}%")
+    if abs(g) >= 3:
+        bias += 1 if g > 0 else -1
     e = f.get("earnings")
     if e and e["days"] <= 5:
         score += 12
@@ -240,11 +244,12 @@ def attention_score(f):
         if tag in ("20d breakout", "20d breakdown", "Near 52w high"):
             score += 8
             why.append(tag)
+            bias += -1 if tag == "20d breakdown" else 1
     if f.get("filing8k"):
         score += 6
         why.append(f"New 8-K: {f['filing8k']}")
     f["attention"] = int(min(100, round(score)))
-    f["bias"] = "Bullish" if bias >= 2 else "Bearish" if bias <= -2 else "Lean bullish" if bias == 1 else "Lean bearish" if bias == -1 else "Mixed"
+    f["bias"] = "Bullish" if bias >= 3 else "Bearish" if bias <= -3 else "Lean bullish" if bias >= 1 else "Lean bearish" if bias <= -1 else "Mixed"
     f["reasons"] = why
 
 
@@ -447,7 +452,9 @@ def change_checks(profiles, people_by_t, filings, curated, fh_profiles, fins, so
             role = pe["title"] or ("Director" if pe["director"] else "Officer")
             cur["people"][cik] = {"name": pe["name"], "role": role, "last": pe["last"]}
             o = (old.get("people") or {}).get(cik)
-            if old.get("people") and not o and pe["last"] >= cut_old:
+            # only call someone "new" if their first-ever filing is recent: the robot's filing history grows over
+            # runs, so long-serving directors would otherwise show up as "new" the first time they're seen
+            if old.get("people") and not o and (pe["first"] or "") >= str(today() - dt.timedelta(days=60)):
                 flag(f"newperson:{t}:{cik}", "high", t, "New insider",
                      f"{pe['name']} ({role}) appeared in {t}'s insider filings for the first time ({pe['first']}).",
                      "Usually a new director or executive. Check the latest 8-K (item 5.02) or proxy.")

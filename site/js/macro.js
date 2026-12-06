@@ -58,7 +58,8 @@ export async function watchTable(el) {
 export async function markets(el) {
   const m = await opt('markets', 'macro/markets.json');
   if (!m) { el.innerHTML = `<h2>Markets</h2>${none('Cross-asset data')}`; return; }
-  const row = (x) => `<tr><td>${esc(x.name)} <span class="dim small">${esc(x.t)}</span></td><td class="r">${num(x.last, x.last >= 10 ? 2 : 4)}</td>
+  const emptyRow = '<tr><td colspan="10" class="dim small">No prices yet: the free price sources refused this group in the last data run.</td></tr>';
+  const row = (x) => `<tr><td style="white-space:nowrap">${esc(x.name)} <span class="dim small">${esc(x.t)}</span></td><td class="r">${num(x.last, x.last >= 10 ? 2 : 4)}</td>
     ${['d1', 'w1', 'm1', 'm3', 'ytd', 'y1'].map((k) => `<td class="r">${pct(x[k], 1)}</td>`).join('')}<td class="r">${pct(x.fromHigh, 1)}</td><td>${spark(x.spark || [], { w: 110, h: 24 })}</td></tr>`;
   const head = '<tr><th>Asset</th><th class="r">Last</th><th class="r">1D</th><th class="r">1W</th><th class="r">1M</th><th class="r">3M</th><th class="r">YTD</th><th class="r">1Y</th><th class="r">From high</th><th>6 months</th></tr>';
   const grp = (names) => (m.cross || []).filter((x) => names.includes(x.t));
@@ -72,12 +73,10 @@ export async function markets(el) {
       ${curve.length ? `<div class="kpi"><span class="l">10y minus 2y</span><span class="v">${num((curve.find((c) => c.id === 'DGS10')?.now ?? 0) - (curve.find((c) => c.id === 'DGS2')?.now ?? 0), 2)}%</span></div>` : ''}
     </div>` : ''}
     ${card('Indexes', `<div class="scrollx"><table class="grid">${head}${grp(['^GSPC', '^NDX', '^RUT', '^DJI', 'RSP', '^STOXX50E', '^GDAXI', '^FTSE', '^IBEX', '^N225', '^HSI']).map(row).join('')}</table></div>`)}
-    <div class="cols2e">
-      ${card('Rates, dollar & volatility', `<div class="scrollx"><table class="grid">${head}${grp(['^TNX', 'TLT', 'HYG', 'DX-Y.NYB', 'EURUSD=X', 'USDJPY=X', '^VIX', '^VIX9D', '^VIX3M']).map(row).join('')}</table></div>`)}
-      ${card('Commodities & crypto', `<div class="scrollx"><table class="grid">${head}${grp(['GC=F', 'SI=F', 'CL=F', 'NG=F', 'HG=F', 'BTC-USD', 'ETH-USD']).map(row).join('')}</table></div>`)}
-    </div>
+    ${card('Rates, dollar & volatility', `<div class="scrollx"><table class="grid">${head}${grp(['^TNX', 'TLT', 'HYG', 'DX-Y.NYB', 'EURUSD=X', 'USDJPY=X', '^VIX', '^VIX9D', '^VIX3M']).map(row).join('') || emptyRow}</table></div>`)}
+      ${card('Commodities & crypto', `<div class="scrollx"><table class="grid">${head}${grp(['GC=F', 'SI=F', 'CL=F', 'NG=F', 'HG=F', 'BTC-USD', 'ETH-USD']).map(row).join('') || emptyRow}</table></div>`)}
     ${card(`Sector rotation ${help('Each sector ETF vs the S&P 500. Leading: beating it over 3 months and still gaining. Weakening: beat it over 3 months but losing steam. Improving: behind over 3 months but gaining lately. Lagging: behind on both.')}`,
-    `<div class="quad">${['Improving', 'Leading', 'Lagging', 'Weakening'].map((q) => `<div><div class="small ${q === 'Leading' ? 'up' : q === 'Lagging' ? 'dn' : 'dim'}" style="font-weight:600;margin-bottom:6px">${q}</div>${(quad[q] || []).map((s) => `<span class="pill" title="3m vs S&P ${s.rsVsSpx3m}%, 1m ${s.rsVsSpx1m}%">${esc(s.name)} <span class="${s.m1 >= 0 ? 'up' : 'dn'}">${s.m1 > 0 ? '+' : ''}${num(s.m1, 1)}%</span></span>`).join('') || '<span class="dim small">none</span>'}</div>`).join('')}</div>`)}
+    !Object.keys(quad).length || Object.keys(quad).every((k) => !k || k === 'undefined' || k === 'null') ? '<div class="dim small">Needs the S&P 500 price history, which the free sources refused in the last data run. It fills in once that comes through.</div>' : `<div class="quad">${['Improving', 'Leading', 'Lagging', 'Weakening'].map((q) => `<div><div class="small ${q === 'Leading' ? 'up' : q === 'Lagging' ? 'dn' : 'dim'}" style="font-weight:600;margin-bottom:6px">${q}</div>${(quad[q] || []).map((s) => `<span class="pill" title="3m vs S&P ${s.rsVsSpx3m}%, 1m ${s.rsVsSpx1m}%">${esc(s.name)} <span class="${s.m1 >= 0 ? 'up' : 'dn'}">${s.m1 > 0 ? '+' : ''}${num(s.m1, 1)}%</span></span>`).join('') || '<span class="dim small">none</span>'}</div>`).join('')}</div>`)}
     ${card('Sectors, industries & styles (ETFs)', `<div class="scrollx"><table class="grid">${head}${(m.sectors || []).map(row).join('')}</table></div>`)}
     ${curve.length ? card(`US Treasury yield curve ${help('Interest rates for lending to the US government for different lengths of time. An upside-down curve (short rates above long rates) has often come before recessions.')}`, curveChart(curve)) : ''}
     ${(m.risk || []).length ? card('Risk & liquidity gauges', `<div class="ecogrid">${m.risk.map(ecoTile).join('')}</div>`) : ''}
@@ -85,7 +84,7 @@ export async function markets(el) {
       ${m.reddit ? card(`Most talked-about on Reddit ${help('From ApeWisdom: mentions across r/wallstreetbets, r/stocks and others in the last 24h. Good for spotting what retail traders are piling into.')}`, `<table class="grid"><tr><th>#</th><th>Ticker</th><th class="r">Mentions</th><th class="r">vs day before</th><th class="r">Rank change</th></tr>${m.reddit.slice(0, 25).map((r) => `<tr><td class="dim">${r.rank}</td><td>${r.mine ? tk(r.t) : `<b>${esc(r.t)}</b>`} <span class="dim small">${esc((r.name || '').slice(0, 24))}</span></td><td class="r">${r.mentions}</td><td class="r">${r.mentions24hAgo ? pct((r.mentions / r.mentions24hAgo - 1) * 100, 0) : ''}</td><td class="r">${r.rank24hAgo ? (r.rank24hAgo - r.rank > 0 ? `<span class="up">▲${r.rank24hAgo - r.rank}</span>` : r.rank24hAgo - r.rank < 0 ? `<span class="dn">▼${r.rank - r.rank24hAgo}</span>` : '–') : 'new'}</td></tr>`).join('')}</table>`) : ''}
       ${m.shortVolume ? card(`Short-sale volume, your stocks (${day(m.shortVolume.date)}) ${help(m.shortVolume.note)}`, `<table class="grid"><tr><th>Ticker</th><th class="r">Short %</th><th class="r">Short volume</th></tr>${Object.entries(m.shortVolume.data).sort((a, b) => b[1].pct - a[1].pct).map(([t, v]) => `<tr><td>${tk(t === 'BRKB' ? 'BRK.B' : t)}</td><td class="r"><span class="cell" style="${shade(v.pct, 30, 65, false)}">${v.pct}%</span></td><td class="r">${big(v.short)}</td></tr>`).join('')}</table>`) : ''}
     </div>
-    <p class="dim small">Sources: Yahoo Finance (prices), FRED / St. Louis Fed (rates and gauges), ApeWisdom (Reddit), FINRA (short volume). Updated ${day(m.generated)}.</p>`;
+    <p class="dim small">Sources: Nasdaq / Yahoo Finance (prices), FRED / St. Louis Fed (rates and gauges), ApeWisdom (Reddit), FINRA (short volume). Updated ${day(m.generated)}.</p>`;
 }
 
 function curveChart(curve) {
@@ -135,20 +134,24 @@ async function countries(body) {
   const c = await opt('countries', 'macro/countries.json');
   if (!c) { body.innerHTML = none('Country data'); return; }
   const yr = new Date().getFullYear();
-  const at = (cn, k, y) => (cn.imf[k] || []).find((x) => x[0] === y)?.[1];
+  // latest value up to this year (World Bank data lags 1-2 years; IMF has estimates for the current year)
+  const lastPt = (cn, k, y) => { const s = (cn.imf[k] || []).filter((x) => x[0] <= y && x[1] != null); return s.length ? s[s.length - 1] : null; };
+  const at = (cn, k, y) => lastPt(cn, k, y)?.[1];
+  const prevOf = (cn, k, y) => { const l = lastPt(cn, k, y); return l ? at(cn, k, l[0] - 1) : undefined; };
+  const yrOf = (cn, k) => lastPt(cn, k, yr)?.[0];
   const list = Object.entries(c.countries).map(([code, cn]) => ({ code, ...cn }));
   const val = (cn, k) => (k === 'yield' ? cn.yield10?.[cn.yield10.length - 1]?.[1] : k === 'mkt' ? cn.market?.ytd : k === 'mkt1y' ? cn.market?.y1 : at(cn, k, yr));
   list.sort((a, b) => ((val(a, cSort.k) ?? -1e9) - (val(b, cSort.k) ?? -1e9)) * cSort.dir);
   const th = (k, l) => `<th class="r sortable" data-k="${k}">${l}${cSort.k === k ? (cSort.dir > 0 ? ' ↑' : ' ↓') : ''}</th>`;
-  body.innerHTML = card(`${yr} snapshot (IMF estimates) and markets ${help('IMF World Economic Outlook values for this year; arrows compare with last year. Stock market = that country\'s main ETF in US dollars. 10y yield = government bond yield (OECD via FRED).')}`,
+  body.innerHTML = card(`Latest snapshot and markets ${help('Latest available yearly figure (IMF estimate for this year when available, otherwise the latest World Bank year; hover a number to see its year). Arrows compare with the year before. Stock market = that country\'s main ETF in US dollars. 10y yield = government bond yield (OECD via FRED).')}`,
     `<div class="scrollx"><table class="grid" id="ctab"><thead><tr><th>Country</th>${th('NGDPD', 'GDP $bn')}${IMF_SHOW.map(([k, l]) => th(k, l)).join('')}${th('yield', '10y yield')}${th('mkt', 'Stocks YTD')}${th('mkt1y', 'Stocks 1Y')}<th>Trend (stocks)</th></tr></thead><tbody>${
       list.map((cn) => `<tr><td style="white-space:nowrap"><a href="#/economy/countries" data-c="${cn.code}">${esc(cn.name)}</a></td><td class="r">${num(at(cn, 'NGDPD', yr), 0)}</td>${IMF_SHOW.map(([k, , u, goodHigh]) => {
-        const v = at(cn, k, yr), p = at(cn, k, yr - 1);
+        const v = at(cn, k, yr), p = prevOf(cn, k, yr), vy = yrOf(cn, k);
         const arrow = v != null && p != null ? (v > p ? '<span class="small ' + (goodHigh ? 'up' : 'dn') + '">▲</span>' : v < p ? '<span class="small ' + (goodHigh ? 'dn' : 'up') + '">▼</span>' : '') : '';
-        return `<td class="r" style="white-space:nowrap">${v == null ? '<span class="dim">–</span>' : u === '$' ? big(v, '$') : num(v, 1) + '%'} ${arrow}</td>`;
+        return `<td class="r" style="white-space:nowrap"${vy && vy < yr ? ` title="${vy} figure"` : ''}>${v == null ? '<span class="dim">–</span>' : u === '$' ? big(v, '$') : num(v, 1) + '%'} ${arrow}</td>`;
       }).join('')}<td class="r">${cn.yield10?.length ? num(cn.yield10[cn.yield10.length - 1][1], 2) + '%' : '<span class="dim">–</span>'}</td>
       <td class="r">${pct(cn.market?.ytd, 1)}</td><td class="r">${pct(cn.market?.y1, 1)}</td><td>${cn.market ? spark(cn.market.spark || [], { w: 90, h: 20 }) : ''}</td></tr>`).join('')}</tbody></table></div>`) +
-    `<div id="cdetail"></div><p class="dim small">${esc(c.note || '')}. Sources: IMF DataMapper, OECD via FRED, Yahoo Finance.</p>`;
+    `<div id="cdetail"></div><p class="dim small">${esc(c.note || '')}. Sources: IMF / World Bank, OECD via FRED, country ETFs.</p>`;
   body.querySelector('thead').onclick = (e) => { const t = e.target.closest('th[data-k]'); if (t) { cSort = { k: t.dataset.k, dir: cSort.k === t.dataset.k ? -cSort.dir : -1 }; countries(body); } };
   body.querySelector('tbody').onclick = (e) => {
     const a = e.target.closest('a[data-c]'); if (!a) return; e.preventDefault();

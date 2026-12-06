@@ -4,6 +4,7 @@ import { S, allAlerts, loadCore, on, px, seen, startLive, startRefresh, volPace 
 import { esc, num, pct, rvolCell, sevDot, tk, trendBar } from './ui.js';
 import * as V from './views.js';
 import { countUp, flashPrices, flow, initGlow } from './fx.js';
+import { fitCharts } from './charts.js';
 
 const $ = (s) => document.querySelector(s);
 
@@ -227,6 +228,11 @@ async function start() {
     if (what === 'refreshed') route();
   });
   window.addEventListener('hashchange', route);
+  { // keep SVG chart text readable whatever the card width
+    let tm = 0; const fit = () => { clearTimeout(tm); tm = setTimeout(() => fitCharts(document.getElementById('view') || document), 60); };
+    new MutationObserver(fit).observe(document.getElementById('view') || document.body, { childList: true, subtree: true });
+    window.addEventListener('resize', fit);
+  }
   renderAlerts();
   renderTape();
   initGlow();

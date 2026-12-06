@@ -1,7 +1,7 @@
 // Company deep-dive tabs: overview (chart + profile + key stats), textbook financial statements, volume, insiders, Congress.
 import { both, day } from './time.js';
 import { S, allAlerts, bars, lazy, volPace } from './store.js';
-import { big, esc, help, num, pct, person, rvolCell, table, tk } from './ui.js';
+import { big, esc, help, niceName, num, pct, person, rvolCell, table, tk } from './ui.js';
 import { priceChart } from './pchart.js';
 import { barChart, fmtBig, groupBars, hbars, lineChart, ACC, DN, UP } from './charts.js';
 import { alertItem, factorTiles, groupRels, recBar } from './views.js';
@@ -35,7 +35,7 @@ function keyStats(c, f) {
   const mcap = (m.marketCapitalization || c.profile?.mcap || 0) * 1e6;
   const rev = ttm('revenue'), ni = ttm('netIncome'), fcf = ttm('opCashFlow') != null ? ttm('opCashFlow') - (ttm('capex') || 0) : null;
   const groups = {
-    Valuation: [['Market cap', big(mcap, '$')], ['Enterprise value', big((m.enterpriseValue || 0) * 1e6, '$')], ['P/E (trailing)', X(m.peTTM ?? m.peBasicExclExtraTTM)],
+    Valuation: [['Market cap', big(mcap, '$')], ['Enterprise value', big(m.enterpriseValue != null ? m.enterpriseValue * 1e6 : null, '$')], ['P/E (trailing)', X(m.peTTM ?? m.peBasicExclExtraTTM)],
       ['Price / sales', X(m.psTTM)], ['Price / book', X(m.pbAnnual ?? m.pbQuarterly)], ['EV / EBITDA', X(m.evEbitdaTTM ?? m['currentEv/freeCashFlowTTM'])],
       ['FCF yield', P(fcf != null && mcap ? fcf / mcap * 100 : null)], ['Dividend yield', P(m.dividendYieldIndicatedAnnual ?? m.currentDividendYieldTTM, 2)]],
     Profitability: [['Gross margin', P(m.grossMarginTTM)], ['Operating margin', P(m.operatingMarginTTM)], ['Net margin', P(m.netProfitMarginTTM)],
@@ -352,22 +352,23 @@ export async function cInsiders(body, c) {
   for (const x of tx) { if (!['P', 'S'].includes(x.code)) continue; const m = (x.date || '').slice(0, 7); const o = months[m] || (months[m] = { buy: 0, sell: 0 }); if (x.code === 'P') o.buy += x.value; else o.sell += x.value; }
   const mk = Object.keys(months).sort().slice(-12);
   const who = {};
-  for (const x of tx) { if (x.code !== 'S' && x.code !== 'P') continue; const w = who[x.cik] || (who[x.cik] = { label: x.who, sub: x.role || '', v: 0, href: `#/p/${x.cik}` }); w.v += x.code === 'P' ? x.value : -x.value; }
+  for (const x of tx) { if (x.code !== 'S' && x.code !== 'P') continue; const w = who[x.cik] || (who[x.cik] = { label: niceName(x.who), sub: x.role || '', v: 0, href: `#/p/${x.cik}` }); w.v += x.code === 'P' ? x.value : -x.value; }
+  const since = tx.filter((x) => x.code === 'P' || x.code === 'S').map((x) => x.date).filter(Boolean).sort()[0];
   body.innerHTML = `<div class="kpis">
     <div class="kpi"><span class="l">Buys (90d)</span><span class="v up">${s.buys90 || 0} · ${big(s.buyValue90, '$')}</span></div>
     <div class="kpi"><span class="l">Sells (90d)</span><span class="v dn">${s.sells90 || 0} · ${big(s.sellValue90, '$')}</span></div>
     <div class="kpi"><span class="l">Net</span><span class="v">${big(s.net90, '$')}</span></div>
     <div class="kpi"><span class="l">Buyers in 30d</span><span class="v">${s.buyers30 || 0}${s.cluster ? ' <span class="hot">CLUSTER</span>' : ''}</span></div>
-    <div class="kpi" title="Pre-planned sales (10b5-1 plans) are scheduled in advance and mean less."><span class="l">Sales pre-planned</span><span class="v">${s.planSellPct ?? '–'}%</span></div></div>
+    <div class="kpi" title="Pre-planned sales (10b5-1 plans) are scheduled in advance and mean less."><span class="l">Sales pre-planned (90d, by $)</span><span class="v">${s.planSellPct ?? '–'}%</span></div></div>
     <div class="cols2e">
       ${card('Insider buying vs selling by month ($)', groupBars(mk.map((m) => m.slice(2).replace('-', '/')), [{ name: 'Bought', color: UP, values: mk.map((m) => months[m].buy) }, { name: 'Sold', color: DN, values: mk.map((m) => months[m].sell) }]))}
-      ${card('Net by person (buys − sells, $)', hbars(Object.values(who).sort((a, b) => Math.abs(b.v) - Math.abs(a.v)).slice(0, 10)))}
+      ${card(`Net by person since ${since ? day(since) : '–'} (buys − sells, $)`, hbars(Object.values(who).sort((a, b) => Math.abs(b.v) - Math.abs(a.v)).slice(0, 10)))}
     </div>
     <p class="dim small">Open-market buys (P) are the strongest signal: insiders spend their own money. Sales are often taxes or planned diversification. <a href="#/insiders">See insider buying across the whole market →</a></p>
-    ${card('All insider transactions', table([{ h: 'Date', f: (x) => day(x.date) }, { h: 'Who', f: (x) => person(x.cik, x.who) }, { h: 'Role', f: (x) => esc(x.role || '') },
-      { h: 'Type', f: (x) => `<span class="${x.code === 'P' ? 'up' : x.code === 'S' ? 'dn' : 'dim'}">${esc(x.what)}</span>${x.plan && x.code === 'S' ? ' <span class="pill">planned</span>' : ''}` },
-      { h: 'Shares', r: 1, f: (x) => num(x.shares, 0) }, { h: 'Price', r: 1, f: (x) => num(x.price) }, { h: 'Value', r: 1, f: (x) => big(x.value, '$') },
-      { h: 'Owns after', r: 1, f: (x) => num(x.after, 0) }, { h: '', f: (x) => x.url ? `<a href="${esc(x.url)}" target="_blank" rel="noopener">SEC ↗</a>` : '' }], tx))}`;
+    ${card('All insider transactions', table([{ h: 'Date', f: (x) => day(x.date) }, { h: 'Who', f: (x) => `${person(x.cik, x.who)}<div class="dim small">${esc(x.role || '')}</div>` },
+      { h: 'Type', f: (x) => `<span style="white-space:nowrap" class="${x.code === 'P' ? 'up' : x.code === 'S' ? 'dn' : 'dim'}">${esc(x.code === 'S' ? 'Sell' : x.code === 'P' ? 'Buy' : x.what)}</span>${x.plan && x.code === 'S' ? ' <span class="pill" title="Pre-planned 10b5-1 sale">planned</span>' : ''}` },
+      { h: 'Shares', r: 1, f: (x) => fmtBig(x.shares) }, { h: 'Price', r: 1, f: (x) => num(x.price) }, { h: 'Value', r: 1, f: (x) => big(x.value, '$') },
+      { h: 'Owns after', r: 1, f: (x) => fmtBig(x.after) }, { h: '', f: (x) => x.url ? `<a href="${esc(x.url)}" target="_blank" rel="noopener">SEC ↗</a>` : '' }], tx))}`;
 }
 
 // ---------------------------------------------------------------- Congress (shared)
