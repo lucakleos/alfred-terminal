@@ -442,7 +442,7 @@ function stocksRecord(el, D, DS) {
   };
   const bk = ['allUp', 'mostUp', 'split', 'mostDown', 'allDown'].filter((k) => PL.buckets?.[k]).map((k) => {
     const x = PL.buckets[k];
-    return `<tr><td class="${BUCKET[k][1]}">${esc(BUCKET[k][0])}</td><td class="r">${num(x.n, 0)}</td><td class="r"><b>${P(x.upRate, 1)}</b></td><td class="r">${P(x.base, 1)}</td><td class="r">${signed((x.upRate - x.base) * 100, 1, '')}</td></tr>`;
+    return `<tr><td class="${BUCKET[k][1]} wr">${esc(BUCKET[k][0])}</td><td class="r">${num(x.n, 0)}</td><td class="r"><b>${P(x.upRate, 1)}</b></td><td class="r">${P(x.base, 1)}</td><td class="r">${signed((x.upRate - x.base) * 100, 1, '')}</td></tr>`;
   }).join('');
   const E = DS.pooled?.events || {}, EI = D.eventsInfo || {};
   el.innerHTML = `
@@ -452,7 +452,7 @@ function stocksRecord(el, D, DS) {
       <tbody><tr class="sec"><td colspan="6">Built by us</td></tr>${D.models.map(row).join('')}<tr class="sec"><td colspan="6">Imported</td></tr>${(D.published || []).map(row).join('')}</tbody></table></div>`)}
     <div class="cols2e">
       ${card(`When our models agree, all 40 stocks pooled ${help('Every test day of every stock, grouped by how many of our nine models leaned the same way on that stock.')}`,
-        `<table class="grid"><thead><tr><th>Agreement</th><th class="r">Days</th><th class="r">Up</th><th class="r">Usual</th><th class="r">Diff.</th></tr></thead><tbody>${bk}</tbody></table>`)}
+        `<div class="scrollx"><table class="grid stbl"><thead><tr><th>Agreement</th><th class="r">Days</th><th class="r">Up</th><th class="r">Usual</th><th class="r">Diff.</th></tr></thead><tbody>${bk}</tbody></table></div>`)}
       ${card(`Event forecasts across the 40 ${help('Median AUC over the stocks: 0.5 = guessing, 0.6 = useful, 0.7+ = good.')}`,
         `<table class="grid"><thead><tr><th>Event</th><th class="r">Median AUC</th><th class="r">Stocks</th></tr></thead><tbody>${['volSpike', 'bigMove', 'trendFlip', 'drop10'].filter((k) => E[k]).map((k) => `<tr><td>${esc(EI[k]?.name || k)}<div class="dim small">${esc(EI[k]?.horizon || '')}</div></td><td class="r"><b>${num(E[k].medAuc, 2)}</b></td><td class="r">${E[k].n}</td></tr>`).join('')}</tbody></table>`)}
     </div>`;
@@ -508,7 +508,7 @@ function record(el, D, T, t) {
   const bks = h === 'next' ? T.buckets : T.hzBuckets?.[h];
   const bk = ['allUp', 'mostUp', 'split', 'mostDown', 'allDown'].filter((k) => bks?.[k]).map((k) => {
     const x = bks[k];
-    return `<tr><td class="${BUCKET[k][1]}">${esc(BUCKET[k][0])}</td><td class="r">${num(x.n, 0)}${h !== 'next' ? `<div class="dim small nw">≈ ${Math.max(1, Math.round(x.n / (h === 'week' ? 5 : 21)))} independent</div>` : ''}</td><td class="r">${P(x.share, 1)}</td><td class="r"><b>${P(x.upRate, 1)}</b></td><td class="r">${P(x.base, 1)}</td><td class="r">${signed((x.avg || 0) * 100, 3)}</td></tr>`;
+    return `<tr><td class="${BUCKET[k][1]} wr">${esc(BUCKET[k][0])}</td><td class="r">${num(x.n, 0)}${h !== 'next' ? `<div class="dim small nw">≈ ${Math.max(1, Math.round(x.n / (h === 'week' ? 5 : 21)))} independent</div>` : ''}</td><td class="r">${P(x.share, 1)}</td><td class="r"><b>${P(x.upRate, 1)}</b></td><td class="r">${P(x.base, 1)}</td><td class="r">${signed((x.avg || 0) * 100, 3)}</td></tr>`;
   }).join('');
   const E = T.events || {}, EI = D.eventsInfo || {};
   const evRows = ['volSpike', 'bigMove', 'trendFlip', 'drop5', 'drop10'].filter((k) => E[k]).map((k) => {
@@ -527,7 +527,7 @@ function record(el, D, T, t) {
     <div class="cols2e">
       ${card(`Are the chances honest? ${help('Test days split into 5 equal groups by the chance the model gave. If a model says 60% and it happens 60% of the time, its points sit on the dashed line. Points steeper than the line = the model is too shy; flatter = overconfident.')}`, `<div class="row" style="gap:8px;align-items:center;margin-bottom:6px"><span class="dim small">Model</span>${sel}</div><div id="relc">${relChart(T.models[st.rm])}</div>`)}
       ${card(`When our models agree: ${esc(HZ.find(([k]) => k === h)[1].toLowerCase())} ${help('Every test day grouped by how many of our nine models leaned the same way. If agreement means something, the top and bottom rows should be further from the usual rate than the middle one.')}`,
-        `<table class="grid"><thead><tr><th>Agreement</th><th class="r">Days</th><th class="r">Share</th><th class="r">Up</th><th class="r">Usual</th><th class="r">Average</th></tr></thead><tbody>${bk}</tbody></table>
+        `<div class="scrollx"><table class="grid stbl"><thead><tr><th>Agreement</th><th class="r">Days</th><th class="r">Share</th><th class="r">Up</th><th class="r">Usual</th><th class="r">Average</th></tr></thead><tbody>${bk}</tbody></table></div>
         <p class="small dim">"All" needs at least 5 models with a view and none against. Today: <b>${esc((BUCKET[T.hz?.[h]?.bucket] || ['–'])[0])}</b>.</p>`)}
     </div>
     ${card(`Event forecasts ${help('AUC: how well the chance ranks risky days above calm ones (0.5 = guessing, 0.6 = useful, 0.7+ = good). Top 20%: how often the event happened on the days it rated riskiest. Bottom 20%: on the days it rated safest.')}`,
@@ -557,18 +557,21 @@ function mapScatter(D, T) {
   if (pts.length < 3) return '<p class="dim">Not enough models yet.</p>';
   const mx = Math.max(0.3, ...pts.map(([, p]) => Math.abs(p[0]))) * 1.15, my = Math.max(0.3, ...pts.map(([, p]) => Math.abs(p[1]))) * 1.15;
   const W = 600, H = 460, x = (v) => 20 + ((v + mx) / (2 * mx)) * (W - 40), y = (v) => 16 + ((my - v) / (2 * my)) * (H - 40);
-  // labels: right of the dot (left near the right edge), pushed down when they would overlap an earlier one
-  const placed = [], lab = {};
+  // labels: try right or left of the dot, then nudged up/down, until a spot that touches no other label and no dot
+  const placed = [], lab = {}, hgt = 16;
+  const dots = pts.map(([, p]) => ({ cx: x(p[0]), cy: y(p[1]) }));
   for (const [k, p] of [...pts].sort((a, b) => b[1][1] - a[1][1])) {
-    const right = p[0] > mx * 0.55, w = (A[k]?.name || k).length * 7.6, x0 = right ? x(p[0]) - 10 - w : x(p[0]) + 10;
-    let ly = y(p[1]) + 4;
-    for (let tries = 0; tries < 6; tries += 1) {
-      const hit = placed.find((q) => Math.abs(q.y - ly) < 15 && q.x0 < x0 + w && x0 < q.x0 + q.w);
-      if (!hit) break;
-      ly = hit.y + 15;
+    const name = A[k]?.name || k, w = name.length * 8, cx = x(p[0]), cy = y(p[1]);
+    const cands = [];
+    for (const dy of [0, -16, 16, -32, 32, -48, 48, -64, 64, -80, 80]) {
+      cands.push({ x0: cx + 10, y: cy + 4 + dy, anchor: 'start' }, { x0: cx - 10 - w, y: cy + 4 + dy, anchor: 'end' });
     }
-    placed.push({ x0, w, y: ly });
-    lab[k] = { x: right ? x(p[0]) - 10 : x(p[0]) + 10, y: ly, anchor: right ? 'end' : 'start' };
+    const free = (c) => c.x0 >= 2 && c.x0 + w <= W - 2 && c.y - hgt >= 0 && c.y <= H - 2 &&
+      !placed.some((q) => q.x0 < c.x0 + w && c.x0 < q.x0 + q.w && q.y - hgt < c.y && c.y - hgt < q.y) &&
+      !dots.some((d) => d.cx + 8 > c.x0 && d.cx - 8 < c.x0 + w && d.cy + 8 > c.y - hgt && d.cy - 8 < c.y);
+    const c = cands.find(free) || cands.find((q) => q.x0 >= 2 && q.x0 + w <= W - 2) || cands[0];
+    placed.push({ x0: c.x0, w, y: c.y });
+    lab[k] = { x: c.anchor === 'end' ? c.x0 + w : c.x0, y: c.y, anchor: c.anchor };
   }
   return `<svg class="svgc mapc" viewBox="0 0 ${W} ${H}">
     <line class="axis" x1="${x(-mx)}" x2="${x(mx)}" y1="${y(0)}" y2="${y(0)}"/><line class="axis" x1="${x(0)}" x2="${x(0)}" y1="${y(my)}" y2="${y(-my)}"/>

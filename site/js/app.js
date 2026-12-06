@@ -1,5 +1,5 @@
 // Alfred Terminal: layout, command line, router, watchlist monitor and alerts panel.
-import { both, countdown, offsets, session } from './time.js';
+import { both, countdown, day, offsets, session } from './time.js';
 import { S, allAlerts, loadCore, on, px, seen, startLive, startRefresh, volPace } from './store.js';
 import { esc, num, pct, rvolCell, sevDot, tk, trendBar } from './ui.js';
 import * as V from './views.js';
@@ -40,15 +40,20 @@ const ICON = {
   world: '<circle cx="12" cy="12" r="9"/><path d="M4 9h16M4 15h16M12 3c3 3 3 15 0 18M12 3c-3 3-3 15 0 18"/>',
   help: '<circle cx="12" cy="12" r="9"/><path d="M9.5 9a2.5 2.5 0 1 1 3.5 2.3c-.8.4-1 1-1 1.7M12 17h.01"/>',
 };
-const NAV = [['Trading', [['#/', 'Today', 'today'], ['#/outlook', 'Session outlook', 'outlook'], ['#/watchlist', 'Watchlist', 'list'], ['#/heat', 'Heatmap', 'heat'], ['#/volume', 'Volume', 'vol'], ['#/news', 'News & events', 'news'], ['#/calendar', 'Calendar', 'cal'], ['#/alerts', 'Alerts', 'bell'], ['#/report', 'Reports', 'doc'], ['#/journal', 'My trades', 'journal']]],
-  ['Macro', [['#/ai', 'AI & Tech', 'ai'], ['#/world', 'World', 'world'], ['#/markets', 'Markets', 'markets'], ['#/economy', 'Economy', 'globe'], ['#/sectors', 'Sectors', 'sectors'], ['#/screener', 'Screener', 'screen']]],
+const NAV = [['Trading', [['#/', 'Today', 'today'], ['#/outlook', 'Session outlook', 'outlook'], ['#/watchlist', 'Watchlist', 'list'], ['#/heat', 'Heatmap', 'heat'], ['#/volume', 'Volume', 'vol'], ['#/news', 'What happened', 'news'], ['#/calendar', "What's coming", 'cal'], ['#/alerts', 'Alerts', 'bell'], ['#/report', 'Daily reports', 'doc'], ['#/journal', 'My trades', 'journal']]],
+  ['Macro', [['#/ai', 'AI & Tech', 'ai'], ['#/world', 'World', 'world'], ['#/markets', 'Markets', 'markets'], ['#/economy', 'Economy', 'globe'], ['#/sectors', 'Sectors & valuation', 'sectors'], ['#/screener', 'Screener', 'screen']]],
   ['Research', [['#/radar', 'Smart-money radar', 'radar'], ['#/insiders', 'Insider trades', 'ins'], ['#/congress', 'Congress trades', 'cap'], ['#/net', 'Connections', 'net'], ['#/people', 'People', 'people'], ['#/corr', 'Correlations', 'corr'], ['#/checks', 'Checks', 'check']]],
   ['', [['#/tools', 'Tools', 'tools'], ['#/glossary', 'Glossary', 'learn'], ['#/settings', 'Settings', 'gear'], ['#/help', 'Help', 'help']]]];
 function renderNav() {
   const cur = location.hash || '#/';
-  $('#nav').innerHTML = `<div class="brand"><span class="logo">A</span><div>Alfred<small>Market terminal</small></div></div>` +
-    NAV.map(([sect, items]) => (sect ? `<div class="sect">${sect}</div>` : '<div class="sect"></div>') + items.map(([h, l, ic]) =>
-      `<a href="${h}" class="${(h === '#/' ? cur === '#/' || cur === '' || cur === '#' : cur.startsWith(h)) ? 'on' : ''}"><svg viewBox="0 0 24 24">${ICON[ic]}</svg><span>${l}</span></a>`).join('')).join('');
+  const curName = NAV.flatMap(([, items]) => items).find(([h]) => (h === '#/' ? cur === '#/' || cur === '' || cur === '#' : cur.startsWith(h)))?.[1] || '';
+  $('#nav').innerHTML = `<div class="brand"><span class="logo">A</span><div>Alfred<small>Market terminal</small></div>` +
+    `<button class="navbtn" type="button" aria-label="Open the menu" aria-expanded="false"><span>${curName || 'Menu'}</span><svg viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button></div>` +
+    `<div class="navlinks">` + NAV.map(([sect, items]) => (sect ? `<div class="sect">${sect}</div>` : '<div class="sect"></div>') + items.map(([h, l, ic]) =>
+      `<a href="${h}" class="${(h === '#/' ? cur === '#/' || cur === '' || cur === '#' : cur.startsWith(h)) ? 'on' : ''}"><svg viewBox="0 0 24 24">${ICON[ic]}</svg><span>${l}</span></a>`).join('')).join('') + `</div>`;
+  const nav = $('#nav'), btn = nav.querySelector('.navbtn');
+  nav.classList.remove('open');
+  btn.onclick = () => { const o = nav.classList.toggle('open'); btn.setAttribute('aria-expanded', o ? 'true' : 'false'); };
 }
 
 // ---------------------------------------------------------------- command line
@@ -170,6 +175,16 @@ function renderAlerts() {
 }
 
 // ---------------------------------------------------------------- router
+// dates written by the robots as 2026-11-30 read as 30 Nov 2026 everywhere (text only: links, inputs and code are left alone)
+const ISO_RX = /\b(20\d\d)-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])\b(?![-:T\d])/g;
+function readableDates(root) {
+  if (!root) return;
+  const w = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, { acceptNode: (n) => (/\b20\d\d-\d\d-\d\d\b/.test(n.nodeValue) && !n.parentElement?.closest('input,textarea,pre,code,script,style,svg,.noiso') ? NodeFilter.FILTER_ACCEPT : NodeFilter.FILTER_REJECT) });
+  const hits = []; let n;
+  while ((n = w.nextNode())) hits.push(n);
+  for (const t of hits) { ISO_RX.lastIndex = 0; t.nodeValue = t.nodeValue.replace(ISO_RX, (m, y, mo, d) => day(`${y}-${mo}-${d}`)); }
+}
+
 async function route() {
   const parts = location.hash.replace(/^#\/?/, '').split('/').map(decodeURIComponent);
   const view = $('#view');
@@ -262,7 +277,7 @@ async function start() {
   window.addEventListener('hashchange', route);
   { // keep SVG chart text readable whatever the card width
     // and add the "i" explanation icons to any new labels
-    let tm = 0; const fit = () => { clearTimeout(tm); tm = setTimeout(() => { fitCharts(document.getElementById('view') || document); annotate(document.getElementById('view')); annotate(document.getElementById('rail')); }, 60); };
+    let tm = 0; const fit = () => { clearTimeout(tm); tm = setTimeout(() => { fitCharts(document.getElementById('view') || document); annotate(document.getElementById('view')); annotate(document.getElementById('rail')); readableDates(document.getElementById('view')); readableDates(document.getElementById('rail')); }, 60); };
     new MutationObserver(fit).observe(document.getElementById('view') || document.body, { childList: true, subtree: true });
     new MutationObserver(fit).observe(document.getElementById('rail') || document.body, { childList: true, subtree: true });
     initInfo();

@@ -836,6 +836,10 @@ def score_insiders(txns, info, cats_by_t, P, cong_buys):
         if c and x.get("price") and (x["price"] > 3 * c or x["price"] < c / 3):
             flags[key] = "price"
             continue
+        val, mc = (x.get("shares") or 0) * (x.get("price") or 0), (info.get(x["t"]) or {}).get("mcapM")
+        if (not c and (x.get("price") or 0) >= 1000 and val >= 25e6) or (mc and val > 0.5 * mc * 1e6):
+            flags[key] = "price"   # no price to check against and an implausible size, or more than half the company
+            continue
         clean.append(x)
     groups = []
     for x in sorted(clean, key=lambda x: (x.get("cik") or "", x["t"], x["code"], x.get("date") or "")):

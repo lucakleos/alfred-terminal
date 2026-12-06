@@ -47,7 +47,7 @@ function keyStats(c, f) {
       ['EPS growth (5y/yr)', P(m.epsGrowth5Y)], ['Revenue growth (last qtr)', P(m.revenueGrowthQuarterlyYoy)], ['EPS growth (last qtr)', P(m.epsGrowthQuarterlyYoy)]],
     'Balance sheet': [['Current ratio', X(m.currentRatioQuarterly, 2)], ['Debt / equity', X(m['totalDebt/totalEquityQuarterly'], 2)], ['Interest cover', X(m.netInterestCoverageTTM)],
       ['Payout ratio', P(m.payoutRatioTTM)], ['Cash', big(q[q.length - 1]?.cash, '$')], ['Long-term debt', big(q[q.length - 1]?.longTermDebt, '$')]],
-    'Trading': [['52-week high', num(m['52WeekHigh'] ?? f.hi52)], ['52-week low', num(m['52WeekLow'] ?? f.lo52)], ['Beta', num(m.beta ?? f.beta)],
+    'Trading': [['52-week high', num(m['52WeekHigh'] ?? f.hi52)], ['52-week low', num(m['52WeekLow'] ?? f.lo52)], [m.beta != null ? 'Beta (Finnhub, long-term)' : 'Beta (last 6 months)', num(m.beta ?? f.beta)],
       ['Avg volume 10d', m['10DayAverageTradingVolume'] ? `${num(m['10DayAverageTradingVolume'], 1)}M` : '–'], ['Avg volume 3m', m['3MonthAverageTradingVolume'] ? `${num(m['3MonthAverageTradingVolume'], 1)}M` : '–'],
       ['YTD return', P(m.ytdPriceReturnDaily)], ['1-year return', P(m['52WeekPriceReturnDaily'])], ['vs S&P (1y)', P(m['priceRelativeToS&P50052Week'])]],
   };
@@ -65,13 +65,13 @@ async function vsSector(c) {
   const ks = [['pe', 'P/E', 'x', true], ['ps', 'Price / sales', 'x', true], ['evEbitda', 'EV / EBITDA', 'x', true], ['fcfYield', 'FCF yield', '%', false],
     ['grossMargin', 'Gross margin', '%', false], ['opMargin', 'Operating margin', '%', false], ['roe', 'Return on equity', '%', false], ['revGrowth', 'Revenue growth', '%', false],
     ['debtEquity', 'Debt / equity', 'x', true]];
-  const fmt = (v, u) => (v == null ? '–' : u === '%' ? `${(v * 100).toFixed(1)}%` : `${v.toFixed(1)}x`);
+  const fmt = (v, u) => (v == null ? '–' : u === '%' ? (Math.abs(v) > 9.99 ? `${v < 0 ? '< −999' : '> 999'}%` : `${(v * 100).toFixed(1)}%`) : (Math.abs(v) > 999 ? `${v < 0 ? '< −999' : '> 999'}x` : `${v.toFixed(1)}x`));
   // when the SEC yearly data lacks a figure (e.g. equity filed under another date), fall back to Finnhub's
   const m = c.metrics || {}, pc = (x) => (x == null ? null : x / 100);
   const FB = { pe: m.peTTM, ps: m.psTTM, roe: pc(m.roeTTM), grossMargin: pc(m.grossMarginTTM), opMargin: pc(m.operatingMarginTTM), revGrowth: pc(m.revenueGrowthTTMYoy),
     debtEquity: m['totalDebt/totalEquityQuarterly'] ?? m['totalDebt/totalEquityAnnual'] };
   const val = (k) => row[C[k]] ?? FB[k] ?? null;
-  return card(`Valuation vs ${esc(row[C.sector])} sector ${help('This company vs the median company in its sector (all US-listed companies, SEC data). Green = better than the sector for that measure.')}`,
+  return card(`Valuation vs ${esc(row[C.sector])} sector <span class="small dim" style="text-transform:none;letter-spacing:0">last full fiscal year</span> ${help('This company vs the median company in its sector (all US-listed companies, SEC data). Uses each company\'s last full fiscal year (annual report) at today\'s market value, so it can differ from Key statistics, which uses the last 12 months. Green = better than the sector for that measure.')}`,
     table([{ h: 'Measure', f: (k) => k[1] }, { h: esc(c.t), r: 1, f: (k) => `<b>${fmt(val(k[0]), k[2])}</b>` }, { h: 'Sector median', r: 1, f: (k) => fmt(sec[k[0]]?.med, k[2]) },
       { h: '', r: 1, f: (k) => { const a = val(k[0]), b = sec[k[0]]?.med; if (a == null || b == null) return ''; const better = k[3] ? a < b : a > b; return `<span class="${better ? 'up' : 'dn'} small">${better ? 'better' : 'worse'}</span>`; } }], ks));
 }
@@ -85,7 +85,7 @@ export async function cOverview(body, c, f) {
   const ceo = (c.people || []).find((p) => /chief executive|ceo/i.test(p.title || ''));
   const eh = (c.earningsHist || []).slice().reverse();
   body.innerHTML = `<div id="pchart"></div>${factorTiles(f)}
-    ${card('Key statistics', `<div class="statgrid5">${keyStats(c, f)}</div>`)}
+    ${card(`Key statistics <span class="small dim" style="text-transform:none;letter-spacing:0">last 12 months</span> ${help('Mostly from Finnhub: trailing 12 months (the last four quarters) and today\'s price. The Valuation vs sector card below uses the last full fiscal year instead, so the same ratio can differ.')}`, `<div class="statgrid5">${keyStats(c, f)}</div>`)}
     <div id="olcard"></div>
     <div class="cols2e">
       ${card('Profile', `<div class="profile" id="wiki"><p class="dim">Loading description…</p></div>

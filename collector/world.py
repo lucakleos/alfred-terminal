@@ -51,6 +51,9 @@ CROSS = [("^GSPC", "S&P 500"), ("^NDX", "Nasdaq 100"), ("^RUT", "Russell 2000"),
 PROXY = {"^GSPC": "SPY", "^NDX": "QQQ", "^RUT": "IWM", "^DJI": "DIA", "DX-Y.NYB": "UUP", "EURUSD=X": "FXE", "USDJPY=X": "FXY",
          "GC=F": "GLD", "SI=F": "SLV", "CL=F": "USO", "NG=F": "UNG", "HG=F": "CPER", "BTC-USD": "IBIT", "ETH-USD": "ETHA",
          "^STOXX50E": "FEZ", "^IBEX": "EWP", "^N225": "EWJ", "^HSI": "EWH", "^FTSE": "EWU", "^GDAXI": "EWG", "^TNX": "IEF"}
+# honest names when an ETF stands in: what the ETF itself tracks, and which way it moves
+PROXY_NAME = {"^TNX": "7-10y Treasury bonds (price, falls when yields rise)", "DX-Y.NYB": "US dollar vs 6 currencies",
+              "EURUSD=X": "Euro in dollars (up = stronger euro)", "USDJPY=X": "Japanese yen in dollars (up = stronger yen)"}
 SECTOR_ETF = [("XLK", "Technology"), ("XLC", "Communication"), ("XLY", "Consumer discretionary"), ("XLP", "Consumer staples"),
               ("XLF", "Financials"), ("XLV", "Health care"), ("XLI", "Industrials"), ("XLE", "Energy"), ("XLB", "Materials"),
               ("XLU", "Utilities"), ("XLRE", "Real estate"), ("SMH", "Semiconductors"), ("IGV", "Software"), ("XBI", "Biotech"),
@@ -148,11 +151,21 @@ def run():
                     continue
             except Exception as e:
                 errors[f"y_{sym}"] = str(e)[:80]
+            if sym.startswith("^VIX"):   # Yahoo blocks the robots: Cboe publishes the same index for free
+                try:
+                    from outlook import CBOE, cboe_hist
+                    pf = _perf(cboe_hist(CBOE[sym], (today() - dt.timedelta(days=400)).isoformat()))
+                    if pf:
+                        markets[key].append({"t": sym, "name": label, "src": "Cboe", **pf})
+                        errors.pop(f"y_{sym}", None)
+                        continue
+                except Exception as e:
+                    errors[f"y_{sym}"] += f" / cboe: {str(e)[:60]}"
             if sym in PROXY:  # index/future/FX blocked: use the ETF that tracks it
                 try:
                     pf = _perf(yahoo_daily(PROXY[sym]))
                     if pf:
-                        markets[key].append({"t": sym, "name": f"{label} (via {PROXY[sym]} ETF)", "proxy": PROXY[sym], **pf})
+                        markets[key].append({"t": sym, "name": PROXY_NAME.get(sym, label), "via": f"{PROXY[sym]} ETF", "proxy": PROXY[sym], **pf})
                         errors.pop(f"y_{sym}", None)
                 except Exception as e:
                     errors[f"y_{sym}"] += f" / proxy: {str(e)[:60]}"
@@ -179,6 +192,19 @@ def run():
             except Exception as e:
                 errors[sid] = str(e)[:80]
         markets["curve"] = curve
+        try:
+            o = fred("DGS10", 2)
+            rows = [[d, v, v, v, v, 0] for d, v in o if v is not None]
+            pf = _perf(rows)
+            if pf:
+                last = rows[-1][4]
+                pts = lambda n: round(last - rows[-1 - n][4], 2) if len(rows) > n else None
+                ytd0 = next((r[4] for r in reversed(rows) if r[0] < f"{today().year}-01-01"), None)
+                pf.update({"d1": pts(1), "w1": pts(5), "m1": pts(21), "m3": pts(63), "m6": pts(126), "y1": pts(250),
+                           "ytd": round(last - ytd0, 2) if ytd0 is not None else None, "fromHigh": round(last - max(r[4] for r in rows[-250:]), 2)})
+                markets["cross"].append({"t": "DGS10", "name": "US 10-year yield", "via": f"FRED, {rows[-1][0]}", "unit": "pt", **pf})
+        except Exception as e:
+            errors["DGS10 row"] = str(e)[:80]
         risk = []
         for sid, label, unit in US_RISK:
             try:

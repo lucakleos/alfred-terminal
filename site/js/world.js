@@ -73,8 +73,8 @@ export async function worldPage(el, tab = 'wire') {
       ${pulseTile({ label: 'Geopolitical risk', value: gp ? num(gp.ma7 ?? gp.last, 0) : '–', sub: gp ? `7-day average · normal ≈ ${num(gp.avg3y, 0)}` : '', spark: gp?.obs?.slice(-60).map((x) => x[1]), href: '#/world/risk', cls: gp && (gp.ma7 ?? gp.last) > gp.avg3y * 1.3 ? 'warm' : '', tip: 'How much newspapers write about wars, terrorism and military tension (Federal Reserve researchers\' index). Spikes often come with sell-offs and higher oil and gold.' })}
     </div>
     <div class="cols2 aitop">
-      ${card(`World map ${help('Each square is a country. Colour shows the chosen measure: green = good/up, red = bad/down. Stock markets are measured with US-listed country funds (in dollars). Click a country for its details.')}
-        <span class="h3r">${seg('metric', METRICS, metric)}</span>`, `<div class="mapper">${seg('per', [['d1', '1D'], ['w1', '1W'], ['m1', '1M'], ['ytd', 'YTD'], ['y1', '1Y']], per)}</div><div id="map"></div><div id="cty"></div>`, 'mapcard')}
+      ${card(`World map ${help('Each square is a country. Colour shows the chosen measure: green = good/up, red = bad/down. Stock markets are measured with US-listed country funds (in dollars). Click a country for its details.')}`,
+        `<div class="mapper">${seg('metric', METRICS, metric)}<span id="perseg"${metric === 'stocks' ? '' : ' hidden'}>${seg('per', [['d1', '1D'], ['w1', '1W'], ['m1', '1M'], ['ytd', 'YTD'], ['y1', '1Y']], per)}</span></div><div id="map"></div><div id="cty"></div>`, 'mapcard')}
       ${card(`US vs China ${help('A quick scorecard of the two biggest economies across stocks, AI and trade. Each bar shows how the two compare; the source and the measure used are under each row.')} ${stale(W.status, 'vs')}`, vsCard(W.vs))}
     </div>
     <div class="cols2e">
@@ -85,7 +85,7 @@ export async function worldPage(el, tab = 'wire') {
     <div id="wtab"></div>
     <p class="dim small">Sources: FRED / St. Louis Fed (prices and economic data), European Central Bank (currencies), OECD (leading indicators), World Bank, NY Fed (supply chains), Caldara &amp; Iacoviello (geopolitical risk), CNN (Fear &amp; Greed), Polymarket (odds), Google News (wire), Nasdaq (prices). Updated ${esc(dshort(W.generated))} ${twoClock(Date.parse(W.generated)).replace(/<[^>]+>/g, ' ')}.</p>`;
   drawMap(el);
-  onSeg(el, (name, v) => { if (name === 'metric') metric = v; if (name === 'per') per = v; drawMap(el); });
+  onSeg(el, (name, v) => { if (name === 'metric') { metric = v; const ps = el.querySelector('#perseg'); if (ps) ps.hidden = v !== 'stocks'; } if (name === 'per') per = v; drawMap(el); });
   const body = el.querySelector('#wtab');
   ({ wire: tWire, regions: tRegions, energy: tEnergy, trade: tTrade, risk: tRisk, fx: tFx, cal: tCal })[tab](body);
 }

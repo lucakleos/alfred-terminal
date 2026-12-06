@@ -189,6 +189,17 @@ def news_factors(items):
             "sent7d": _r(np.mean([i["sent"] for i in d7]) if d7 else None)}
 
 
+def _earn_fallback(t, ext_earn, olk):
+    nx = (ext_earn.get(t) or {}).get("next") or {}
+    d, est, hour = nx.get("date"), False, ("amc" if "after" in (nx.get("when") or "") else "bmo" if "before" in (nx.get("when") or "") else None)
+    if not d:
+        o = ((olk.get(t) or {}).get("earn") or {}).get("next") or {}
+        d, est = o.get("date"), bool(o.get("est"))
+    if not d or d < today().isoformat():
+        return None
+    return {"date": d, "hour": hour, "est": est, "days": (dt.date.fromisoformat(d) - today()).days}
+
+
 def next_earnings(cal, t):
     up = sorted([e for e in cal if e.get("symbol") == t and e.get("date", "") >= today().isoformat()], key=lambda e: e["date"])
     past = sorted([e for e in cal if e.get("symbol") == t and e.get("date", "") < today().isoformat()], key=lambda e: e["date"])
@@ -357,6 +368,13 @@ def graph(people_by_t, peers, curated):
 
 
 # ---------------------------------------------------------------- alerts
+def _age_h(ts):
+    try:
+        return (now_utc() - dt.datetime.fromisoformat(str(ts).replace("Z", "+00:00"))).total_seconds() / 3600
+    except Exception:
+        return 1e9
+
+
 def make_alerts(over, filings, insiders_txn, macro_events, prev):
     now = iso()
     hist = {a["id"]: a for a in (prev or [])}
@@ -370,6 +388,7 @@ def make_alerts(over, filings, insiders_txn, macro_events, prev):
         new.append(a)
 
     d = today().isoformat()
+    dny = dt.datetime.now(ZoneInfo("America/New_York")).date().isoformat()
     for f in over:
         t = f["t"]
         if f.get("gap") is not None and abs(f["gap"]) >= 3:
@@ -384,13 +403,16 @@ def make_alerts(over, filings, insiders_txn, macro_events, prev):
             if tag in ("20d breakout", "20d breakdown", "Near 52w high", "Near 52w low"):
                 add(f"setup:{t}:{tag}:{f['date']}", "med", "setup", t, f"{t}: {tag}", SETUP_TXT.get(tag, ""), ts=_sess_ts(f["date"], "16:00", cap=True))
         e = f.get("earnings")
-        if e and e["days"] in (0, 1, 2):
+        if e and e["days"] in (0, 1, 2) and not e.get("est"):
             when = {"bmo": "before the open", "amc": "after the close"}.get(e.get("hour"), "time not confirmed")
             add(f"earn:{t}:{e['date']}", "high" if e["days"] <= 1 else "med", "earnings", t,
                 f"{t} reports earnings {e['date']} ({when})", f"EPS estimate {e.get('epsEst')}")
         if (f.get("newsSpike") or 0) >= 3 and f.get("news24h", 0) >= 4:
-            add(f"news:{t}:{d}", "med", "news", t, f"{t} news spike: {f['news24h']} stories in 24h",
-                f"Tone {f.get('sent24h')}")
+            # one per stock per New York day, and none if the last one is under 20 hours old (UTC midnight made doubles)
+            recent = [a for k, a in hist.items() if k.startswith(f"news:{t}:") and _age_h(a.get("ts")) < 20]
+            if not recent:
+                add(f"news:{t}:{dny}", "med", "news", t, f"{t} news spike: {f['news24h']} stories in 24h",
+                    f"Tone {f.get('sent24h')}")
     for t, fl in filings.items():
         for x in fl[:30]:
             if x["date"] < str(today() - dt.timedelta(days=3)):
@@ -433,6 +455,15 @@ def make_alerts(over, filings, insiders_txn, macro_events, prev):
         print("radar alerts failed:", e)
     cutoff = iso(now_utc() - dt.timedelta(days=ALERT_KEEP_DAYS))
     out = sorted([a for a in _fix_alert_times(list(hist.values())) if a["ts"] >= cutoff], key=lambda a: a["ts"], reverse=True)
+    keep, last_news = [], {}
+    for a in reversed(out):   # oldest first: drop a news spike that repeats one for the same stock within 20 hours
+        if a.get("kind") == "news" and a.get("t"):
+            p = last_news.get(a["t"])
+            if p and abs(_age_h(p) - _age_h(a["ts"])) < 20:
+                continue
+            last_news[a["t"]] = a["ts"]
+        keep.append(a)
+    out = keep[::-1]
     return out[:5000], new
 
 
@@ -691,6 +722,8 @@ def build(sources):
     news_cut = (now_utc() - dt.timedelta(days=SITE_NEWS_DAYS)).timestamp()
     market_news = cache_get("market_news", [])
     earnings = cache_get("earnings", [])
+    ext_earn = cache_get("ext_earn", {}) or {}
+    olk = (read_json(DATA / "outlook_stocks.json", {}) or {}).get("stocks") or {}
     fhp = cache_get("fh_profiles", {})
     peers = cache_get("fh_peers", {})
     recs = cache_get("fh_recs", {})
@@ -714,6 +747,8 @@ def build(sources):
         f["insider"] = isum
         f.update(news_factors(news.get(t, [])))
         f.update(next_earnings(earnings, t))
+        if not f.get("earnings"):   # beyond the calendar's window: Nasdaq/Zacks date, else the outlook's estimate from SEC report history
+            f["earnings"] = _earn_fallback(t, ext_earn, olk)
         recent8k = [x for x in filings.get(t, []) if x["form"].startswith("8-K") and x["date"] >= str(today() - dt.timedelta(days=2))]
         if recent8k:
             f["filing8k"] = describe_items(recent8k[0].get("items")) or "event"
@@ -745,7 +780,7 @@ def build(sources):
                 "avgTrend": _r(np.mean([f.get("trend") or 0 for f in valid]), 0), "newsTone": _r(np.mean(sents)) if sents else None,
                 "unusualVolume": [f["t"] for f in valid if (f.get("rvol") or 0) >= 1.8],
                 "eventsToday": [e for e in macro.get("events", []) if e["date"] == tdy],
-                "earningsToday": [f["t"] for f in valid if f.get("earnings") and f["earnings"]["days"] == 0],
+                "earningsToday": [f["t"] for f in valid if f.get("earnings") and f["earnings"]["days"] == 0 and not f["earnings"].get("est")],
                 "score": int(round(score)),
                 "label": "Risk-on" if score >= 25 else "Lean risk-on" if score >= 8 else "Risk-off" if score <= -25 else "Lean risk-off" if score <= -8 else "Mixed"}
         groups = {}

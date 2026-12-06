@@ -34,7 +34,7 @@ export async function home(el) {
   const latest = await latestRows(10).catch(() => null);
   const wstrip = await worldStrip().catch(() => null);
   const ostrip = await outlookStrip().catch(() => null);
-  const earn = ov.tickers.filter((f) => f.earnings && f.earnings.days <= 14).sort((a, b) => a.earnings.days - b.earnings.days);
+  const earn = ov.tickers.filter((f) => f.earnings && !f.earnings.est && f.earnings.days <= 14).sort((a, b) => a.earnings.days - b.earnings.days);
   const vibeCls = /on/i.test(v.label) ? 'up' : /off/i.test(v.label) ? 'dn' : 'neu';
   el.innerHTML = `
   <div class="vibe ${vibeCls}"><div><div class="dim small">Session vibe ${help('Blend of: how many watchlist stocks are up, how many are above their 50-day average, the S&P 500 trend, news tone and the VIX. A starting point for the day, not a prediction.')}</div>
@@ -85,11 +85,12 @@ function newsRow(n, withT) {
 
 async function reportTeaser() {
   try {
+    if (!(await reportIndex()).length) throw 0;   // no report written yet: don't ask for a file that isn't there
     const r = await fetch('data/report/latest.md?v=' + Date.now());
     if (!r.ok) throw 0;
     const md = await r.text();
     return card(`Alfred's daily report <a class="small" href="#/report">open ›</a>`, `<div class="md">${markdown(md.split('\n').slice(0, 25).join('\n'))}</div>`);
-  } catch { return card("Alfred's daily report", '<div class="dim">The first report appears once the data robots are running (daily, ~14:00 Spain time).</div>'); }
+  } catch { return card("Alfred's daily report", '<div class="dim">No report yet. The prices, news and models on this site update on their own; the written daily report (around 14:00 Spain, 08:00 New York) starts once its daily task is switched on.</div>'); }
 }
 
 export async function heat(el) {
@@ -142,11 +143,11 @@ export function factorTiles(f) {
     ${tile('52-week range', `${meter(rng)} <span class="small dim">${num(f.lo52)} – ${num(f.hi52)}</span>`, `${num(f.fromHi52, 1)}% from the high`, 'wide')}
     ${tile('5d / 20d / 60d', `${pct(f.ret5, 1)} ${pct(f.ret20, 1)} ${pct(f.ret60, 1)}`, 'Returns', 'wide')}
     ${tile('vs S&P (20d)', pct(f.rs20, 1), 'Relative strength: performance vs SPY over 20 days')}
-    ${tile('Beta', num(f.beta), 'How much it moves vs the S&P 500 (1 = same)')}
+    ${tile('Beta', `${num(f.beta)} <span class="small dim">last 6 months</span>`, 'How much it moves vs the S&P 500 (1 = same), measured on the last 120 daily moves. Key statistics shows Finnhub\'s longer-term beta, which can differ.')}
     ${tile('Volatility', `${num(f.vol20, 0)}%`, 'Annualised volatility, last 20 days')}
     ${tile('Insiders 90d', `<span class="${ins.net90 > 0 ? 'up' : ins.net90 < 0 ? 'dn' : ''}">${big(ins.net90, '$')}</span> <span class="small dim">${ins.buys90 || 0} buys · ${ins.sells90 || 0} sells${ins.cluster ? ' · CLUSTER' : ''}</span>`, 'Open-market buys minus sells by insiders (SEC Form 4)', 'wide')}
     ${tile('News 24h', `${f.news24h ?? 0} <span class="small dim">(${f.newsSpike ?? '–'}x usual) tone ${f.sent24h ?? '–'}</span>`, 'Stories in the last 24h vs the 7-day average; tone -1..+1')}
-    ${tile('Earnings', e ? `${day(e.date)} <span class="small dim">in ${e.days}d · ${{ bmo: 'before open', amc: 'after close' }[e.hour] || 'time tbc'}</span>` : '<span class="dim">not in next 45d</span>', 'Next earnings date', 'wide')}
+    ${tile('Earnings', e ? `${e.est ? '≈ ' : ''}${day(e.date)} <span class="small dim">in ${e.days}d · ${e.est ? 'estimated from past report dates' : { bmo: 'before open', amc: 'after close' }[e.hour] || 'time tbc'}</span>` : '<span class="dim">date not known yet</span>', 'Next earnings date', 'wide')}
   </div>
   ${(f.setups || []).length ? `<div class="setups">${f.setups.map((s) => `<span class="pill">${esc(s)}</span>`).join('')}</div>` : ''}
   ${(f.reasons || []).length ? `<div class="reasons"><span class="dim">Why it's on the radar:</span> ${f.reasons.map(esc).join(' · ')}</div>` : ''}`;
@@ -284,7 +285,7 @@ async function cPeople(body, c) {
   const past = c.people.filter((p) => !(p.last >= cut && (p.director || p.officer)));
   const cols = [{ h: 'Name', f: (p) => person(p.cik, p.name) }, { h: 'Role', f: (p) => esc(p.title || (p.director ? 'Director' : p.tenPct ? '10% owner' : '')) },
     { h: '', f: (p) => `${p.officer ? '<span class="pill">Officer</span>' : ''}${p.director ? '<span class="pill">Board</span>' : ''}${p.tenPct ? '<span class="pill">10%+</span>' : ''}` },
-    { h: 'First / last SEC filing', f: (p) => `${day(p.first)} – ${day(p.last)}` }, { h: 'Also insider at', f: (p) => others(p.cik) || '<span class="dim">–</span>' }];
+    { h: 'First / last SEC filing', f: (p) => `${day(p.first)} – ${day(p.last)}` }, { h: 'Also insider at', f: (p) => others(p.cik) || '<span class="dim small">none of your 40</span>' }];
   body.innerHTML = `<p class="dim small">Built automatically from SEC insider filings (Forms 3/4/5), so it updates by itself when someone joins or leaves. ${help('A new name appears after their first Form 3. If someone stops filing for 15 months they move to "past" and a check is raised.')}</p>
     ${card(`Current directors & officers (${cur.length})`, table(cols, cur))}
     ${past.length ? card(`Past / other filers (${past.length})`, table(cols, past)) : ''}`;
@@ -566,7 +567,7 @@ export async function report(el, which) {
   liveHook = null;
   const idx = await reportIndex();
   const cur = which || idx[0]?.date;
-  const md = cur ? await fetchMd(cur) : await (async () => { try { const r = await fetch('data/report/latest.md?v=' + Date.now()); return r.ok ? r.text() : ''; } catch { return ''; } })();
+  const md = cur ? await fetchMd(cur) : '';
   const pos = idx.findIndex((e) => e.date === cur), e = idx[pos] || {};
   const prev = idx[pos + 1], next = pos > 0 ? idx[pos - 1] : null;
   const graded = idx.flatMap((x) => x.picks || []).filter((p) => 'right5' in p);
@@ -583,7 +584,7 @@ export async function report(el, which) {
       xs.map((x) => `<a class="ritem ${x.date === cur ? 'on' : ''}" href="#/report/${esc(x.date)}"><span class="rd">${dlabel(x.date)}${notes[x.date] ? ' <span title="You wrote notes">✎</span>' : ''}</span>
         <span class="rt">${esc(x.title)}</span><span class="rx">${(x.tickers || []).slice(0, 6).map((t) => `<i>${esc(t)}</i>`).join('')}${hitBadge(x.hit5)}</span></a>`).join('')).join('') || '<div class="dim small">No reports match.</div>';
   };
-  el.innerHTML = `<h2>Alfred's daily reports</h2>
+  el.innerHTML = `<h2>Daily reports</h2>
     <p class="lede">Every report is kept for good: here, and in the daily archive on GitHub. Search them, see how each call turned out, add your own notes, and download everything to review or to train Alfred.</p>
     <div class="kpis"><div class="kpi"><span class="l">Reports</span><span class="v">${idx.length}</span></div>
       <div class="kpi"><span class="l">Since</span><span class="v" style="font-size:16px">${idx.length ? day(idx[idx.length - 1].date) : '–'}</span></div>
@@ -595,7 +596,7 @@ export async function report(el, which) {
           <div class="rbar"><b>${cur ? dlabel(cur) : 'Latest'}</b>${hitBadge(e.hit5)}<span style="margin-left:auto"></span>
             ${prev ? `<a class="btn ghost" href="#/report/${prev.date}">‹ Older</a>` : ''}${next ? `<a class="btn ghost" href="#/report/${next.date}">Newer ›</a>` : ''}
             ${md ? '<button class="btn ghost" id="rcopy">Copy</button><button class="btn ghost" id="rdl">Download</button>' : ''}</div>
-          <div class="md">${md ? markdown(md) : '<p class="dim">No report yet. Alfred writes one every trading day around 2:00 PM Spain time, before the New York open, and every one is kept here.</p>'}</div>
+          <div class="md">${md ? markdown(md) : '<p class="dim">No report yet. Once the daily report task is switched on, Alfred writes one every trading day around 14:00 Spain (08:00 New York), before the open, and every one is kept here.</p>'}</div>
         </section>
         ${(e.picks || []).length ? card(`How these calls did ${help('Change from the close before the report to the close 1, 5 and 20 trading days later. Green = moved the way Alfred expected.')}`,
           table([{ h: 'Stock', f: (p) => tk(p.t) }, { h: 'Call', f: (p) => `<span class="${/bull/i.test(p.bias) ? 'up' : /bear/i.test(p.bias) ? 'dn' : 'dim'}">${esc(p.bias || '')}</span>` },
