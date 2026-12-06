@@ -22,10 +22,10 @@ import numpy as np
 import pandas as pd
 
 import outlook as O
-from common import DATA, cache_get, cache_put, iso, read_json, safe_name, sec_get, today, write_json
+from common import DATA, SEC_UA, cache_get, cache_put, get, iso, read_json, safe_name, sec_get, today, write_json
 from config import WATCHLIST, sec_symbol
 
-VERSION = 1             # bump when the stock models change, so the next run recomputes even without a new bar
+VERSION = 2             # bump when the stock models change, so the next run recomputes even without a new bar
 STK_START = "2014-01-01"
 MIN_ROWS = O.WARM + 300
 CHRONOS_ROWS = 750      # Chronos is replayed on the last ~3 years per stock (CPU time on the free robot)
@@ -101,24 +101,90 @@ def _sec_days(page, since):
     return e8, q
 
 
+def _fts_202(cik, start):
+    """Days with an 8-K item 2.02 from SEC full-text search (reaches back to 2001, unlike the per-company pages for big filers)."""
+    ck, out, seen = str(cik).zfill(10), set(), set()
+    for frm in range(0, 1500, 100):
+        j = get("https://efts.sec.gov/LATEST/search-index",
+                params={"q": '"Results of Operations and Financial Condition"', "dateRange": "custom", "startdt": start, "enddt": today().isoformat(),
+                        "forms": "8-K", "ciks": ck, "from": frm}, headers={"User-Agent": SEC_UA}, host_gap=0.35, tries=2)
+        hh = ((j or {}).get("hits") or {}).get("hits") or []
+        for h in hh:
+            s = h.get("_source") or {}
+            a = s.get("adsh") or (h.get("_id") or "").split(":")[0]
+            if a in seen or ck not in (s.get("ciks") or []):
+                continue
+            seen.add(a)
+            if any(str(i).startswith("2.02") for i in (s.get("items") or [])) and s.get("file_date"):
+                out.add(s["file_date"])
+        if len(hh) < 100:
+            break
+    return out
+
+
+def _xbrl_q(cik):
+    """10-Q/10-K filing days from the company's XBRL cover-page facts (one small file, back to ~2009)."""
+    try:
+        j = sec_get(f"https://data.sec.gov/api/xbrl/companyconcept/CIK{str(cik).zfill(10)}/dei/EntityCommonStockSharesOutstanding.json")
+    except Exception:   # some filers have no such fact: the submissions pages still give their 10-Q/10-K days
+        return set()
+    out = set()
+    for rows in ((j or {}).get("units") or {}).values():
+        for r in rows:
+            if r.get("form") in ("10-Q", "10-K") and r.get("filed"):
+                out.add(r["filed"])
+    return out
+
+
+def pick_reports(e8, q):
+    """One report day per quarter: the last 8-K item 2.02 within 75 days before each 10-Q/10-K (the 10-Q/10-K day itself when
+    there is none, e.g. Berkshire releases results with the 10-Q). This drops other 2.02 filings such as delivery numbers or
+    pre-announcements. Plus the newest release whose 10-Q is not out yet."""
+    D = dt.date.fromisoformat
+    e8, q = sorted(set(e8)), sorted(set(q))
+    if not q:
+        return e8
+    out, used = set(), set()
+    for qd in q:
+        prior = [d for d in e8 if 0 <= (D(qd) - D(d)).days <= 75 and d not in used]
+        pick = prior[-1] if prior else qd   # no fresh release before it: the 10-Q/10-K was the news
+        used.add(pick)
+        out.add(pick)
+    tail = [d for d in e8 if (D(d) - D(q[-1])).days > 75]
+    if tail:
+        out.add(tail[-1])
+    return sorted(out)
+
+
 def earnings_days(errors):
-    """Report days per stock. Older SEC pages are read once; the recent block is re-read weekly."""
+    """Report days per stock. Older SEC pages are read once; the recent block is re-read weekly.
+    Once per stock, full-text search and XBRL facts fill what the per-company pages miss (big filers like JPM or XOM)."""
     st = cache_get("oh_earn", {}) or {}
     cm = cache_get("cik_map", {}) or {}
     now = time.time()
     for sym, _, _ in WATCHLIST:
         e = st.get(sym) or {}
-        if e.get("at") and now - e["at"] < 6.5 * 86400:
-            continue
         cik = cm.get(sec_symbol(sym))
         if not cik:
             errors[f"earn {sym}"] = "no SEC id"
             continue
+        if e.get("full") and not e.get("filled"):
+            try:
+                e["e8fts"] = sorted(_fts_202(cik, EARN_FROM))
+                e["qx"] = sorted(_xbrl_q(cik))
+                e["filled"] = bool(e["e8fts"] or e["qx"])   # nothing at all: try again next run
+                e["e8"] = sorted(set(e.get("e8") or []) | set(e["e8fts"]))
+                e["q"] = sorted(set(e.get("q") or []) | set(d for d in e["qx"] if d >= EARN_FROM))
+                st[sym] = e
+            except Exception as ex:
+                errors[f"earn fill {sym}"] = f"{type(ex).__name__}: {str(ex)[:80]}"
+        if e.get("at") and now - e["at"] < 6.5 * 86400:
+            continue
         try:
             s = sec_get(f"https://data.sec.gov/submissions/CIK{cik}.json")
             e8, q = _sec_days(s["filings"]["recent"], EARN_FROM)
-            e8 |= set(e.get("e8old") or [])
-            q |= set(e.get("qold") or [])
+            e8 |= set(e.get("e8old") or []) | set(e.get("e8fts") or [])
+            q |= set(e.get("qold") or []) | set(d for d in (e.get("qx") or []) if d >= EARN_FROM)
             if not e.get("full"):   # first time: older pages back to 2014 (big filers like JPM have many)
                 old8, oldq = set(), set()
                 for f in (s["filings"].get("files") or [])[:25]:
@@ -232,7 +298,7 @@ def _init(shared, pipe_err):
 
 
 def _work(task):
-    sym, frame, earn_set, earn_info, cfrom = task
+    sym, frame, earn_set, earn_info, cfrom, dp = task
     errs = {}
     try:
         idx_T = list(frame.index)
@@ -240,7 +306,8 @@ def _work(task):
         F[sym] = frame
         ev = {**_G["ev"], "earn": set(earn_set)}
         res = O.run_target(sym, idx_T, F, _G["news"], ev, _G["macro"], errs,
-                           opts={"stock": True, "chronos_cache": "oh_chronos_stk", "chronos_from": cfrom, "chronos_deadline": 1, "earn_info": earn_info})
+                           opts={"stock": True, "chronos_cache": "oh_chronos_stk", "chronos_from": cfrom, "chronos_deadline": 1, "earn_info": earn_info,
+                                 "drop_pool": dp})
         return sym, res, errs
     except Exception as e:
         traceback.print_exc()
@@ -371,17 +438,25 @@ def run(F, idx, news, ev, macro, mode, errors):
         f[["o", "h", "l", "c"]] = f[["o", "h", "l", "c"]].ffill(limit=3)
         frames[sym] = f
         e = est.get(sym) or {}
-        days = (e.get("e8") or []) if len(e.get("e8") or []) >= 8 else (e.get("q") or [])
+        days = pick_reports(e.get("e8") or [], e.get("q") or [])
         days = sorted(set(days) | {h["date"] for h in (ext.get(sym) or {}).get("hist") or [] if h.get("date")})
         react = reaction_sessions(days, idx_T, f["v"].replace(0, np.nan))
         nx = upcoming(sym, ext, react, idx_T[-1])
         rows_tbl, summ = reactions_table(f, react, (ext.get(sym) or {}).get("hist"))
-        earn[sym] = {"next": nx, "summ": summ, "rows": rows_tbl, "src": "SEC 8-K item 2.02" if len(e.get("e8") or []) >= 8 else "SEC 10-Q/10-K filing days"}
+        earn[sym] = {"next": nx, "summ": summ, "rows": rows_tbl, "src": "SEC filings: earnings releases (8-K item 2.02) matched to each 10-Q/10-K"}
         es = set(react) | ({nx["session"]} if nx.get("session") else set())
         tasks.append((sym, f, sorted(es), nx, max(O.WARM, len(f) - CHRONOS_ROWS)))
     if not tasks:
         errors["stocks"] = "no stock history"
         return
+    import outlook_more as OM
+    try:
+        dpool = OM.drop_pool(frames, list(idx))
+    except Exception as e:
+        traceback.print_exc()
+        errors["stocks drop10"] = f"{type(e).__name__}: {str(e)[:120]}"
+        dpool = {}
+    tasks = [(*t, dpool.get(t[0])) for t in tasks]
     pipe_err = _chronos(frames, time.time() + CHRONOS_BUDGET, errors)
     t1 = time.time()
     cc = (cache_get("oh_chronos_stk", {}) or {})

@@ -350,7 +350,7 @@ function earnCard(E, t) {
     </div>
     ${earnBars(rows)}
     ${tbl ? `<div class="scrollx"><table class="grid stbl"><thead><tr><th>Session</th><th class="r">Gap</th><th class="r">Open→close</th><th class="r">Day</th><th class="r">Volume</th><th class="r" title="Reported earnings per share vs analysts' estimate, in %">EPS vs est.</th></tr></thead><tbody>${tbl}</tbody></table></div>` : ''}
-    <p class="small dim">${sm?.gapShare != null ? `Typically ${P(Math.min(1, sm.gapShare))} of the reaction is already in the opening gap, before you can trade it. ` : ''}Report days: ${esc(E.src || 'SEC filings')}; next date: Nasdaq earnings calendar. The models know these days: the Range model and the volume, big-move and 10% drop forecasts include them.</p>`);
+    <p class="small dim">${sm?.gapShare != null ? `Typically ${P(Math.min(1, sm.gapShare))} of the reaction is already in the opening gap, before you can trade it. ` : ''}Report days: ${esc(E.src || 'SEC filings')}; next date: Nasdaq earnings calendar. The models know these days: the Range model and the volume, big-move and trend-change forecasts include them.</p>`);
 }
 
 // ---------------------------------------------------------------- all 40 stocks at a glance
@@ -629,7 +629,7 @@ function how(el, D) {
       <li><b>Imported models</b> are copied exactly as their authors published them (author, year and source on each), then tested the same way. Chronos is a ready-made neural network from Amazon that only reads past closes.</li>
       <li><b>Event forecasts</b> give the chance of something specific (a volume spike, a trend change, a 5% drop) and are graded with AUC: can they tell risky days from calm ones?</li>
       <li><b>Live record.</b> From launch, every next-session forecast is frozen before the open and graded after the close.</li>
-      <li><b>The 40 stocks.</b> The same models run on each watchlist stock's own prices (up to 10 years) and are tested the same way. Earnings days come from SEC filings (8-K item 2.02, results of operations); the session that reacted is the report day or the next one, whichever traded more. Stocks get two extra forecasts (an unusually big move, a 10% drop instead of 5%) and the Range model adds a factor for earnings days measured on each stock.</li></ol>`)}
+      <li><b>The 40 stocks.</b> The same models run on each watchlist stock's own prices (up to 10 years) and are tested the same way. Earnings days come from SEC filings: the earnings release (8-K item 2.02) that came before each quarterly 10-Q or annual 10-K, so other 2.02 filings such as delivery numbers don't count; the session that reacted is the report day or the next one, whichever traded more. Stocks get two extra forecasts (an unusually big move, a 10% drop instead of 5%) and the Range model adds a factor for earnings days measured on each stock. A 10% drop is too rare for one stock to learn from, so that forecast learns from all 40 stocks together.</li></ol>`)}
     <div>
     ${card(`${esc(ri.name || 'Range')} <span class="dim small">${esc(ri.style || '')}</span>`, `<p>${esc(ri.idea || '')}</p><pre class="fml">${(ri.formula || []).map(esc).join('\n')}</pre><div class="dim small">Method: ${esc(ri.method || '')} · Data: ${esc(ri.data || '')}</div>`)}
     ${card('Model types', `<div class="legend" style="margin:0">${GROUPS.map(([g, l]) => `<span><i class="dot" style="background:${GCOL[g]}"></i>${esc(l)}</span>`).join('')}</div>`)}

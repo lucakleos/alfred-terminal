@@ -1151,7 +1151,7 @@ def run_target(T, idx, F, news, ev, macro, errors, opts=None):
     X = Ctx(idx, F, T, news, ev)
     X.T, X.macro = T, macro or {}
     X.stock = bool(opts.get("stock"))
-    for k in ("chronos_cache", "chronos_from", "chronos_deadline", "earn_info"):
+    for k in ("chronos_cache", "chronos_from", "chronos_deadline", "earn_info", "drop_pool"):
         if k in opts:
             setattr(X, k, opts[k])
     n = len(idx)

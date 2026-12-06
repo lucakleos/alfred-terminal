@@ -86,10 +86,11 @@ EVENTS = {
               "formula": ["event = lowest close of the next 21 sessions ≤ 0.95 × today's close",
                           "inputs: VIX level, VIX curve, distance from the 200-day, recent volatility, junk vs Treasury bonds (20 days), SKEW, Chicago Fed NFCI (1 week late), 10y−3m yield spread"]},
     "drop10": {"name": "10% drop", "horizon": "next 21 sessions", "method": "Logistic regression (learns weights)", "origin": "ours", "stock": True,
-               "idea": "Single stocks swing more than the index, so the bar is 10%: will the stock close at least 10% below today's close at some point in the next month? Market fear, the stock's own recent swings, its trend and an earnings report inside the window raise the odds.",
+               "idea": "Single stocks swing more than the index, so the bar is 10%: will the stock close at least 10% below today's close at some point in the next month? One stock alone has too few such drops to learn from, so this model learns from all 40 stocks together: when a stock is swinging more than it usually does, a 10% drop becomes more likely than its usual rate.",
                "formula": ["event = lowest close of the next 21 sessions ≤ 0.90 × today's close",
                            "swing = chance of touching −10% in 21 sessions for a random walk with the stock's 20-day volatility σ: 2·Φ(ln 0.9 ÷ (σ·√21))",
-                           "inputs: swing, VIX level and curve, the stock vs its 200-day, junk vs Treasury bonds, earnings report within the 21 sessions"]},
+                           "chance = σ(logit(usual rate of this stock) + a + b × (logit(swing) − logit(usual rate)))",
+                           "a and b learned on all 40 stocks together, only from months that were already over (refit every 21 sessions)"]},
     "bigMove": {"name": "Big move", "horizon": "next session", "method": "Logistic regression (learns weights)", "origin": "ours", "stock": True,
                 "idea": "Will the next session be unusually big for this stock, up or down? Earnings reports dominate, then market events (Fed, CPI, jobs), options expiry, a jump in the VIX and the stock's own recent swings.",
                 "formula": ["event = |next close ÷ today's close − 1| ≥ 3 × the stock's typical daily move (average of the last 20)",
@@ -498,7 +499,86 @@ def ev_drop(X):
              f"Since {X.idx[0][:4]}, a {lim * 100:.0f}% drop came within a month after {past.mean() * 100:.0f}% of days" if len(past) else ""]
     if X.stock:
         facts.append(_earn_fact(X))
+        dp = getattr(X, "drop_pool", None)
+        if dp:
+            return _drop_pooled(X, dp, r, [f for f in facts if f])
     return _event(X, "drop10" if X.stock else "drop5", F, r, 21, nm, [f for f in facts if f], l2=15.0)
+
+
+DROP_LIM, DROP_G = 0.10, 21
+
+
+def _drop_inputs(c):
+    """Per stock: event (10% lower close within 21 sessions), random-walk 'swing' chance, and the stock's usual rate so far."""
+    r = np.log(c).diff()
+    sig = r.rolling(20).std()
+    z = (math.log(1 - DROP_LIM) / (sig * math.sqrt(DROP_G))).fillna(0).values
+    refl = np.clip(2 * np.array([_phi(v) for v in z]), 1e-4, 0.9999)
+    refl = np.where(sig.notna().values, refl, np.nan)
+    fmin = c[::-1].rolling(DROP_G, min_periods=DROP_G).min()[::-1].shift(-1)
+    y = ((fmin / c - 1) <= -DROP_LIM).astype(float).where(fmin.notna()).values
+    base = pd.Series(y).shift(DROP_G).expanding(250).mean().values   # everything known so far (a rolling rate turned out to point the wrong way)
+    off = logit(np.clip(base, 0.005, 0.99))
+    return y, refl, base, off, logit(refl) - off
+
+
+def drop_pool(frames, idx):
+    """10% drop for single stocks, learned on all stocks together (one stock has only ~12 independent months a year).
+    Walk-forward by date: refit every 21 sessions on rows whose outcome was already known. Returns per stock p, base, refl, weights."""
+    from outlook import fit_logit, sig as _sig
+    pos = {d: k for k, d in enumerate(idx)}
+    per, rows = {}, []
+    for sym, f in frames.items():
+        y, refl, base, off, x = _drop_inputs(f["c"])
+        K = np.array([pos.get(d, -1) for d in f.index])
+        per[sym] = (y, refl, base, off, x, K)
+        rows.append(np.column_stack([y, off, x, K]))
+    A = np.vstack(rows)
+    Y, OFF, XX, KK = A[:, 0], A[:, 1], A[:, 2], A[:, 3]
+    ok = ~np.isnan(OFF) & ~np.isnan(XX) & (KK >= 0)
+    n = len(idx)
+    W = {}
+    w = None
+    for t0 in range(500, n + DROP_G, DROP_G):
+        tr = ok & ~np.isnan(Y) & (KK <= t0 - DROP_G)
+        if tr.sum() >= 2000:
+            mu, sd = XX[tr].mean(), XX[tr].std() + 1e-9
+            ww = fit_logit(((XX[tr] - mu) / sd)[:, None], Y[tr], l2=1.0, off=OFF[tr])
+            w = (float(ww[0]), float(ww[1]), float(mu), float(sd), int(tr.sum()))
+        if w:
+            W[t0] = w
+    out = {}
+    for sym, (y, refl, base, off, x, K) in per.items():
+        p = np.full(len(y), np.nan)
+        for t in range(len(y)):
+            if K[t] < 0 or np.isnan(x[t]) or np.isnan(off[t]):
+                continue
+            t0 = 500 + ((K[t] - 500) // DROP_G) * DROP_G if K[t] >= 500 else None
+            ww = W.get(t0) if t0 is not None else None
+            if ww:
+                p[t] = _sig(off[t] + ww[0] + ww[1] * (x[t] - ww[2]) / ww[3])
+        out[sym] = {"p": p, "base": base, "refl": refl, "w": w}
+    return out
+
+
+def _drop_pooled(X, dp, y, facts):
+    p, base, refl, w = np.array(dp["p"], float), np.array(dp["base"], float), np.array(dp["refl"], float), dp.get("w")
+    p[:WARM] = np.nan
+    st = eval_event(p, y, base, DROP_G, X.sd[1:])
+    why = list(facts)
+    if np.isfinite(refl[-1]) and np.isfinite(base[-1]):
+        why.append(f"Its recent swings alone (random-walk math) give {refl[-1] * 100:.0f}%; its usual rate is {base[-1] * 100:.0f}%")
+    push = {}
+    if w and np.isfinite(refl[-1]) and np.isfinite(base[-1]):
+        v = w[1] * ((logit(np.clip(refl[-1], 1e-4, 0.9999)) - logit(np.clip(base[-1], 0.005, 0.99))) - w[2]) / w[3]
+        push = {"swing": R(v, 3)}
+        if abs(v) >= 0.05:
+            why.append(f"Biggest push today: the stock's own recent swings ({'raises' if v > 0 else 'lowers'} it)")
+    if w:
+        why.append(f"Learned on all 40 stocks together ({w[4]:,} stock-days with a known outcome)")
+    recent = [[X.sd[t + 1], R(p[t], 3), None if np.isnan(y[t]) else int(y[t])] for t in range(max(0, len(p) - 60), len(p))]
+    return {**{k: v for k, v in EVENTS["drop10"].items() if k in ("name", "horizon")}, "p": R(p[-1], 4), "base": R(base[-1], 4),
+            "why": why, "stats": st, "recent": recent, "push": push}
 
 
 def ev_bigmove(X):
