@@ -366,7 +366,7 @@ def _event(X, key, F, y, g, names, facts, l2=5.0):
             F = F.drop(columns=col)
     y = np.asarray(y, float)
     base = pd.Series(y).shift(g).rolling(750, min_periods=250).mean().values
-    p, W = wf_logit(F, y, base, refit=21, minn=WARM, l2=l2, gap=g)
+    p, W = wf_logit(F, y, base, refit=21, minn=WARM, l2=l2 * g, gap=g)   # longer window = fewer independent days = more caution
     st = eval_event(p, y, base, g, X.sd[1:])
     why, push = list(facts), []
     if W is not None:
@@ -445,7 +445,7 @@ def ev_drop(X):
     facts = [f"VIX {vix.iloc[-1]:.1f}, {'inverted' if F['curve'].iloc[-1] > 0 else 'normal'} curve; {X.T} {pc(math.exp(F['d200'].iloc[-1]) - 1, 1)} vs its 200-day average"
              if np.isfinite(F["d200"].iloc[-1]) and np.isfinite(vix.iloc[-1]) else f"{X.T} vs its 200-day: {pc(math.exp(F['d200'].iloc[-1]) - 1, 1)}",
              f"Since {X.idx[0][:4]}, a 5% drop came within a month after {past.mean() * 100:.0f}% of days" if len(past) else ""]
-    return _event(X, "drop5", F, r, 21, nm, [f for f in facts if f], l2=8.0)
+    return _event(X, "drop5", F, r, 21, nm, [f for f in facts if f], l2=15.0)
 
 
 def ev_squeeze(X):

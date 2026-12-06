@@ -340,7 +340,7 @@ function record(el, D, T, t) {
   const bks = h === 'next' ? T.buckets : T.hzBuckets?.[h];
   const bk = ['allUp', 'mostUp', 'split', 'mostDown', 'allDown'].filter((k) => bks?.[k]).map((k) => {
     const x = bks[k];
-    return `<tr><td class="${BUCKET[k][1]}">${esc(BUCKET[k][0])}</td><td class="r">${num(x.n, 0)}</td><td class="r">${P(x.share, 1)}</td><td class="r"><b>${P(x.upRate, 1)}</b></td><td class="r">${P(x.base, 1)}</td><td class="r">${signed((x.avg || 0) * 100, 3)}</td></tr>`;
+    return `<tr><td class="${BUCKET[k][1]}">${esc(BUCKET[k][0])}</td><td class="r">${num(x.n, 0)}${h !== 'next' ? `<div class="dim small nw">≈ ${Math.max(1, Math.round(x.n / (h === 'week' ? 5 : 21)))} independent</div>` : ''}</td><td class="r">${P(x.share, 1)}</td><td class="r"><b>${P(x.upRate, 1)}</b></td><td class="r">${P(x.base, 1)}</td><td class="r">${signed((x.avg || 0) * 100, 3)}</td></tr>`;
   }).join('');
   const E = T.events || {}, EI = D.eventsInfo || {};
   const evRows = ['volSpike', 'trendFlip', 'drop5'].filter((k) => E[k]).map((k) => {
