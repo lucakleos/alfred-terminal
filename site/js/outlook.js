@@ -98,9 +98,10 @@ function modelCard(m, x, T, h) {
     ${hzPills(x, T)}
     <div class="mc-p">Chance of an up ${HW[h]} ${help('The opinion turned into a chance using only past days: how often the market actually went up when this model said what it says today. If its logic has not worked for this horizon, it stays at the usual rate.')}: ${y.p != null ? `<b>${P(y.p, 1)}</b> <span class="dim">(usual ${P(base, 1)})</span>` : y.op != null ? '<span class="dim">still learning: it needs about a year of its own history first</span>' : '–'}</div>
     <ul class="mc-w">${(x.why || []).map((w) => `<li>${esc(w)}</li>`).join('') || '<li class="dim">No data today</li>'}</ul>
-    <div class="mc-sp"><span class="dim small">Opinion, last 60 sessions ${help('Above the grey band = an up view, below = a down view, inside = no view. Shown for the next session.')}</span>${opSpark(x.spark)}</div>
     <div class="mc-r small">${rec}</div>
-    ${h === 'next' ? dots(x.dots) : ''}
+    <details class="mc-f"><summary>Opinion over the last 60 sessions${h === 'next' && x.dots?.length ? ' and its last calls' : ''}</summary>
+    <div class="mc-sp"><span class="dim small">Opinion, last 60 sessions ${help('Above the grey band = an up view, below = a down view, inside = no view. Shown for the next session.')}</span>${opSpark(x.spark)}</div>
+    ${h === 'next' ? dots(x.dots) : ''}</details>
     ${CUR.stock && MARKET_WIDE[m.id] ? `<div class="small dim" style="margin-top:6px">${esc(MARKET_WIDE[m.id])}</div>` : ''}
     <details class="mc-f"><summary>How it thinks</summary><p>${esc(m.idea)}</p><pre class="fml">${(m.formula || []).map(esc).join('\n')}</pre><div class="dim small">Method: ${esc(m.method)} · Data: ${esc(CUR.stock ? String(m.data || '').replace(/SPY \/ QQQ/g, CUR.det?.t || 'the stock') : m.data)}</div></details>
   </section>`;

@@ -15,7 +15,7 @@ const days = (a, b) => Math.round((Date.parse(b) - Date.parse(a)) / 864e5);
 
 let D = null;
 const st = JSON.parse(sessionStorage.getItem('tt.radar') || '{}');
-st.src ??= 'all'; st.lvl ??= 'watch'; st.side ??= 'buy'; st.ahead ??= false; st.mine ??= false; st.q ??= ''; st.sort ??= 'score'; st.n ??= 40;
+st.src ??= 'all'; st.lvl ??= 'watch'; st.side ??= 'buy'; st.ahead ??= false; st.mine ??= false; st.q ??= ''; st.sort ??= 'score'; st.n = 15;
 st.ck ??= 'all'; st.ctr ??= false; st.tsort ??= 'trades';
 const save = () => sessionStorage.setItem('tt.radar', JSON.stringify(st));
 
@@ -121,14 +121,14 @@ function tabRadar(el, q) {
         <select id="rsort"><option value="score">Highest score</option><option value="new">Newest report</option><option value="soon">Catalyst soonest</option></select>
         <span class="dim small">${L.length} cases</span></div>
       <div class="sigs">${L.slice(0, st.n).map((s) => sigCard(s)).join('') || '<div class="card"><p class="dim">Nothing matches. Try "All scored" or both buys and sales.</p></div>'}</div>
-      ${L.length > st.n ? `<button class="btn more" id="rmore">Show more (${L.length - st.n})</button>` : ''}`;
+      ${L.length > st.n ? `<button class="btn more" id="rmore">Show ${Math.min(25, L.length - st.n)} more (${L.length - st.n} left)</button>` : ''}`;
     el.querySelector('#rsort').value = st.sort;
-    el.querySelectorAll('.seg2[data-k]').forEach((g) => (g.onclick = (e) => { const b = e.target.closest('button'); if (b) { st[g.dataset.k] = b.dataset.v; st.n = 40; draw(); } }));
+    el.querySelectorAll('.seg2[data-k]').forEach((g) => (g.onclick = (e) => { const b = e.target.closest('button'); if (b) { st[g.dataset.k] = b.dataset.v; st.n = 15; draw(); } }));
     el.querySelector('#rq').onchange = (e) => { st.q = e.target.value.trim(); draw(); };
     el.querySelector('#rahead').onchange = (e) => { st.ahead = e.target.checked; draw(); };
     el.querySelector('#rmine').onchange = (e) => { st.mine = e.target.checked; draw(); };
     el.querySelector('#rsort').onchange = (e) => { st.sort = e.target.value; draw(); };
-    const mo = el.querySelector('#rmore'); if (mo) mo.onclick = () => { st.n += 40; draw(); };
+    const mo = el.querySelector('#rmore'); if (mo) mo.onclick = () => { st.n += 25; draw(); };
   };
   draw();
 }
