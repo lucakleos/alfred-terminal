@@ -28,9 +28,9 @@ OP = 0.5       # a model has an opinion (up or down) when its score is at least 
 WARM = 500     # sessions of history before the first test forecast
 NASDAQ_H = {"User-Agent": BROWSER_UA, "Accept": "application/json", "Origin": "https://www.nasdaq.com", "Referer": "https://www.nasdaq.com/"}
 SYMS = {s: (s, "etf") for s in ["SPY", "QQQ", "IWM", "XLK", "XLY", "XLP", "XLU", "XLF", "XLE", "XLV", "XLI", "XLB", "SMH",
-                                 "TLT", "IEF", "HYG", "LQD", "GLD", "UUP", "USO", "SPHB", "SPLV", "CPER"]}
+                                 "TLT", "IEF", "HYG", "LQD", "GLD", "UUP", "USO", "SPHB", "SPLV", "CPER", "EFA"]}
 SYMS.update({"^VIX": ("VIX", "index"), "^VIX9D": ("VIX9D", "index"), "^VIX3M": ("VIX3M", "index"), "^GSPC": ("SPX", "index"),
-             "^NDX": ("NDX", "index"), "^VIX1D": ("VIX1D", "index")})
+             "^NDX": ("NDX", "index"), "^VIX1D": ("VIX1D", "index"), "^SKEW": ("SKEW", "index")})
 SECTORS = ["XLK", "XLY", "XLP", "XLU", "XLF", "XLE", "XLV", "XLI", "XLB"]
 # FOMC statement days 2014-2020 (federalreserve.gov meeting calendars); later years come from feed.FOMC_PAST
 FOMC_OLD = ["2014-01-29", "2014-03-19", "2014-04-30", "2014-06-18", "2014-07-30", "2014-09-17", "2014-10-29", "2014-12-17",
@@ -99,18 +99,28 @@ MODELS = [
                  "the states and switching odds are learned with the Baum-Welch algorithm, re-learned every 3 months",
                  "chance = Σ P(state today) × up-rate of the next session in that state"],
      "data": "SPY / QQQ daily moves and high-low ranges"},
-    {"id": "quant", "name": "Quant", "style": "Learns from the other nine", "method": "Stacked logistic regression",
-     "idea": "It does not look at markets directly. It looks at the other nine models and learns, from the last three years, which ones have actually been right and how much to trust each.",
-     "formula": ["inputs = each model's view (log-odds vs the usual up-rate)", "weights re-learned every month on the last 750 sessions, with a penalty that keeps weights small",
+    {"id": "quant", "name": "Quant", "style": "Learns from all the others", "method": "Stacked logistic regression",
+     "idea": "It does not look at markets directly. It looks at every other model (ours and the imported ones) and learns, from the last five years, which ones have actually been right and how much to trust each. It does this separately for the next session, week and month.",
+     "formula": ["inputs = each model's view (log-odds vs the usual up-rate)", "weights re-learned every month on the last 1,250 sessions, with a penalty that keeps weights small",
                  "chance = 1 ÷ (1 + e^−(a + Σ wᵢ·viewᵢ))"],
-     "data": "The other nine models"},
+     "data": "The other 16 models"},
 ]
 RANGE_INFO = {"name": "Range", "style": "How big the session will be", "method": "GARCH(1,1) + VIX + event calendar",
               "idea": "It does not guess the direction. It forecasts how much the index will move, so you know if it should be a calm or a wild session.",
               "formula": ["σ(GARCH) = √(ω + α·yesterday's move² + β·yesterday's variance)", "σ(VIX) = VIX ÷ √252",
                           "range = a·σ(GARCH) + b·σ(VIX), a and b fitted on past sessions", "× extra factor on Fed, CPI and jobs days (measured on past events)"],
               "data": "SPY / QQQ prices, VIX, Fed and data-release calendars"}
+# how each model is classified on the "Who thinks alike" tab
+_CLS = {"band": ("Mean reversion", ["Price"], "next", "Formula"), "tide": ("Trend", ["Price"], "month", "Formula"),
+        "flow": ("Volume", ["Price", "Volume"], "week", "Formula"), "fear": ("Volatility", ["VIX family", "Price"], "week", "Learned"),
+        "rotation": ("Cross-market", ["Sector & asset funds"], "week", "Formula"), "almanac": ("Calendar", ["Calendar", "Price"], "next", "History"),
+        "news": ("Sentiment", ["News tone"], "next", "Formula"), "historian": ("Pattern matching", ["Price", "Volume", "VIX family"], "next", "Learned"),
+        "regime": ("Hidden states", ["Price"], "week", "Statistical"), "quant": ("Ensemble", ["Other models"], "next", "Learned")}
+for _m in MODELS:
+    _f, _i, _b, _k = _CLS[_m["id"]]
+    _m.update({"origin": "ours", "family": _f, "inputs": _i, "built": _b, "kind": _k})
 VOTERS = [m["id"] for m in MODELS if m["id"] != "quant"]
+HZ = [("next", 1), ("week", 5), ("month", 21)]   # horizon and how many sessions until its outcome is known
 EFF_NAME = {**{f"dow{i}": f"{n}s" for i, n in enumerate(["Monday", "Tuesday", "Wednesday", "Thursday", "Friday"])},
             **{f"m{i}": dt.date(2000, i, 1).strftime("%B") + " sessions" for i in range(1, 13)},
             "tom_last": "Last session of the month", "tom_first": "First 3 sessions of the month", "preh": "Day before a market holiday",
@@ -161,10 +171,27 @@ def streak(c):
     return pd.Series(out, index=c.index, dtype=float)
 
 
-def fit_logit(X, y, l2=1.0, iters=30, w0=None, off=None):
+def fit_logit(X, y, l2=1.0, iters=30, w0=None, off=None, intercept=True):
     """Logistic regression by Newton's method, with an L2 penalty on the weights (not the intercept).
-    off: a known starting point per row (here: the usual up-rate, in log-odds), so the weights only learn the extra."""
+    off: a known starting point per row (here: the usual up-rate, in log-odds), so the weights only learn the extra.
+    intercept=False: no constant term, so a zero score always means exactly the usual rate."""
     n, k = X.shape
+    if not intercept:
+        A, Rg = X, np.eye(k) * l2
+        w = np.zeros(k)
+        off = np.zeros(n) if off is None else off
+        for _ in range(iters):
+            p = sig(A @ w + off)
+            g = A.T @ (p - y) + Rg @ w
+            H = (A * (p * (1 - p))[:, None]).T @ A + Rg
+            try:
+                step = np.linalg.solve(H, g)
+            except np.linalg.LinAlgError:
+                break
+            w = w - step
+            if np.abs(step).max() < 1e-7:
+                break
+        return np.concatenate([[0.0], w])
     A = np.hstack([np.ones((n, 1)), X])
     w = np.zeros(k + 1) if w0 is None else w0.copy()
     off = np.zeros(n) if off is None else off
@@ -184,10 +211,11 @@ def fit_logit(X, y, l2=1.0, iters=30, w0=None, off=None):
     return w
 
 
-def calibrate(s, yn, base, refit=21, minn=250):
-    """Turn a model's raw score into a chance of an up session: p = 1/(1+e^-(usual + a + b*score)), with a and b
-    learned only from earlier days. b can't go below 0: if the model's logic hasn't worked, it goes quiet
-    (its chance stays at the usual up-rate)."""
+def calibrate(s, yn, base, refit=21, minn=250, gap=1):
+    """Turn a model's raw score into a chance: p = 1/(1+e^-(usual + b*score)), with b learned only from days whose
+    outcome was already known. No constant term, so a zero score means exactly the usual rate and the chance is
+    always on the same side as the model's opinion. b can't go below 0: if the model's logic hasn't worked,
+    it goes quiet (its chance stays at the usual rate)."""
     s, yn = np.asarray(s, float), np.asarray(yn, float)
     off = logit(np.nan_to_num(np.asarray(base, float), nan=0.53))
     n, p, w, sd = len(s), np.full(len(s), np.nan), None, 1.0
@@ -195,19 +223,20 @@ def calibrate(s, yn, base, refit=21, minn=250):
         if np.isnan(s[t]):
             continue
         if w is None or t % refit == 0:
-            m = ~np.isnan(s[:t]) & ~np.isnan(yn[:t])   # row i's outcome (session i+1) is known once session t is over
+            k = max(0, t - gap + 1)   # row i's outcome is known once row i+gap is over (gap 1 = next session)
+            m = ~np.isnan(s[:k]) & ~np.isnan(yn[:k])
             if m.sum() < minn:
                 continue
-            x, y = s[:t][m], yn[:t][m]
+            x, y = s[:k][m], yn[:k][m]
             sd = float(np.std(x)) or 1.0
-            w = fit_logit((x / sd)[:, None], y, l2=3.0, off=off[:t][m])
+            w = fit_logit((x / sd)[:, None], y, l2=3.0 * gap, off=off[:k][m], intercept=False)
             if w[1] <= 0:
                 w = np.array([0.0, 0.0])
         p[t] = sig(off[t] + w[0] + w[1] * s[t] / sd)
     return p, (None if w is None else {"a": float(w[0]), "b": float(w[1]), "sd": sd})
 
 
-def wf_logit(F, yn, base, refit=21, minn=500, l2=5.0, window=None):
+def wf_logit(F, yn, base, refit=21, minn=500, l2=5.0, window=None, gap=1):
     """Walk-forward logistic regression on several inputs (standardised on the training days), starting from
     the usual up-rate."""
     A, yn = F.values.astype(float), np.asarray(yn, float)
@@ -218,15 +247,16 @@ def wf_logit(F, yn, base, refit=21, minn=500, l2=5.0, window=None):
         if not ok[t]:
             continue
         if W is None or t % refit == 0:
-            lo = 0 if window is None else max(0, t - window)
-            m = ok[lo:t] & ~np.isnan(yn[lo:t])
+            k = max(0, t - gap + 1)
+            lo = 0 if window is None else max(0, k - window)
+            m = ok[lo:k] & ~np.isnan(yn[lo:k])
             if m.sum() < minn:
                 continue
-            Xt, Y = A[lo:t][m], yn[lo:t][m]
+            Xt, Y = A[lo:k][m], yn[lo:k][m]
             mu, sd = Xt.mean(0), Xt.std(0) + 1e-9
-            W = (fit_logit((Xt - mu) / sd, Y, l2=l2, off=off[lo:t][m]), mu, sd)
+            W = (fit_logit(np.clip((Xt - mu) / sd, -4, 4), Y, l2=l2, off=off[lo:k][m]), mu, sd)
         w, mu, sd = W
-        p[t] = sig(off[t] + w[0] + ((A[t] - mu) / sd) @ w[1:])
+        p[t] = sig(off[t] + w[0] + np.clip((A[t] - mu) / sd, -4, 4) @ w[1:])
     return p, W
 
 
@@ -258,7 +288,7 @@ def nasdaq_hist(code, cls, start):
     return sorted(out)
 
 
-CBOE = {"^VIX": "VIX", "^VIX9D": "VIX9D", "^VIX3M": "VIX3M", "^VIX1D": "VIX1D"}
+CBOE = {"^VIX": "VIX", "^VIX9D": "VIX9D", "^VIX3M": "VIX3M", "^VIX1D": "VIX1D", "^SKEW": "SKEW"}
 FREDS = {"^VIX": "VIXCLS", "^VIX3M": "VXVCLS", "^GSPC": "SP500"}
 
 
@@ -571,6 +601,15 @@ class Ctx:
         self.yn = (self.sess.shift(-1) > 0).astype(float).where(self.sess.shift(-1).notna())
         self.sn = self.sess.shift(-1)
         self.sd = list(idx) + [next_trading_day(idx[-1])]
+        # every horizon: next session (open to close), next week (5 sessions) and next month (21 sessions), close to close
+        self.Y, self.Rn, self.G = {"next": self.yn.values}, {"next": self.sn.values}, {"next": 1}
+        for h, g in HZ[1:]:
+            r = self.c.shift(-g) / self.c - 1
+            self.Y[h], self.Rn[h], self.G[h] = (r > 0).astype(float).where(r.notna()).values, r.values, g
+        self.bases = {h: pd.Series(self.Y[h]).shift(g).rolling(750, min_periods=250).mean().values for h, g in HZ}
+        self.base = self.bases["next"]
+        self.effs = [effects(self.sd, t + 1, ev) for t in range(len(idx))]
+        self.macro = {}
 
     def cc(self, s):
         f = self.F.get(s)
@@ -627,7 +666,11 @@ def m_fear(X):
                       "vrp": (vix - rv) / 10, "front": v9 / vix - 1, "level": np.log(vix)}, index=X.idx)
     if F["front"].iloc[-300:].isna().mean() > 0.05:
         F = F.drop(columns="front")
-    p, W = wf_logit(F, X.yn.values, X.base, refit=21, minn=WARM, l2=5.0)
+    out, W = {}, None
+    for h, g in HZ:   # weights learned separately for each horizon
+        p, Wh = wf_logit(F, X.Y[h], X.bases[h], refit=21, minn=WARM, l2=5.0 * g, gap=g)   # longer horizon = fewer independent days = more caution
+        out[h] = pd.Series(logit(p) - logit(np.nan_to_num(X.bases[h], nan=0.53)), index=X.idx)
+        W = Wh if h == "next" else W
     why = [f"VIX {vix.iloc[-1]:.1f} vs 3-month VIX {v3.iloc[-1]:.1f}: {'inverted curve (panic)' if F['curve'].iloc[-1] > 0 else 'normal curve (no panic)'}",
            f"VIX is {F['spike'].iloc[-1]:+.1f} standard deviations from its 60-day average", f"VIX 5-day change: {pc(math.exp(F['chg5'].iloc[-1]) - 1, 0)}",
            f"Fear premium: VIX {vix.iloc[-1] - rv.iloc[-1]:+.1f} points vs volatility actually seen (20 days)"]
@@ -636,7 +679,7 @@ def m_fear(X):
         w, mu, sd = W
         z = (F.iloc[-1].values - mu) / sd
         extra = {"weights": {k: R(w[i + 1], 3) for i, k in enumerate(F.columns)}, "push": {k: R(w[i + 1] * z[i], 3) for i, k in enumerate(F.columns)}}
-    return pd.Series(logit(p) - logit(np.nan_to_num(X.base, nan=0.53)), index=X.idx), why, extra
+    return out, why, extra
 
 
 def m_rotation(X):
@@ -696,7 +739,34 @@ def m_almanac(X):
     for e, est, nn, avg, up in sorted(last or [], key=lambda x: -abs(x[1])):
         if nn:
             why.append(f"{EFF_NAME.get(e, e)}: avg session {pc(avg, 2)}, up {up * 100:.0f}% of {nn} times")
-    return pd.Series(score, index=X.idx), why[:6], {"effects": [e for e, *_ in (last or [])]}
+    why = why[:5]
+    out = {"next": pd.Series(score, index=X.idx)}
+    # week and month: the same stretch of the year in past years (±7 days), shrunk toward the normal move
+    doy = np.array([dt.date.fromisoformat(d).timetuple().tm_yday for d in X.idx])
+    yr = np.array([int(d[:4]) for d in X.idx])
+    for h, g in HZ[1:]:
+        fr = X.Rn[h]
+        sc = np.full(n, np.nan)
+        for t in range(n):
+            k = t - 30
+            if k < 250:
+                continue
+            known = ~np.isnan(fr[:k])
+            dd = np.abs(doy[:k] - doy[t])
+            near = known & (np.minimum(dd, 365 - dd) <= 7)
+            if near.sum() < 20:
+                continue
+            m_all, s_all = fr[:k][known].mean(), fr[:k][known].std() or 1.0
+            sc[t] = (fr[:k][near].sum() - near.sum() * m_all) / (near.sum() + 30) / s_all
+            if t == n - 1:
+                ys = {}
+                for i in np.where(near)[0]:
+                    ys.setdefault(yr[i], []).append(fr[i])
+                ups = sum(1 for v in ys.values() if np.mean(v) > 0)
+                avg = float(np.mean([np.mean(v) for v in ys.values()]))
+                why.append(f"{'Next week' if h == 'week' else 'Next month'} from this time of year: avg {pc(avg, 2)}, up in {ups} of {len(ys)} past years")
+        out[h] = pd.Series(sc, index=X.idx)
+    return out, why, {"effects": [e for e, *_ in (last or [])]}
 
 
 def m_news(X):
@@ -756,28 +826,41 @@ def m_historian(X):
     yn, sn = X.yn.values, X.sn.values
     n, K = len(Z), 50
     ok = ~np.isnan(Z).any(1)
-    score, last = np.full(n, np.nan), None
+    score = {h: np.full(n, np.nan) for h, _ in HZ}
+    last, lasth = None, {}
     for t in range(WARM, n):
         if not ok[t]:
             continue
-        cand = np.where(ok[:t] & ~np.isnan(yn[:t]))[0]
+        cand = np.where(ok[:t])[0]
         if len(cand) < 300:
             continue
-        d = np.sqrt(((Z[cand] - Z[t]) ** 2).sum(1))
-        nn = cand[np.argpartition(d, K)[:K]]
-        w = 1 / (1 + d[np.searchsorted(cand, nn)])
-        p = (float((w * yn[nn]).sum()) + 1) / (float(w.sum()) + 2)
-        score[t] = logit(p) - logit(X.base[t] if not np.isnan(X.base[t]) else 0.53)
-        if t == n - 1:
-            order = nn[np.argsort(d[np.searchsorted(cand, nn)])]
-            last = {"p": p, "n": K, "up": int(yn[nn].sum()), "avg": float(np.nanmean(sn[nn])),
-                    "analogs": [[X.idx[i], X.sd[i + 1], R(sn[i], 4)] for i in order[:6]]}
+        dall = np.sqrt(((Z[cand] - Z[t]) ** 2).sum(1))
+        for h, g in HZ:   # only past days whose outcome for this horizon was already known that evening
+            y = X.Y[h]
+            sel = (cand <= t - g) & ~np.isnan(y[cand])
+            if sel.sum() < 300:
+                continue
+            c2, d = cand[sel], dall[sel]
+            j = np.argpartition(d, K)[:K]
+            nn, w = c2[j], 1 / (1 + d[j])
+            p = (float((w * y[nn]).sum()) + 1) / (float(w.sum()) + 2)
+            b = X.bases[h][t]
+            score[h][t] = logit(p) - logit(b if not np.isnan(b) else 0.53)
+            if t == n - 1:
+                lasth[h] = {"up": int(y[nn].sum()), "avg": float(np.nanmean(X.Rn[h][nn]))}
+                if h == "next":
+                    order = nn[np.argsort(d[j])]
+                    last = {"p": p, "n": K, "up": int(yn[nn].sum()), "avg": float(np.nanmean(sn[nn])),
+                            "analogs": [[X.idx[i], X.sd[i + 1], R(sn[i], 4)] for i in order[:6]]}
     why = []
     if last:
         why = [f"The {K} past days most like today: the next session was up {last['up']} times ({last['up'] / K * 100:.0f}%)",
-               f"Average next session after them: {pc(last['avg'], 2)}",
-               "Closest matches: " + ", ".join(f"{dt.date.fromisoformat(a).strftime('%-d %b %Y')} (next session {pc(r, 1)})" for a, b, r in last["analogs"][:3])]
-    return pd.Series(score, index=X.idx), why, last
+               f"Average next session after them: {pc(last['avg'], 2)}"]
+        for h, lab in (("week", "next week"), ("month", "next month")):
+            if h in lasth:
+                why.append(f"The {lab} after them: up {lasth[h]['up']} of {K}, average {pc(lasth[h]['avg'], 2)}")
+        why.append("Closest matches: " + ", ".join(f"{dt.date.fromisoformat(a).strftime('%-d %b %Y')} (next session {pc(r, 1)})" for a, b, r in last["analogs"][:3]))
+    return {h: pd.Series(v, index=X.idx) for h, v in score.items()}, why, last
 
 
 def _hmm_emis(Y, mu, var):
@@ -842,7 +925,9 @@ def m_regime(X):
     ok = Y.notna().all(1).values
     Yv, yn = Y.values, X.yn.values
     n = len(Yv)
-    score, params, alpha, pu, last = np.full(n, np.nan), None, None, None, None
+    score = {h: np.full(n, np.nan) for h, _ in HZ}
+    params, alpha, pu, last = None, None, None, None
+    storm = np.full(n, np.nan)
     t0 = 750
     for t in range(t0, n):
         if not ok[t]:
@@ -853,27 +938,36 @@ def m_regime(X):
             params, g = hmm_fit(Yv[rows], init=params)
             al, _, _ = _hmm_fb(params[0], params[1], _hmm_emis(Yv[rows], params[2], params[3]))
             alpha = al[-1]
-            known = ~np.isnan(yn[rows])
-            known[-1] = False
-            gg, yy = g[known], yn[rows][known]
-            pu = (gg * yy[:, None]).sum(0) / gg.sum(0)
+            pu = {}
+            for h, gp in HZ:   # up-rate of each horizon in each state, from days whose outcome was known
+                yh = X.Y[h][rows]
+                known = ~np.isnan(yh) & (rows <= t - gp)
+                gg, yy = g[known], yh[known]
+                pu[h] = (gg * yy[:, None]).sum(0) / np.maximum(gg.sum(0), 1e-9)
         else:
             B = _hmm_emis(Yv[t:t + 1], params[2], params[3])[0]
             a = (alpha @ params[1]) * B
             alpha = a / a.sum()
-        p = float(alpha @ pu)
-        score[t] = logit(p) - logit(X.base[t] if not np.isnan(X.base[t]) else 0.53)
+        for h, _ in HZ:
+            p = float(alpha @ pu[h])
+            b = X.bases[h][t]
+            score[h][t] = logit(p) - logit(b if not np.isnan(b) else 0.53)
+        storm[t] = float((alpha @ np.linalg.matrix_power(params[1], 10))[1])
         if t == n - 1:
             A, mu, var = params[1], params[2], params[3]
             last = {"pStorm": R(alpha[1], 3), "stay": [R(1 / max(1e-6, 1 - A[0, 0]), 0), R(1 / max(1e-6, 1 - A[1, 1]), 0)],
-                    "upRate": [R(pu[0], 3), R(pu[1], 3)], "dailyVol": [R(math.sqrt(var[0, 0]) * 100, 2), R(math.sqrt(var[1, 0]) * 100, 2)]}
+                    "upRate": [R(pu["next"][0], 3), R(pu["next"][1], 3)], "dailyVol": [R(math.sqrt(var[0, 0]) * 100, 2), R(math.sqrt(var[1, 0]) * 100, 2)],
+                    "upWeek": [R(pu["week"][0], 3), R(pu["week"][1], 3)], "upMonth": [R(pu["month"][0], 3), R(pu["month"][1], 3)],
+                    "storm10": R(storm[t], 3)}
     why = []
     if last:
         st = "stormy" if last["pStorm"] > 0.5 else "calm"
         why = [f"Chance we are in the stormy state: {last['pStorm'] * 100:.0f}% → {st}",
                f"Calm state: daily moves ±{last['dailyVol'][0]:.2f}%, next session up {last['upRate'][0] * 100:.0f}% of the time, lasts ~{last['stay'][0]:.0f} days",
-               f"Stormy state: daily moves ±{last['dailyVol'][1]:.2f}%, next session up {last['upRate'][1] * 100:.0f}% of the time, lasts ~{last['stay'][1]:.0f} days"]
-    return pd.Series(score, index=X.idx), why, last
+               f"Stormy state: daily moves ±{last['dailyVol'][1]:.2f}%, next session up {last['upRate'][1] * 100:.0f}% of the time, lasts ~{last['stay'][1]:.0f} days",
+               f"Next month was up {last['upMonth'][0] * 100:.0f}% of the time from calm days vs {last['upMonth'][1] * 100:.0f}% from stormy days"]
+    X.storm = storm
+    return {h: pd.Series(v, index=X.idx) for h, v in score.items()}, why, last
 
 
 def range_model(X):
@@ -906,8 +1000,7 @@ def range_model(X):
     rng = ((X.h - X.l) / X.o).values
     rn = np.append(rng[1:], np.nan)                    # next session's range
     an = np.abs(X.sn.values)
-    ev = X.ev
-    evd = np.array([any(e in ("fomc", "cpi", "jobs") for e in effects(X.sd, t + 1, ev)) for t in range(n)])
+    evd = np.array([any(e in ("fomc", "cpi", "jobs") for e in X.effs[t]) for t in range(n)])
     pred, coef = np.full(n, np.nan), None
     for t in range(WARM, n):
         if np.isnan(g[t]) or np.isnan(vx[t]):
@@ -964,9 +1057,11 @@ def opinion(s, mp=100):
     return (s / rms.replace(0, np.nan)).clip(-4, 4).values
 
 
-def evaluate(p, op, base, yn, sn, dates):
+def evaluate(p, op, base, yn, sn, dates, g=1):
     """Track record of one model on the test days: its opinion calls (up when opinion >= +OP, down when <= -OP)
-    and how good its calibrated chance was (Brier skill vs the usual up-rate)."""
+    and how good its calibrated chance was (Brier skill vs the usual up-rate).
+    g = sessions in the horizon: a week or a month forecast made every day overlaps the next day's, so the luck test
+    counts only one independent forecast per g days (z divided by the square root of g)."""
     m = ~np.isnan(p) & ~np.isnan(op) & ~np.isnan(yn) & ~np.isnan(base)
     if m.sum() < 50:
         return None
@@ -976,7 +1071,7 @@ def evaluate(p, op, base, yn, sn, dates):
     hits = (up & (yy == 1)) | (dn & (yy == 0))
     exp_hits = np.where(up, bb, 1 - bb)[calls]
     nc = int(calls.sum())
-    z = float((hits[calls].sum() - exp_hits.sum()) / math.sqrt(max(1e-9, (exp_hits * (1 - exp_hits)).sum()))) if nc else 0.0
+    z = float((hits[calls].sum() - exp_hits.sum()) / math.sqrt(max(1e-9, (exp_hits * (1 - exp_hits)).sum()))) / math.sqrt(g) if nc else 0.0
     brier, brier0 = float(((pp - yy) ** 2).mean()), float(((bb - yy) ** 2).mean())
     follow = np.where(up, ss, np.where(dn, -ss, 0.0))
     rc = np.where(calls)[0][-60:]
@@ -986,88 +1081,24 @@ def evaluate(p, op, base, yn, sn, dates):
             "hitUp": R((yy[up] == 1).mean() if up.any() else None, 4), "hitDown": R((yy[dn] == 0).mean() if dn.any() else None, 4),
             "nUp": int(up.sum()), "nDown": int(dn.sum()), "expected": R(exp_hits.mean() if nc else None, 4), "z": R(z, 2),
             "skill": R(1 - brier / brier0 if brier0 else None, 4), "edgeBp": R(follow[calls].mean() * 1e4 if nc else None, 1), "driftBp": R(ss.mean() * 1e4, 1),
-            "followYr": R(follow.sum() / yrs, 4), "recentHit": R(hits[rc].mean() if len(rc) else None, 3), "recentN": int(len(rc)),
-            "from": dd[0], "to": dd[-1]}
+            "followYr": R(follow.sum() / yrs, 4) if g == 1 else None, "recentHit": R(hits[rc].mean() if len(rc) else None, 3), "recentN": int(len(rc)),
+            "from": dd[0], "to": dd[-1], "neff": int(m.sum() / g), "rel": reliability(pp, yy)}
 
 
-def run_target(T, idx, F, news, ev, errors):
-    X = Ctx(idx, F, T, news, ev)
-    yn, sn = X.yn.values, X.sn.values
-    base = (X.sess > 0).astype(float).where(X.sess.notna()).rolling(750, min_periods=250).mean().values
-    X.base = base
-    fns = {"band": m_band, "tide": m_tide, "flow": m_flow, "fear": m_fear, "rotation": m_rotation, "almanac": m_almanac,
-           "news": m_news, "historian": m_historian, "regime": m_regime}
-    P, S, out = {}, {}, {}
-    for mid, fn in fns.items():
-        t0 = time.time()
-        try:
-            sc, why, extra = fn(X)
-            sc = pd.Series(sc, index=idx).replace([np.inf, -np.inf], np.nan)
-            sc.iloc[:WARM] = np.nan
-            if mid == "fear":   # already a learned chance (log-odds vs the usual up-rate)
-                p, cal = sig(sc.values + logit(np.nan_to_num(base, nan=0.53))), None
-            else:
-                p, cal = calibrate(sc.values, yn, base)
-            P[mid], S[mid] = p, opinion(sc.values, 20 if mid == "news" else 100)
-            out[mid] = {"why": why, "extra": extra, "cal": cal, "secs": round(time.time() - t0, 1)}
-        except Exception as e:
-            errors[f"{T} {mid}"] = f"{type(e).__name__}: {str(e)[:120]}"
-            P[mid] = S[mid] = np.full(len(idx), np.nan)
-            out[mid] = {"why": [], "extra": None, "cal": None}
-    # Quant: learns how much to trust each of the others (last 750 sessions)
-    nm = {m["id"]: m["name"] for m in MODELS}
-    try:
-        Z = pd.DataFrame({k: logit(P[k]) - logit(np.nan_to_num(base, nan=0.53)) for k in VOTERS}, index=idx)
-        have = Z.notna().sum(1)
-        Z = Z.fillna(0.0).where(have >= 5)
-        pq, W = wf_logit(Z, yn, base, refit=21, minn=250, l2=25.0, window=1250)
-        P["quant"] = pq
-        S["quant"] = opinion(logit(pq) - logit(np.nan_to_num(base, nan=0.53)))
-        ex, why = None, []
-        if W is not None:
-            w, mu, sd = W
-            zl = (Z.iloc[-1].values - mu) / sd
-            ex = {"weights": {k: R(w[i + 1], 3) for i, k in enumerate(Z.columns)}, "push": {k: R(w[i + 1] * zl[i], 3) for i, k in enumerate(Z.columns)}}
-            trust = sorted(((v, k) for k, v in ex["weights"].items() if v is not None), reverse=True)
-            top = [f"{nm[k]} ({v:+.2f})" for v, k in trust[:3] if v >= 0.02]
-            why.append("Trusts most: " + (", ".join(top) if top else "nobody much right now"))
-            low = [nm[k] for v, k in trust if abs(v) < 0.02]
-            if low:
-                why.append("Mostly ignores: " + ", ".join(low[:5]))
-            push = [(v, k) for v, k in sorted(((v, k) for k, v in ex["push"].items() if v), key=lambda x: -abs(x[0]))[:3] if abs(v) >= 0.005]
-            if push:
-                why.append("Today's biggest pushes: " + ", ".join(f"{nm[k]} {'up' if v > 0 else 'down'}" for v, k in push))
-        out["quant"] = {"why": why, "extra": ex, "cal": None}
-    except Exception as e:
-        errors[f"{T} quant"] = f"{type(e).__name__}: {str(e)[:120]}"
-        P["quant"] = S["quant"] = np.full(len(idx), np.nan)
-        out["quant"] = {"why": [], "extra": None, "cal": None}
+def reliability(pp, yy, bins=5):
+    """Calibration check: test days split into 5 equal groups by the forecast chance; average forecast vs what happened."""
+    if len(pp) < 100 or np.ptp(pp) < 1e-6:
+        return None
+    q = np.quantile(pp, np.linspace(0, 1, bins + 1))
+    k = np.clip(np.searchsorted(q[1:-1], pp, side="right"), 0, bins - 1)
+    return [[R(pp[k == i].mean(), 4), R(yy[k == i].mean(), 4), int((k == i).sum())] for i in range(bins) if (k == i).sum()]
 
-    dates = X.sd[1:]   # row t is about session t+1
-    b_now = float(base[-1])
-    models = {}
-    for m in MODELS:
-        k = m["id"]
-        p, op = P[k], S[k]
-        st = evaluate(p, op, base, yn, sn, dates)
-        pn, on = p[-1], op[-1]
-        edge = None if np.isnan(pn) else float(pn - b_now)
-        view = 0 if np.isnan(on) or abs(on) < OP else (1 if on > 0 else -1)
-        # last 20 days with an opinion, with what happened, for the dots
-        mm = ~np.isnan(op) & ~np.isnan(yn) & (np.abs(np.nan_to_num(op)) >= OP)
-        dots = [[dates[i], int(np.sign(op[i])), R(sn[i], 4)] for i in np.where(mm)[0][-20:]]
-        # "if you had followed it": +session when its opinion was up, -session when down (sampled weekly)
-        fol = np.where(op >= OP, sn, np.where(op <= -OP, -sn, 0.0))
-        fol[np.isnan(fol)] = 0
-        cum = np.cumsum(fol)
-        first = np.where(~np.isnan(op) & ~np.isnan(yn))[0]
-        curve = [[dates[i], R(cum[i] * 100, 2)] for i in range(first[0], len(cum), 5)] if len(first) else []
-        models[k] = {"p": R(pn, 4), "edge": R(edge, 4), "op": R(on, 2), "view": view, "lean": view, "why": out[k]["why"], "extra": out[k]["extra"],
-                     "stats": st, "dots": dots, "curve": curve, "cal": out[k].get("cal")}
-    # agreement of opinions: how often the models pointed the same way, and what happened then
-    ups = sum((np.nan_to_num(S[k]) >= OP).astype(int) for k in VOTERS)
-    dns = sum((np.nan_to_num(S[k]) <= -OP).astype(int) for k in VOTERS)
-    have = sum((~np.isnan(S[k])).astype(int) for k in VOTERS)
+
+def _agree(S, ids, y, r, base, n):
+    """Agreement of opinions among ids: tallies per day, a group name per day, and what happened in each group."""
+    ups = sum((np.nan_to_num(S[k]) >= OP).astype(int) for k in ids)
+    dns = sum((np.nan_to_num(S[k]) <= -OP).astype(int) for k in ids)
+    have = sum((~np.isnan(S[k])).astype(int) for k in ids)
 
     def bucket(u, d, hv):
         if hv < 5:
@@ -1081,21 +1112,131 @@ def run_target(T, idx, F, news, ev, errors):
         if d >= 4 and d >= 2 * u:
             return "mostDown"
         return "split"
-    bk = [bucket(int(ups[i]), int(dns[i]), int(have[i])) for i in range(len(idx))]
-    buckets, known = {}, sum(1 for i, b in enumerate(bk) if b is not None and not np.isnan(yn[i]))
+    bk = [bucket(int(ups[i]), int(dns[i]), int(have[i])) for i in range(n)]
+    buckets, known = {}, sum(1 for i, b in enumerate(bk) if b is not None and not np.isnan(y[i]))
     for name in ("allUp", "mostUp", "split", "mostDown", "allDown"):
-        sel = np.array([b == name for b in bk]) & ~np.isnan(yn)
+        sel = np.array([b == name for b in bk]) & ~np.isnan(y)
         if sel.sum():
-            buckets[name] = {"n": int(sel.sum()), "upRate": R(yn[sel].mean(), 4), "avg": R(np.nanmean(sn[sel]), 5),
+            buckets[name] = {"n": int(sel.sum()), "upRate": R(y[sel].mean(), 4), "avg": R(np.nanmean(r[sel]), 5),
                              "share": R(sel.sum() / max(1, known), 4), "base": R(np.nanmean(base[sel]), 4)}
-    hist = [[dates[i], int(ups[i]), int(dns[i]), R(P["quant"][i], 4), R(sn[i], 4), bk[i]] for i in range(max(0, len(idx) - 60), len(idx))]
+    return ups, dns, have, bk, buckets
+
+
+def run_target(T, idx, F, news, ev, macro, errors):
+    import outlook_more as OM
+    X = Ctx(idx, F, T, news, ev)
+    X.T, X.macro = T, macro or {}
+    n = len(idx)
+    yn, sn = X.yn.values, X.sn.values
+    base = X.base
+    fns = {"band": m_band, "tide": m_tide, "flow": m_flow, "fear": m_fear, "rotation": m_rotation, "almanac": m_almanac,
+           "news": m_news, "historian": m_historian, "regime": m_regime, **OM.PUB_FNS}
+    ALL = MODELS + OM.PUBLISHED
+    P, S, out = {h: {} for h, _ in HZ}, {h: {} for h, _ in HZ}, {}
+    for mid, fn in fns.items():
+        t0 = time.time()
+        try:
+            sc, why, extra = fn(X)
+            scd = sc if isinstance(sc, dict) else {h: sc for h, _ in HZ}
+            cals = {}
+            for h, g in HZ:
+                s = pd.Series(np.asarray(scd[h], float), index=idx).replace([np.inf, -np.inf], np.nan)
+                s.iloc[:WARM] = np.nan
+                b = X.bases[h]
+                if mid == "fear":   # already a learned chance (log-odds vs the usual rate)
+                    p, cal = sig(s.values + logit(np.nan_to_num(b, nan=0.53))), None
+                else:
+                    p, cal = calibrate(s.values, X.Y[h], b, gap=g)
+                P[h][mid], S[h][mid], cals[h] = p, opinion(s.values, 20 if mid == "news" else 100), cal
+            out[mid] = {"why": why, "extra": extra, "cal": cals.get("next"), "secs": round(time.time() - t0, 1)}
+        except Exception as e:
+            import traceback
+            traceback.print_exc()
+            errors[f"{T} {mid}"] = f"{type(e).__name__}: {str(e)[:120]}"
+            for h, _ in HZ:
+                P[h][mid] = S[h][mid] = np.full(n, np.nan)
+            out[mid] = {"why": [], "extra": None, "cal": None}
+    # Quant: learns how much to trust each of the others, separately for each horizon
+    nm = {m["id"]: m["name"] for m in ALL}
+    others = [m["id"] for m in ALL if m["id"] != "quant"]
+    out["quant"] = {"why": [], "extra": None, "cal": None}
+    for h, g in HZ:
+        b = np.nan_to_num(X.bases[h], nan=0.53)
+        try:
+            Z = pd.DataFrame({k: logit(P[h][k]) - logit(b) for k in others}, index=idx)
+            have = Z.notna().sum(1)
+            Z = Z.fillna(0.0).where(have >= 5)
+            pq, W = wf_logit(Z, X.Y[h], X.bases[h], refit=21, minn=250, l2=25.0 * g, window=1250, gap=g)
+            P[h]["quant"], S[h]["quant"] = pq, opinion(logit(pq) - logit(b))
+            if h == "next" and W is not None:
+                w, mu, sd = W
+                zl = (Z.iloc[-1].values - mu) / sd
+                ex = {"weights": {k: R(w[i + 1], 3) for i, k in enumerate(Z.columns)}, "push": {k: R(w[i + 1] * zl[i], 3) for i, k in enumerate(Z.columns)}}
+                trust = sorted(((v, k) for k, v in ex["weights"].items() if v is not None), reverse=True)
+                top = [f"{nm[k]} ({v:+.2f})" for v, k in trust[:3] if v >= 0.02]
+                why = ["Trusts most: " + (", ".join(top) if top else "nobody much right now")]
+                low = [nm[k] for v, k in trust if abs(v) < 0.02]
+                if low:
+                    why.append(f"Mostly ignores {len(low)} of {len(trust)}: " + ", ".join(low[:6]) + ("…" if len(low) > 6 else ""))
+                push = [(v, k) for v, k in sorted(((v, k) for k, v in ex["push"].items() if v), key=lambda x: -abs(x[0]))[:3] if abs(v) >= 0.005]
+                if push:
+                    why.append("Today's biggest pushes: " + ", ".join(f"{nm[k]} {'up' if v > 0 else 'down'}" for v, k in push))
+                out["quant"] = {"why": why, "extra": ex, "cal": None}
+        except Exception as e:
+            errors[f"{T} quant {h}"] = f"{type(e).__name__}: {str(e)[:120]}"
+            P[h]["quant"] = S[h]["quant"] = np.full(n, np.nan)
+
+    dates = X.sd[1:]   # row t is about session t+1
+    models = {}
+    for m in ALL:
+        k = m["id"]
+        hz = {}
+        for h, g in HZ:
+            p, op = P[h][k], S[h][k]
+            b_now = float(X.bases[h][-1])
+            pn, on = p[-1], op[-1]
+            hz[h] = {"p": R(pn, 4), "edge": R(None if np.isnan(pn) else pn - b_now, 4), "op": R(on, 2),
+                     "view": 0 if np.isnan(on) or abs(on) < OP else (1 if on > 0 else -1),
+                     "stats": evaluate(p, op, X.bases[h], X.Y[h], X.Rn[h], dates, g)}
+        p, op = P["next"][k], S["next"][k]
+        mm = ~np.isnan(op) & ~np.isnan(yn) & (np.abs(np.nan_to_num(op)) >= OP)
+        dots = [[dates[i], int(np.sign(op[i])), R(sn[i], 4)] for i in np.where(mm)[0][-20:]]
+        fol = np.where(op >= OP, sn, np.where(op <= -OP, -sn, 0.0))
+        fol[np.isnan(fol)] = 0
+        cum = np.cumsum(fol)
+        first = np.where(~np.isnan(op) & ~np.isnan(yn))[0]
+        curve = [[dates[i], R(cum[i] * 100, 2)] for i in range(first[0], len(cum), 5)] if len(first) else []
+        models[k] = {**hz["next"], "lean": hz["next"]["view"], "why": out[k]["why"], "extra": out[k]["extra"], "dots": dots, "curve": curve,
+                     "cal": out[k].get("cal"), "hz": {"week": hz["week"], "month": hz["month"]},
+                     "spark": [R(x, 2) for x in op[-60:]]}
+    # agreement: our nine (with history of what happened) and the imported ones, for each horizon
+    imp = [m["id"] for m in OM.PUBLISHED]
+    hzv, hzb = {}, {}
+    for h, g in HZ:
+        u, d, hv, bk, bks = _agree(S[h], VOTERS, X.Y[h], X.Rn[h], X.bases[h], n)
+        iu = sum((np.nan_to_num(S[h][k]) >= OP).astype(int) for k in imp)
+        idn = sum((np.nan_to_num(S[h][k]) <= -OP).astype(int) for k in imp)
+        ih = sum((~np.isnan(S[h][k])).astype(int) for k in imp)
+        hzv[h] = {"up": int(u[-1]), "down": int(d[-1]), "have": int(hv[-1]), "bucket": bk[-1], "quant": R(P[h]["quant"][-1], 4),
+                  "imported": {"up": int(iu[-1]), "down": int(idn[-1]), "have": int(ih[-1])}, "base": R(X.bases[h][-1], 4)}
+        hzb[h] = bks
+        if h == "next":
+            ups, dns, bk_next = u, d, bk
+    hist = [[dates[i], int(ups[i]), int(dns[i]), R(P["next"]["quant"][i], 4), R(sn[i], 4), bk_next[i]] for i in range(max(0, n - 60), n)]
     longcum = np.cumsum(np.nan_to_num(sn))
-    firstq = np.where(~np.isnan(S["band"]) & ~np.isnan(yn))[0]
+    firstq = np.where(~np.isnan(S["next"]["band"]) & ~np.isnan(yn))[0]
     always = [[dates[i], R((longcum[i] - longcum[firstq[0] - 1]) * 100, 2)] for i in range(firstq[0], len(longcum), 5)] if len(firstq) else []
     rng = range_model(X)
-    return {"base": R(b_now, 4), "models": models, "votes": {"up": int(ups[-1]), "down": int(dns[-1]), "have": int(have[-1]), "bucket": bk[-1],
-                                                             "quant": R(P["quant"][-1], 4)},
-            "buckets": buckets, "history": hist, "always": always, "range": rng, "lastBar": idx[-1], "prevClose": R(X.c.iloc[-1], 2),
+    evs = OM.events(X, errors)
+    try:
+        mp = OM.model_map({k: S["next"][k] for k in [m["id"] for m in ALL]}, ALL)
+    except Exception as e:
+        errors[f"{T} map"] = f"{type(e).__name__}: {str(e)[:120]}"
+        mp = None
+    return {"base": R(base[-1], 4), "models": models, "votes": {k: v for k, v in hzv["next"].items() if k != "imported"},
+            "hz": hzv, "buckets": hzb["next"], "hzBuckets": {"week": hzb["week"], "month": hzb["month"]},
+            "history": hist, "always": always, "range": rng, "events": evs, "map": mp, "lastBar": idx[-1], "prevClose": R(X.c.iloc[-1], 2),
+            "closes": [[idx[i], R(X.c.iloc[i], 2)] for i in range(max(0, n - 60), n)],
             "spot": {"vix": R(X.cc("^VIX").iloc[-1], 2), "spx": R(spot_close(X, "^GSPC", "SPY"), 2), "ndx": R(spot_close(X, "^NDX", "QQQ"), 2)}}
 
 
@@ -1138,7 +1279,8 @@ def update_log(out, sess_by_t):
     for T in TARGETS:
         rows = [(d, e[T]) for d, e in log.items() if T in e and e[T].get("out") is not None]
         st = {}
-        for m in MODELS:
+        import outlook_more as OM
+        for m in MODELS + OM.PUBLISHED:
             k = m["id"]
             calls = [(x["lean"].get(k), x["out"]) for _, x in rows if x["lean"].get(k)]
             st[k] = {"calls": len(calls), "hits": sum(1 for l, o in calls if (l > 0) == (o > 0))}
@@ -1198,13 +1340,22 @@ def run(mode="daily"):
     rel = release_days(errors)
     ev = {"fomc": fomc_days(), "cpi": set(rel.get("cpi") or []), "jobs": set(rel.get("jobs") or [])}
     news = news_tone(errors)
+    import outlook_more as OM
+    try:
+        mser, mshow = OM.macro(errors)
+    except Exception as e:
+        errors["macro"] = f"{type(e).__name__}: {str(e)[:100]}"
+        mser, mshow = {}, {}
+    sk = OM.skew_show(F)
+    if sk:
+        mshow["skew"] = sk
     target = next_trading_day(idx[-1])
     targets, sess_by_t = {}, {}
     for T in TARGETS:
         if T not in F:
             continue
         try:
-            targets[T] = run_target(T, list(idx), F, news, ev, errors)
+            targets[T] = run_target(T, list(idx), F, news, ev, mser, errors)
             f = F[T]
             ss = (f["c"] / f["o"] - 1).dropna()
             sess_by_t[T] = {d: round(float(v), 5) for d, v in ss.iloc[-30:].items()}
@@ -1216,6 +1367,9 @@ def run(mode="daily"):
         return errors
     spot = targets.get("SPY", {}).get("spot") or {}
     out = {"generated": iso(), "mode": mode, "session": target, "lastBar": idx[-1], "lean": LEAN, "models": MODELS, "rangeInfo": RANGE_INFO,
+           "published": OM.PUBLISHED, "eventsInfo": OM.EVENTS, "macro": mshow, "macroInfo": OM.MACRO_INFO,
+           "horizons": [{"id": h, "sessions": g, "name": {"next": "Next session", "week": "Next week", "month": "Next month"}[h],
+                         "what": {"next": "open to close", "week": "5 sessions, close to close", "month": "21 sessions, close to close"}[h]} for h, g in HZ],
            "targets": targets, "crowd": crowd(target, spot, errors), "crowdAt": iso(),
            "effects": EFF_NAME, "secs": round(time.time() - t0), "errors": errors,
            "history": {"from": idx[0], "sessions": len(idx), "news": len((news or {}).get("mkt") or {})}}

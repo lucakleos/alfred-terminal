@@ -650,4 +650,34 @@ a.rsc.strong { background: rgba(240, 97, 109, .16); color: #ff9aa3; } a.rsc.watc
 .sw { display: inline-block; width: 9px; height: 9px; border-radius: 3px; margin-right: 7px; vertical-align: 0; }
 .olstrip { display: grid; grid-template-columns: 1.6fr 1fr 1fr 1fr; gap: 12px; color: var(--text); }
 .olstrip > span { display: flex; flex-direction: column; gap: 2px; } .olstrip b { font-size: 14px; } .olstrip b.up { color: var(--up); } .olstrip b.dn { color: var(--dn); }
+.olstrip { grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); }
+.gdot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 7px; vertical-align: 1px; flex: none; }
+.olsec { margin: 22px 0 0; font-size: 15px; font-weight: 600; letter-spacing: -.01em; }
+.hzp { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+.hzp span { display: flex; align-items: baseline; gap: 6px; padding: 4px 8px; border-radius: 7px; border: 1px solid var(--line); background: rgba(255, 255, 255, .02); font-size: 12px; }
+.hzp em { font-style: normal; color: var(--dim); font-size: 11px; } .hzp b { font-weight: 600; margin-left: auto; } .hzp i { font-style: normal; font-size: 10px; color: var(--dim); }
+.hzp span.up { border-color: rgba(76, 195, 138, .35); } .hzp span.up i { color: var(--up); } .hzp span.dn { border-color: rgba(240, 97, 109, .35); } .hzp span.dn i { color: var(--dn); }
+.mc-sp { display: flex; flex-direction: column; gap: 2px; } .osp { width: 100%; height: 40px; display: block; }
+.hzg { width: 100%; border-collapse: separate; border-spacing: 3px; font-size: 12.5px; }
+.hzg thead th { font-weight: 600; text-align: center; color: var(--sub); padding: 2px 4px 6px; } .hzg thead th .small { font-weight: 400; }
+.hzg tbody th { text-align: left; font-weight: 500; white-space: nowrap; padding: 3px 8px 3px 0; } .hzg tbody th a { color: var(--text); }
+.hzg td.hc { text-align: center; border-radius: 6px; padding: 5px 6px; border: 1px solid var(--line); min-width: 74px; position: relative; }
+.hzg td.hc b { font-weight: 600; } .hzg td.hc i { font-style: normal; font-size: 10px; margin-left: 4px; } .hzg td.hc.up i { color: var(--up); } .hzg td.hc.dn i { color: var(--dn); }
+.hzg td.hc.nv b { color: var(--dim); font-weight: 500; } .hzg td.na { color: var(--faint); text-align: center; }
+.hzg td.hc sup { position: absolute; top: 1px; right: 4px; font-size: 8px; color: var(--up); } .hzg td.hc sup.m { color: var(--warm); }
+.hzg tr.sec td { padding: 10px 0 2px; font-size: 11px; color: var(--dim); text-transform: uppercase; letter-spacing: .06em; }
+.hzg tr.qrow th a { color: var(--accent3); font-weight: 600; } .hzg tr.tot th { color: var(--dim); font-weight: 400; } .hzg tr.tot td { text-align: center; color: var(--sub); }
+.gauges { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; }
+.gt { display: flex; flex-direction: column; align-items: center; text-align: center; padding: 8px 6px 10px; border: 1px solid var(--line); border-radius: 10px; background: rgba(255, 255, 255, .02); gap: 1px; }
+.gsvg { width: 110px; height: 60px; } .gt > b { font-size: 18px; font-weight: 600; margin-top: -18px; } .gt > b.warm { color: var(--warm); }
+.gl { font-size: 12px; color: var(--sub); margin-top: 2px; } .gsub { margin: 14px 0 8px; text-transform: uppercase; letter-spacing: .06em; font-size: 11px; }
+.heat { border-collapse: separate; border-spacing: 2px; font-size: 11px; }
+.heat thead th { color: var(--dim); font-weight: 500; width: 26px; text-align: center; } .heat tbody th { text-align: left; font-weight: 500; white-space: nowrap; padding-right: 8px; color: var(--sub); }
+.heat td { width: 26px; height: 24px; border-radius: 4px; text-align: center; color: var(--text); font: 10px var(--mono); }
+.hn { display: inline-block; width: 16px; color: var(--dim); font: 10px var(--mono); }
+.legend i.dot { width: 9px; height: 9px; border-radius: 50%; }
+.fmini { width: 120px; height: 30px; display: block; }
+.svgc text.fl { fill: var(--sub); } .svgc text.ml { fill: var(--sub); }
+#relm { background: var(--panel2); color: var(--text); border: 1px solid var(--line2); border-radius: 8px; padding: 4px 8px; font: inherit; font-size: 12.5px; }
 @media (max-width: 1100px) { .ol-hero { grid-template-columns: 1fr; } .olh-b { border-left: 0; padding-left: 0; } .rg { grid-template-columns: 1fr 1fr; } .olstrip { grid-template-columns: 1fr 1fr; } }
+.nw { white-space: nowrap; }

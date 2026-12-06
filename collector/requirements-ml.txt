@@ -1,0 +1,3 @@
+# Only for the daily, weekly and outlook runs (installed by collect.yml after a CPU-only torch).
+# Amazon Chronos-Bolt: pretrained time-series forecaster used by collector/outlook_more.py.
+chronos-forecasting==2.3.2

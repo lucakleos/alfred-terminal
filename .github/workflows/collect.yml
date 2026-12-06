@@ -30,6 +30,7 @@ jobs:
         with:
           python-version: "3.12"
           cache: pip
+          cache-dependency-path: collector/requirements*.txt
       - run: pip install -r collector/requirements.txt
       - name: Pick mode
         id: mode
@@ -39,6 +40,18 @@ jobs:
           elif [ "${{ github.event.schedule }}" = "15 12-21 * * 1-5" ]; then m=intraday;
           else m=daily; fi
           echo "mode=$m" >> "$GITHUB_OUTPUT"
+      - name: Install the pretrained forecaster (Amazon Chronos, CPU only; not needed in the hourly runs)
+        if: contains(fromJSON('["daily", "weekly", "outlook"]'), steps.mode.outputs.mode)
+        continue-on-error: true
+        run: |
+          pip install torch --index-url https://download.pytorch.org/whl/cpu
+          pip install -r collector/requirements-ml.txt
+      - name: Keep the forecaster's weights between runs (about 200 MB, downloaded once from Hugging Face)
+        if: contains(fromJSON('["daily", "weekly", "outlook"]'), steps.mode.outputs.mode)
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/huggingface
+          key: hf-chronos-bolt-small-v1
       - name: Run collectors
         env:
           SEC_USER_AGENT: ${{ secrets.SEC_USER_AGENT }}
