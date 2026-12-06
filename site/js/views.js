@@ -2,6 +2,7 @@
 import { both, bothWall, day, wall, NY } from './time.js';
 import { S, allAlerts, bars, company as loadCompany, lazy, px, seen, settings, volPace } from './store.js';
 import * as CO from './company.js';
+import { comingUpCard, companyTimeline, latestRows } from './timeline.js';
 import { bars as barSpark, big, entity, esc, help, meter, niceName, num, pct, person, rvolCell, sevDot, spark, table, tabs, tk, trendBar } from './ui.js';
 
 let liveHook = null;
@@ -20,27 +21,6 @@ export function alertItem(a, read = seen()) {
     ${a.detail ? `<div class="al-detail">${esc(a.detail)}</div>` : ''}</div>`;
 }
 
-let alQ = { days: 7, q: '', n: 80 };
-export async function alertsView(el) {
-  liveHook = null;
-  const all = allAlerts();
-  const read = seen();
-  const draw = () => {
-    const cut = new Date(Date.now() - alQ.days * 864e5).toISOString(), q = alQ.q.trim().toUpperCase();
-    const list = all.filter((a) => (a.ts || '') >= cut && (!q || (a.t || '').toUpperCase() === q || (a.title || a.msg || '').toUpperCase().includes(q)));
-    el.innerHTML = `<h2>Alerts <span class="dim small">kept 4 months · collected by the robots + live ones from this browser</span></h2>
-      <div class="filters"><input type="text" id="alq" placeholder="Ticker or word" value="${esc(alQ.q)}">
-        <div class="seg2">${[[1, 'Today'], [7, '7 days'], [30, '30 days'], [120, '4 months']].map(([d, l]) => `<button data-d="${d}" class="${alQ.days === d ? 'on' : ''}">${l}</button>`).join('')}</div>
-        <span class="dim">${list.length.toLocaleString()} alerts</span></div>
-      <div class="cols2">${['high', 'med', 'low'].map((s) => { const sub = list.filter((a) => a.sev === s); return card(`${{ high: 'Important', med: 'Worth a look', low: 'FYI' }[s]} (${sub.length})`,
-        (sub.slice(0, alQ.n).map((a) => alertItem(a, read)).join('') || '<div class="dim">None</div>') + (sub.length > alQ.n ? '<button class="btn more" style="margin-top:10px">Show more</button>' : '')); }).join('')}</div>`;
-    el.querySelectorAll('[data-d]').forEach((b) => (b.onclick = () => { alQ = { ...alQ, days: +b.dataset.d, n: 80 }; draw(); }));
-    el.querySelectorAll('.more').forEach((b) => (b.onclick = () => { alQ.n += 200; draw(); }));
-    const inp = el.querySelector('#alq'); inp.onchange = () => { alQ = { ...alQ, q: inp.value, n: 80 }; draw(); };
-  };
-  draw();
-}
-
 // ---------------------------------------------------------------- home / market
 export async function home(el) {
   const ov = S.overview, v = ov.vibe || {};
@@ -48,6 +28,8 @@ export async function home(el) {
   const macro = await lazy('macro', 'macro.json').catch(() => ({ events: [] }));
   const news = await lazy('news', 'news.json').catch(() => ({ market: [], watchlist: [] }));
   const upcoming = (macro.events || []).slice(0, 8);
+  const coming = await comingUpCard().catch(() => null);
+  const latest = await latestRows(10).catch(() => null);
   const earn = ov.tickers.filter((f) => f.earnings && f.earnings.days <= 14).sort((a, b) => a.earnings.days - b.earnings.days);
   const vibeCls = /on/i.test(v.label) ? 'up' : /off/i.test(v.label) ? 'dn' : 'neu';
   el.innerHTML = `
@@ -67,9 +49,11 @@ export async function home(el) {
     table([{ h: 'Tkr', f: (o) => tk(o.t) }, { h: 'Att', r: 1, f: (o) => `<span class="att a${Math.min(4, Math.floor(o.attention / 20))}">${o.attention}</span>` },
       { h: 'Bias', f: (o) => `<span class="${/ull/.test(o.bias) ? 'up' : /ear/.test(o.bias) ? 'dn' : 'dim'}">${esc(o.bias)}</span>` },
       { h: 'Why', f: (o) => `<span class="small">${esc((o.reasons || []).join(' · '))}</span>` }], opp))}
-    ${card('Watchlist news', (news.watchlist || []).slice(0, 12).map((n) => newsRow(n, true)).join('') || '<div class="dim">No news yet</div>')}</div>
+    ${latest != null ? card(`What happened (last 3 days, important only) <a href="#/news" class="small" style="float:right;text-transform:none;letter-spacing:0">All news &amp; events →</a>`, latest || '<div class="dim">Nothing important in the last 3 days.</div>')
+      : card('Watchlist news', (news.watchlist || []).slice(0, 12).map((n) => newsRow(n, true)).join('') || '<div class="dim">No news yet</div>')}</div>
     <div>
-    ${card('Coming up (economy)', upcoming.length ? upcoming.map((e) => `<div class="row upc"><span class="${e.kind === 'fomc' ? 'hot' : ''}">${esc(e.name)}</span>${bothWall(e.date, e.nyTime)}</div>`).join('') : '<div class="dim">No data yet</div>', 'tight')}
+    ${coming != null ? card(`Coming up <a href="#/calendar" class="small" style="float:right;text-transform:none;letter-spacing:0">Calendar →</a>`, coming || '<div class="dim">Nothing scheduled.</div>', 'tight')
+      : card('Coming up (economy)', upcoming.length ? upcoming.map((e) => `<div class="row upc"><span class="${e.kind === 'fomc' ? 'hot' : ''}">${esc(e.name)}</span>${bothWall(e.date, e.nyTime)}</div>`).join('') : '<div class="dim">No data yet</div>', 'tight')}
     ${card('Earnings (next 14 days)', earn.length ? earn.map((f) => `<div class="row">${tk(f.t)} <span>${day(f.earnings.date)} · ${{ bmo: 'before open', amc: 'after close' }[f.earnings.hour] || 'time tbc'}</span><span class="dim">in ${f.earnings.days}d</span></div>`).join('') : '<div class="dim">None in your watchlist</div>', 'tight')}
     ${card('Market news', (news.market || []).slice(0, 8).map(newsRow).join('') || '<div class="dim">No news yet</div>', 'tight')}
     </div>
@@ -415,8 +399,11 @@ async function cInsiders(body, c) {
 
 async function cNews(body, c) {
   let n = 60;
+  const tl = await companyTimeline(c.t).catch(() => null);
   const draw = () => {
-    body.innerHTML = card(`News, last 3 months (${c.news.length}) ${help('Stories that mention this company, kept 3 months here (6 months in the robots\' memory for Alfred). Tone is a simple word-based score from -1 (negative) to +1 (positive).')}`,
+    body.innerHTML = (tl && tl.nComing ? card(`Coming up for ${esc(c.t)} (${tl.nComing})`, `<div class="ev-list">${tl.coming}</div>`) : '')
+      + (tl ? card(`What happened, last 30 days (${tl.nPast}) ${help('News, filings, earnings, insider and Congress trades and robot alerts about this company, with the source, how reliable it is and how the stock moved since. Opinion pieces are left out here.')}`, `<div class="ev-list">${tl.past || '<div class="dim">Nothing yet.</div>'}</div>`) : '')
+      + card(`News, last 3 months (${c.news.length}) ${help('Stories that mention this company, kept 3 months here (6 months in the robots\' memory for Alfred). Tone is a simple word-based score from -1 (negative) to +1 (positive).')}`,
       (c.news.slice(0, n).map((x) => newsRow(x)).join('') || '<div class="dim">No news</div>') + (c.news.length > n ? '<button class="btn more" style="margin-top:10px">Show older</button>' : ''));
     const m = body.querySelector('.more'); if (m) m.onclick = () => { n += 100; draw(); };
   };
@@ -532,24 +519,6 @@ export async function eco(el) {
         ${spark(o.slice(-60).map((x) => x[1]), { w: 180, h: 34, color: '#8b93ff' })}
         <div class="dim small">change vs ~1 year ago: ${prev ? num(last[1] - prev[1], 2) : '–'}</div></div>`;
     }).join('') || '<div class="dim">No data yet</div>'}</div>`;
-}
-
-let nwQ = { q: '', n: 80 };
-export async function newsView(el) {
-  liveHook = null;
-  const n = await lazy('news', 'news.json');
-  const draw = () => {
-    const q = nwQ.q.trim().toLowerCase();
-    const match = (x) => !q || (x.t || '').toLowerCase() === q || (x.headline || '').toLowerCase().includes(q);
-    const wl = (n.watchlist || []).filter(match), mk = (n.market || []).filter(match);
-    const more = (len) => (len > nwQ.n ? '<button class="btn more" style="margin-top:10px">Show older</button>' : '');
-    el.innerHTML = `<h2>News <span class="dim small">watchlist stories from the last weeks, market stories from the last 2 months</span></h2>
-      <div class="filters"><input type="text" id="nwq" placeholder="Ticker or word" value="${esc(nwQ.q)}"><span class="dim">${wl.length} watchlist · ${mk.length} market</span></div>
-      <div class="cols2">${card('Watchlist', (wl.slice(0, nwQ.n).map((x) => newsRow(x, true)).join('') || '<div class="dim">None</div>') + more(wl.length))}${card('Market', (mk.slice(0, nwQ.n).map((x) => newsRow(x)).join('') || '<div class="dim">None</div>') + more(mk.length))}</div>`;
-    el.querySelectorAll('.more').forEach((b) => (b.onclick = () => { nwQ.n += 150; draw(); }));
-    const inp = el.querySelector('#nwq'); inp.onchange = () => { nwQ = { q: inp.value, n: 80 }; draw(); };
-  };
-  draw();
 }
 
 // ---------------------------------------------------------------- change detection
@@ -722,7 +691,8 @@ export function helpView(el) {
     <tr><td><code>HEAT</code></td><td>Heatmap of today's moves</td></tr>
     <tr><td><code>NET</code></td><td>Connections map of everything</td></tr>
     <tr><td><code>CORR</code></td><td>Correlations</td></tr><tr><td><code>ECO</code></td><td>Economy & calendar</td></tr>
-    <tr><td><code>NEWS</code> · <code>ALRT</code> · <code>CHK</code> · <code>RPT</code> · <code>PPL</code></td><td>News · alerts · checks · daily report · all people</td></tr>
+    <tr><td><code>NEWS</code> · <code>CAL</code> · <code>ALRT</code></td><td>What happened (news &amp; events timeline) · what's coming (calendar) · alerts</td></tr>
+    <tr><td><code>CHK</code> · <code>RPT</code> · <code>PPL</code></td><td>Checks · daily report · all people</td></tr>
     <tr><td><code>GLOSSARY</code> · <code>LEARN</code></td><td>Every finance word on the site explained in plain English</td></tr>
     <tr><td><code>JOURNAL</code> · <code>TRADES</code></td><td>My trades: your own trade journal, stats and prop-account rules</td></tr>
     <tr><td><code>SET</code></td><td>Settings (price keys)</td></tr></table>

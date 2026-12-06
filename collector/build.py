@@ -730,4 +730,11 @@ def build(sources):
         report_index(bars)
     except Exception as e:  # never let the report library break the data run
         print("report index:", e)
+    try:
+        import feed
+        print("feed:", feed.build(over, alerts, g))
+    except Exception as e:  # the timeline/calendar must never break the data run
+        import traceback
+        traceback.print_exc()
+        print("feed:", e)
     return {"alerts_new": len(new_alerts), "checks": len(flags)}

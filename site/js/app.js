@@ -8,6 +8,7 @@ import { fitCharts } from './charts.js';
 import { journalPage } from './journal.js';
 import { annotate, initInfo } from './info.js';
 import { glossaryPage } from './learn.js';
+import { alertsPage, comingPage, happenedPage } from './timeline.js';
 
 const $ = (s) => document.querySelector(s);
 
@@ -27,12 +28,13 @@ const ICON = {
   check: '<path d="M4 12l5 5L20 6"/>', people: '<circle cx="9" cy="8" r="3"/><path d="M3 20c0-3 3-5 6-5s6 2 6 5"/><circle cx="17" cy="9" r="2"/><path d="M15 15c3 0 6 1.5 6 4"/>',
   doc: '<path d="M6 3h9l4 4v14H6z"/><path d="M14 3v5h5M9 13h7M9 17h7"/>', tools: '<path d="M14 6l4 4-8 8H6v-4z"/>', gear: '<circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M5 19l2-2M17 7l2-2"/>',
   learn: '<path d="M3 7l9-4 9 4-9 4z"/><path d="M7 9v5c0 1.5 2.2 3 5 3s5-1.5 5-3V9M21 7v6"/>',
+  cal: '<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4M8 14h2M14 14h2M8 17h2"/>',
   journal: '<path d="M5 4h11a3 3 0 0 1 3 3v13H8a3 3 0 0 1-3-3z"/><path d="M5 17a3 3 0 0 1 3-3h11M9 8h6"/>',
   help: '<circle cx="12" cy="12" r="9"/><path d="M9.5 9a2.5 2.5 0 1 1 3.5 2.3c-.8.4-1 1-1 1.7M12 17h.01"/>',
 };
-const NAV = [['Trading', [['#/', 'Today', 'today'], ['#/watchlist', 'Watchlist', 'list'], ['#/heat', 'Heatmap', 'heat'], ['#/volume', 'Volume', 'vol'], ['#/alerts', 'Alerts', 'bell'], ['#/report', 'Reports', 'doc'], ['#/journal', 'My trades', 'journal']]],
+const NAV = [['Trading', [['#/', 'Today', 'today'], ['#/watchlist', 'Watchlist', 'list'], ['#/heat', 'Heatmap', 'heat'], ['#/volume', 'Volume', 'vol'], ['#/news', 'News & events', 'news'], ['#/calendar', 'Calendar', 'cal'], ['#/alerts', 'Alerts', 'bell'], ['#/report', 'Reports', 'doc'], ['#/journal', 'My trades', 'journal']]],
   ['Macro', [['#/markets', 'Markets', 'markets'], ['#/economy', 'Economy', 'globe'], ['#/sectors', 'Sectors', 'sectors'], ['#/screener', 'Screener', 'screen']]],
-  ['Research', [['#/insiders', 'Insider trades', 'ins'], ['#/congress', 'Congress trades', 'cap'], ['#/net', 'Connections', 'net'], ['#/people', 'People', 'people'], ['#/corr', 'Correlations', 'corr'], ['#/news', 'News', 'news'], ['#/checks', 'Checks', 'check']]],
+  ['Research', [['#/insiders', 'Insider trades', 'ins'], ['#/congress', 'Congress trades', 'cap'], ['#/net', 'Connections', 'net'], ['#/people', 'People', 'people'], ['#/corr', 'Correlations', 'corr'], ['#/checks', 'Checks', 'check']]],
   ['', [['#/tools', 'Tools', 'tools'], ['#/glossary', 'Glossary', 'learn'], ['#/settings', 'Settings', 'gear'], ['#/help', 'Help', 'help']]]];
 function renderNav() {
   const cur = location.hash || '#/';
@@ -48,6 +50,7 @@ const GLOBAL = { HOME: '#/', H: '#/', CORR: '#/corr', NET: '#/net', MAP: '#/net'
   MKT: '#/markets', MARKETS: '#/markets', WEI: '#/markets', ECON: '#/economy', COUNTRY: '#/economy/countries', SECT: '#/sectors', SECTORS: '#/sectors',
   SCRN: '#/screener', INSIDER: '#/insiders', INS: '#/insiders', CONGRESS: '#/congress', CONG: '#/congress', VOL: '#/volume', EQS: '#/screener', WL: '#/watchlist', TOOLS: '#/tools', SIZE: '#/tools',
   GLOSSARY: '#/glossary', GLOSS: '#/glossary', LEARN: '#/glossary', DEF: '#/glossary',
+  CAL: '#/calendar', CALENDAR: '#/calendar', EVENTS: '#/calendar', EVTS: '#/calendar', COMING: '#/calendar',
   JOURNAL: '#/journal', TRADES: '#/journal', JRNL: '#/journal', PNL: '#/journal' };
 const FUNCS = { DES: 'overview', GO: 'overview', GP: 'overview', FA: 'fin', FIN: 'fin', IS: 'fin', BS: 'fin', CF: 'fin', VOL: 'volume', HP: 'volume', CONG: 'politics', PPL: 'people', MGMT: 'people', BOARD: 'people',
   NET: 'network', REL: 'network', SPLC: 'network', FIL: 'filings', SEC: 'filings', INS: 'insiders', N: 'news', NEWS: 'news',
@@ -171,8 +174,9 @@ async function route() {
       case 'net': await V.network(view); break;
       case 'corr': await V.corr(view); break;
       case 'eco': await V.eco(view); break;
-      case 'news': await V.newsView(view); break;
-      case 'alerts': await V.alertsView(view); break;
+      case 'news': await happenedPage(view); break;
+      case 'calendar': await comingPage(view); break;
+      case 'alerts': await alertsPage(view); break;
       case 'checks': await V.checksView(view); break;
       case 'report': await V.report(view, parts[1]); break;
       case 'journal': await journalPage(view, parts[1] || 'overview', parts[2]); break;

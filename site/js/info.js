@@ -4,7 +4,8 @@ import { lookup } from './glossary.js';
 import { esc } from './ui.js';
 
 const SEL = ['th', '.kpi .l', '.card > h3', 'h2', '.row > span:first-child', 'td:first-child', '.ft .dim', '.gtile > span:first-child', '.eco > .dim:first-child', '.vstats span.dim',
-  '.jstats span', '.jobj .l', '.jbal span', 'label', '.legend span', '.hb-l', 'dt', '.stat .l', '.sect-h'].join(',');
+  '.jstats span', '.jobj .l', '.jbal span', 'label', '.legend span', '.hb-l', 'dt', '.stat .l', '.sect-h', '.ev-nums .l', '.ev-sum .l', '.bx-g > span'].join(',');
+const ONCE = 'th, dt, .ev-nums .l, .bx-g > span';
 const SKIP = '#nav, .tape, #tape, .help, a.ritem, .md, .news, select, button, .tz, input, textarea';
 
 export function annotate(root) {
@@ -22,8 +23,10 @@ export function annotate(root) {
     if (!hit && own.length) { hit = lookup(own.map((n) => n.textContent).join(' '), ctx); after = own[own.length - 1]; }
     if (!hit) continue;
     // a column header repeated in several tables on one page gets the icon only once
-    if (el.tagName === 'TH' && root.querySelector(`th .help.auto[data-tt="${CSS.escape(hit[0])}"]`)) continue;
-    const icon = `<span class="help auto" tabindex="0" data-tt="${esc(hit[0])}" data-tip="${esc(hit[1])}">i</span>`;
+    // (also labels repeated on every item of a list, like "Source" or "Estimate")
+    const once = el.matches(ONCE);
+    if (once && root.querySelector(`.help.auto.once[data-tt="${CSS.escape(hit[0])}"]`)) continue;
+    const icon = `<span class="help auto${once ? ' once' : ''}" tabindex="0" data-tt="${esc(hit[0])}" data-tip="${esc(hit[1])}">i</span>`;
     if (after) { const t = document.createElement('template'); t.innerHTML = icon; after.after(t.content); } else el.insertAdjacentHTML('beforeend', icon);
   }
 }
