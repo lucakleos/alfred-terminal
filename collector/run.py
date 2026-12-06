@@ -53,6 +53,8 @@ def main(mode):
         import intraday
         step("intraday", intraday.run)
         step("news", lambda: news.run(weekly=(mode == "weekly"), full=(mode != "intraday")))
+        import events
+        step("events", lambda: events.run(mode))
         if mode in ("daily", "weekly"):
             step("macro", macro.run)
             import universe

@@ -373,13 +373,16 @@ def make_alerts(over, filings, insiders_txn, macro_events, prev):
     for f in over:
         t = f["t"]
         if f.get("gap") is not None and abs(f["gap"]) >= 3:
-            add(f"gap:{t}:{f['date']}", "high", "price", t, f"{t} gapped {f['gap']:+.1f}%", f"Open {f['open']} vs close {f['prevClose']}")
+            atr_x = abs(f["open"] - f["prevClose"]) / f["atr"] if f.get("atr") else None
+            add(f"gap:{t}:{f['date']}", "high", "price", t, f"{t} gapped {f['gap']:+.1f}%", f"Open {f['open']} vs close {f['prevClose']}",
+                ts=_sess_ts(f["date"], "09:30"))
+            hist[f"gap:{t}:{f['date']}"].setdefault("compare", f"The gap was {atr_x:.1f}x the stock's normal daily range (ATR)" if atr_x else "")
         if (f.get("rvol") or 0) >= 2:
             add(f"rvol:{t}:{f['date']}", "med", "volume", t, f"{t} volume {f['rvol']:.1f}x normal",
-                f"{f['vol']:,} vs 20-day average {f['avgVol20']:,}")
+                f"{f['vol']:,} vs 20-day average {f['avgVol20']:,}", ts=_sess_ts(f["date"], "16:00", cap=True))
         for tag in f.get("setups", []):
             if tag in ("20d breakout", "20d breakdown", "Near 52w high", "Near 52w low"):
-                add(f"setup:{t}:{tag}:{f['date']}", "med", "setup", t, f"{t}: {tag}")
+                add(f"setup:{t}:{tag}:{f['date']}", "med", "setup", t, f"{t}: {tag}", SETUP_TXT.get(tag, ""), ts=_sess_ts(f["date"], "16:00", cap=True))
         e = f.get("earnings")
         if e and e["days"] in (0, 1, 2):
             when = {"bmo": "before the open", "amc": "after the close"}.get(e.get("hour"), "time not confirmed")
@@ -399,17 +402,19 @@ def make_alerts(over, filings, insiders_txn, macro_events, prev):
                     _accepted(x))
             elif x["form"] in ("SC 13D", "SC 13D/A", "SC 13G", "SC 13G/A", "S-3", "424B5", "10-K", "10-Q", "DEF 14A"):
                 add(f"f:{x['acc']}", "low", "filing", t, f"{t} filed {x['form']}", x.get("desc") or "", x.get("url"), _accepted(x))
+    acc_by_url = {x.get("url"): _accepted(x) for fl in filings.values() for x in fl}
     for t, tx in insiders_txn.items():
         for x in tx[:40]:
+            when = acc_by_url.get(x.get("url")) or _sess_ts(x["filed"], "17:00", cap=True)
             if x["filed"] < str(today() - dt.timedelta(days=5)):
                 continue
             if x["code"] == "P":
                 add(f"ins:{t}:{x['cik']}:{x['date']}:{x['shares']}", "high", "insider", t,
-                    f"{t} insider BUY: {x['who']} bought ${x['value']:,.0f}", f"{x['role']} · {x['shares']:,.0f} sh @ {x['price']}", x["url"])
+                    f"{t} insider BUY: {x['who']} bought ${x['value']:,.0f}", f"{x['role']} · {x['shares']:,.0f} sh @ {x['price']}", x["url"], when)
             elif x["code"] == "S" and x["value"] >= 5_000_000:
                 add(f"ins:{t}:{x['cik']}:{x['date']}:{x['shares']}", "low" if x["plan"] else "med", "insider", t,
                     f"{t} insider sale ${x['value']:,.0f} by {x['who']}", ("Pre-planned (10b5-1)" if x["plan"] else "Not marked as pre-planned"),
-                    x["url"])
+                    x["url"], when)
     for ev in macro_events:
         if ev["date"] in (d, (today() + dt.timedelta(days=1)).isoformat()):
             ny = dt.datetime.fromisoformat(f"{ev['date']}T{ev['nyTime']}").replace(tzinfo=ZoneInfo("America/New_York"))
@@ -418,8 +423,31 @@ def make_alerts(over, filings, insiders_txn, macro_events, prev):
                 f"{ev['name']} {'today' if ev['date'] == d else 'tomorrow'}: {ev['nyTime']} NY / {es:%H:%M} Spain",
                 "Expect volatility around the release", None)
     cutoff = iso(now_utc() - dt.timedelta(days=ALERT_KEEP_DAYS))
-    out = sorted([a for a in hist.values() if a["ts"] >= cutoff], key=lambda a: a["ts"], reverse=True)
+    out = sorted([a for a in _fix_alert_times(list(hist.values())) if a["ts"] >= cutoff], key=lambda a: a["ts"], reverse=True)
     return out[:5000], new
+
+
+SETUP_TXT = {"20d breakout": "Closed above its highest close of the previous 20 trading days",
+             "20d breakdown": "Closed below its lowest close of the previous 20 trading days",
+             "Near 52w high": "Within a few percent of its highest price of the last year",
+             "Near 52w low": "Within a few percent of its lowest price of the last year"}
+
+
+def _sess_ts(date, hhmm, cap=False):
+    """New York wall time on a date -> UTC ISO. cap=True: never later than now (a run during the session)."""
+    t = dt.datetime.fromisoformat(f"{date}T{hhmm}").replace(tzinfo=ZoneInfo("America/New_York")).astimezone(dt.timezone.utc)
+    if cap:
+        t = min(t, now_utc())
+    return t.strftime("%Y-%m-%dT%H:%M:%SZ")
+
+
+def _fix_alert_times(alerts):
+    """Older alerts were stamped with the robot's run time; give price alerts the time of the session they describe."""
+    for a in alerts:
+        parts = a.get("id", "").split(":")
+        if parts[0] in ("gap", "rvol", "setup") and re.match(r"\d{4}-\d{2}-\d{2}$", parts[-1]):
+            a["ts"] = _sess_ts(parts[-1], "09:30" if parts[0] == "gap" else "16:00", cap=True)
+    return alerts
 
 
 def _accepted(x):
