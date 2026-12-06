@@ -43,6 +43,10 @@ the first data run). Unchecked items are ideas, with the free source we would us
 - [x] Trend score, relative volume (pace-adjusted intraday), gap, ATR, RSI, moving averages, 52-week range, beta, relative strength
 - [x] Attention score with plain-language reasons, bias, setups (breakouts, squeezes, gaps)
 - [x] Full sortable table with every factor
+- [x] Price chart: line or candles, 1D to 5Y, 5m / 15m / 1h / 4h / daily / weekly, vs S&P, averages
+- [x] Textbook financial statements (income, balance sheet, cash flow, ratios) with charts and explanations
+- [x] Key statistics, company profile, valuation vs sector
+- [x] Volume analysis: averages, up/down volume, volume flow, biggest volume days, short-sale % history
 - [x] Insider buying and selling (Form 4), cluster buys, planned (10b5-1) sales
 - [x] Filings feed (8-K items explained), financial statements archive
 - [x] News with tone score and news spikes
@@ -52,11 +56,12 @@ the first data run). Unchecked items are ideas, with the free source we would us
 - [x] Reddit buzz ranking (ApeWisdom)
 - [x] Daily short-sale volume (FINRA)
 - [x] Live prices in the browser (Finnhub key in Settings)
-- [ ] Earnings surprise history and post-earnings moves (Finnhub free has surprises; next to add)
+- [x] Earnings history: actual vs expected EPS, beats and misses
 - [ ] Short interest (bi-monthly FINRA file; free, needs parsing)
 - [ ] Options: put/call ratio, implied volatility, unusual options (no reliable free source; Yahoo options pages are fragile)
+- [x] Market-wide insider trades (all US companies, SEC Form 4): biggest buys, cluster buys, unplanned sales
 - [ ] Institutional holders (13F, SEC, free; quarterly and heavy to parse)
-- [ ] Congressional trades (no free API left)
+- [x] Congress trades from official STOCK Act filings (Senate eFD + House Clerk), page + per company
 - [ ] Float and days-to-cover (needs short interest first)
 
 ## Connections and change detection
