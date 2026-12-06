@@ -1,0 +1,59 @@
+[
+ {
+  "id": "ttp-flex25-1",
+  "firm": "Trade The Pool",
+  "plan": "FLEX25",
+  "market": "Stocks",
+  "phase": "1st Evaluation",
+  "status": "Active",
+  "opened": "2026-12-05",
+  "startBalance": 25000,
+  "profitGoal": 1500,
+  "maxLoss": 1000,
+  "dailyPause": 500,
+  "minTrades": 10,
+  "inactivityDays": 14,
+  "bestTradeMaxPct": 50,
+  "autoLiquidationNY": "15:50",
+  "rules": [
+   "Day-trading only",
+   "Auto-liquidation 3:50 PM ET",
+   "Consistency: best trade at most 50% of profit"
+  ],
+  "steps": [
+   [
+    "1st Evaluation",
+    25000
+   ],
+   [
+    "Funded",
+    25000
+   ],
+   [
+    "Scale up",
+    26250
+   ],
+   [
+    "Scale up",
+    27563
+   ],
+   [
+    "Scale up",
+    28941
+   ],
+   [
+    "Scale up",
+    30388
+   ],
+   [
+    "Scale up",
+    31907
+   ],
+   [
+    "Scale up",
+    33502
+   ]
+  ],
+  "maxLossType": "static"
+ }
+]

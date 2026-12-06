@@ -722,6 +722,7 @@ export function helpView(el) {
     <tr><td><code>NET</code></td><td>Connections map of everything</td></tr>
     <tr><td><code>CORR</code></td><td>Correlations</td></tr><tr><td><code>ECO</code></td><td>Economy & calendar</td></tr>
     <tr><td><code>NEWS</code> · <code>ALRT</code> · <code>CHK</code> · <code>RPT</code> · <code>PPL</code></td><td>News · alerts · checks · daily report · all people</td></tr>
+    <tr><td><code>JOURNAL</code> · <code>TRADES</code></td><td>My trades: your own trade journal, stats and prop-account rules</td></tr>
     <tr><td><code>SET</code></td><td>Settings (price keys)</td></tr></table>
     <p class="dim small">You can also type a company name, e.g. <code>palantir</code>.</p>`)}
   ${card('Reading the watchlist', `<p><b>Vol</b>: volume vs normal. Before the open it's yesterday's; during the session it's today's pace vs what's normal by this time of day (2.0x = twice as busy).<br>

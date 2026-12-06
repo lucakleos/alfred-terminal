@@ -343,3 +343,48 @@ table.grid td:last-child a { white-space: nowrap; }
 .pill.up { color: var(--up); border-color: rgba(76,195,138,.35); } .pill.dn { color: var(--dn); border-color: rgba(240,97,109,.35); }
 textarea { width: 100%; background: var(--panel); color: var(--text); border: 1px solid var(--line); border-radius: 9px; padding: 10px 12px; font: inherit; font-size: 13px; resize: vertical; }
 textarea:focus { outline: none; border-color: var(--accent2); }
+/* my trades journal */
+.jbanner { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; padding: 10px 14px; margin-bottom: 14px; border: 1px dashed rgba(139,147,255,.35); border-radius: var(--r2); background: rgba(94,106,210,.07); color: var(--sub); font-size: 13px; }
+.jgrid2 { display: grid; grid-template-columns: minmax(0, 2fr) minmax(260px, 1fr); gap: 16px; margin-bottom: 16px; }
+@media (max-width: 1100px) { .jgrid2 { grid-template-columns: minmax(0, 1fr); } }
+.jgrid2 > .card, .cgrid > .card { margin-bottom: 0; }
+.jwl { display: flex; justify-content: center; gap: 16px; font-size: 13px; margin-top: 8px; }
+.jstats { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 0 22px; padding: 6px 16px; margin-bottom: 16px; background: var(--panel); border: 1px solid var(--line); border-radius: var(--r); }
+.jstats > div { display: flex; justify-content: space-between; gap: 10px; padding: 8px 0; border-bottom: 1px solid var(--line); font-size: 12.5px; }
+.jstats > div span { color: var(--dim); } .jstats b { font-weight: 600; font-feature-settings: "tnum" 1; white-space: nowrap; }
+.cgrid > .jwide { grid-column: 1 / -1; }
+.jcal { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 18px; }
+.jmh { display: flex; justify-content: space-between; font-size: 12.5px; font-weight: 600; margin-bottom: 6px; }
+.jdow, .jgrid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 3px; }
+.jdow i { font: 500 10px var(--mono); font-style: normal; color: var(--faint); text-align: center; padding-bottom: 2px; }
+.jgrid i { font-style: normal; aspect-ratio: 1; border-radius: 5px; background: rgba(255,255,255,.025); display: flex; flex-direction: column; justify-content: space-between; padding: 3px 4px; min-width: 0; overflow: hidden; }
+.jgrid i:empty { background: none; }
+.jgrid i b { font-size: 9.5px; font-weight: 500; color: var(--faint); }
+.jgrid i.has b { color: rgba(255,255,255,.75); }
+.jgrid i span { font: 600 9.5px var(--mono); color: #fff; text-align: right; white-space: nowrap; }
+.jacc { padding: 18px 20px; }
+.jah { display: flex; justify-content: space-between; gap: 18px; flex-wrap: wrap; margin-bottom: 16px; }
+.jbal { display: flex; gap: 24px; flex-wrap: wrap; }
+.jbal > div { display: flex; flex-direction: column; gap: 2px; } .jbal span { color: var(--dim); font-size: 11.5px; } .jbal b { font-size: 18px; font-weight: 650; letter-spacing: -.02em; font-feature-settings: "tnum" 1; }
+.jsteps { display: flex; gap: 0; overflow-x: auto; margin: 4px 0 18px; padding-bottom: 4px; }
+.jsteps > div { flex: 1 0 104px; display: flex; flex-direction: column; gap: 2px; position: relative; padding-top: 16px; font-size: 11.5px; color: var(--dim); }
+.jsteps > div::before { content: ""; position: absolute; top: 5px; left: 0; right: 0; height: 2px; background: var(--line2); }
+.jsteps > div i { position: absolute; top: 0; left: 0; width: 12px; height: 12px; border-radius: 50%; background: var(--bg2); border: 2px solid var(--line2); }
+.jsteps > div.on i { background: var(--accent); border-color: var(--accent); box-shadow: 0 0 0 4px rgba(139,147,255,.18); }
+.jsteps > div.on { color: var(--text); } .jsteps b { color: var(--sub); font-weight: 600; font-size: 12.5px; }
+.jobjs { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 12px; margin-bottom: 16px; }
+.jobj { position: relative; background: var(--bg2); border: 1px solid var(--line); border-radius: var(--r2); padding: 12px 14px; display: flex; flex-direction: column; gap: 3px; }
+.jobj .l { color: var(--dim); font-size: 12px; } .jobj .v { font-size: 19px; font-weight: 650; letter-spacing: -.02em; font-feature-settings: "tnum" 1; }
+.jobj.bad { border-color: rgba(240,97,109,.45); } .jobj.bad .v { color: var(--dn); }
+.jtag { position: absolute; top: 10px; right: 10px; font: 500 9.5px var(--mono); text-transform: uppercase; letter-spacing: .08em; color: var(--accent); }
+.jbar { height: 5px; border-radius: 3px; background: rgba(255,255,255,.06); margin-top: 8px; overflow: hidden; } .jbar i { display: block; height: 100%; border-radius: 3px; }
+.jacc > .card { background: var(--bg2); margin-bottom: 0; }
+.jdocs { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 12px; }
+.jdoc { display: flex; flex-direction: column; gap: 5px; padding: 14px 16px; background: var(--panel); border: 1px solid var(--line); border-radius: var(--r2); color: var(--text); }
+.jdoc:hover { border-color: rgba(139,147,255,.4); background: var(--hover); } .jdoc b { font-size: 14px; font-weight: 600; }
+.jdoc .rx { display: flex; flex-wrap: wrap; gap: 6px; } .jdoc .rx i { font: 500 10.5px var(--mono); font-style: normal; color: var(--accent); }
+.jempty { display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 34px 10px; text-align: center; }
+.jempty svg { width: 34px; height: 34px; fill: none; stroke: var(--faint); stroke-width: 1.4; margin-bottom: 4px; }
+.kpis.jk { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+@media (max-width: 1350px) { .kpis.jk { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+.jbal b span { font-size: inherit; }

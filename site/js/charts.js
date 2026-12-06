@@ -19,13 +19,14 @@ export function barChart(items, { h = 170, fmt = fmtBig, color, signColor = true
   items = items.filter((x) => x.v != null && !isNaN(x.v));
   if (!items.length) return '<div class="dim small">No data</div>';
   const n = items.length, gap = 0.28, bw = W / n;
-  const { y, zero } = scale(items.map((x) => x.v), h);
+  const roomBelow = valueLabels && n <= 14 && items.some((x) => x.v < 0); // keep negative value labels off the axis labels
+  const { y, zero } = scale(items.map((x) => x.v), h, 14, roomBelow ? 38 : 18);
   return `<svg class="svgc" data-n="${n}" viewBox="0 0 ${W} ${h}"><line class="axis" x1="0" x2="${W}" y1="${zero}" y2="${zero}"/>
     ${items.map((x, i) => {
       const c = x.color || color || (signColor ? (x.v >= 0 ? ACC : DN) : ACC);
       const top = Math.min(y(x.v), zero), hh = Math.max(1, Math.abs(y(x.v) - zero));
       return `<g><rect class="bar" x="${i * bw + bw * gap / 2}" y="${top}" width="${bw * (1 - gap)}" height="${hh}" rx="2" fill="${c}"><title>${esc(x.label)}: ${esc(x.tip || fmt(x.v))}</title></rect>
-        ${valueLabels && n <= 14 ? `<text class="vl" x="${i * bw + bw / 2}" y="${x.v >= 0 ? top - 4 : top + hh + 11}" text-anchor="middle">${esc(fmt(x.v))}</text>` : ''}
+        ${valueLabels && n <= 14 ? `<text class="vl" x="${i * bw + bw / 2}" y="${x.v >= 0 ? top - 4 : top + hh + 13}" text-anchor="middle">${esc(fmt(x.v))}</text>` : ''}
         ${i % labelEvery === 0 ? `<text x="${i * bw + bw / 2}" y="${h - 3}" text-anchor="middle">${esc(x.label)}</text>` : ''}</g>`;
     }).join('')}</svg>`;
 }
