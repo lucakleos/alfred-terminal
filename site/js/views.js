@@ -93,8 +93,8 @@ async function reportTeaser() {
     const r = await fetch('data/report/latest.md?v=' + Date.now());
     if (!r.ok) throw 0;
     const md = await r.text();
-    return card(`Alfred's daily report <a class="small" href="#/report">open ›</a>`, `<div class="md">${markdown(md.split('\n').slice(0, 25).join('\n'))}</div>`);
-  } catch { return card("Alfred's daily report", '<div class="dim">No report yet. The prices, news and models on this site update on their own; the written daily report (around 14:00 Spain, 08:00 New York) starts once its daily task is switched on.</div>'); }
+    return card(`Latest daily report <a class="small" href="#/report">all reports ›</a>`, `<div class="md">${markdown(md.split('\n').slice(0, 25).join('\n'))}</div>`);
+  } catch { return card('Latest daily report', '<div class="dim">No report archived yet. Daily reports are written in the Claude app; each one is saved here once it is done.</div>'); }
 }
 
 export async function heat(el) {
@@ -589,7 +589,7 @@ export async function report(el, which) {
         <span class="rt">${esc(x.title)}</span><span class="rx">${(x.tickers || []).slice(0, 6).map((t) => `<i>${esc(t)}</i>`).join('')}${hitBadge(x.hit5)}</span></a>`).join('')).join('') || '<div class="dim small">No reports match.</div>';
   };
   el.innerHTML = `<h2>Daily reports</h2>
-    <p class="lede">Every report is kept for good: here, and in the daily archive on GitHub. Search them, see how each call turned out, add your own notes, and download everything to review or to train Alfred.</p>
+    <p class="lede">The archive of past daily reports. Alfred writes each report in the Claude app; once saved, it is kept here for good (and in the daily archive on GitHub). Search them, see how each call turned out, add your own notes, and download everything to review or to train Alfred.</p>
     <div class="kpis"><div class="kpi"><span class="l">Reports</span><span class="v">${idx.length}</span></div>
       <div class="kpi"><span class="l">Since</span><span class="v" style="font-size:16px">${idx.length ? day(idx[idx.length - 1].date) : '–'}</span></div>
       <div class="kpi"><span class="l">Calls graded ${help('Each report lists its calls (bullish or bearish on a stock). The robots check the price 1, 5 and 20 trading days later. A call is right if the stock moved its way after 5 days.')}</span><span class="v">${graded.length}</span></div>
@@ -600,7 +600,7 @@ export async function report(el, which) {
           <div class="rbar"><b>${cur ? dlabel(cur) : 'Latest'}</b>${hitBadge(e.hit5)}<span style="margin-left:auto"></span>
             ${prev ? `<a class="btn ghost" href="#/report/${prev.date}">‹ Older</a>` : ''}${next ? `<a class="btn ghost" href="#/report/${next.date}">Newer ›</a>` : ''}
             ${md ? '<button class="btn ghost" id="rcopy">Copy</button><button class="btn ghost" id="rdl">Download</button>' : ''}</div>
-          <div class="md">${md ? markdown(md) : '<p class="dim">No report yet. Once the daily report task is switched on, Alfred writes one every trading day around 14:00 Spain (08:00 New York), before the open, and every one is kept here.</p>'}</div>
+          <div class="md">${md ? markdown(md) : '<p class="dim">No reports archived yet. Reports are written in the Claude app, and every one that is saved shows up here.</p>'}</div>
         </section>
         ${(e.picks || []).length ? card(`How these calls did ${help('Change from the close before the report to the close 1, 5 and 20 trading days later. Green = moved the way Alfred expected.')}`,
           table([{ h: 'Stock', f: (p) => tk(p.t) }, { h: 'Call', f: (p) => `<span class="${/bull/i.test(p.bias) ? 'up' : /bear/i.test(p.bias) ? 'dn' : 'dim'}">${esc(p.bias || '')}</span>` },
@@ -622,18 +622,18 @@ export async function report(el, which) {
   rq.oninput = () => { rQ.q = rq.value; $('#rlist').innerHTML = listHtml(); };
   rt.onchange = () => { rQ.t = rt.value; $('#rlist').innerHTML = listHtml(); };
   if ($('#rcopy')) $('#rcopy').onclick = async () => { try { await navigator.clipboard.writeText(md); $('#rcopy').textContent = 'Copied'; } catch { $('#rcopy').textContent = 'Copy failed'; } };
-  if ($('#rdl')) $('#rdl').onclick = () => download(`alfred-report-${cur}.md`, md + (notes[cur] ? `\n\n---\n## Luca's notes\n${notes[cur]}\n` : ''));
+  if ($('#rdl')) $('#rdl').onclick = () => download(`black-terminal-report-${cur}.md`, md + (notes[cur] ? `\n\n---\n## Luca's notes\n${notes[cur]}\n` : ''));
   if ($('#rnote')) { let tm; $('#rnote').oninput = () => { clearTimeout(tm); tm = setTimeout(() => { const n = rNotes(); n[cur] = $('#rnote').value; if (!n[cur]) delete n[cur]; localStorage.setItem('tt.rnotes', JSON.stringify(n)); $('#rnsaved').textContent = 'Saved in this browser'; }, 400); }; }
   $('#rall').onclick = async () => {
     const b = $('#rall'); b.disabled = true; const n = rNotes(); const parts = [];
     for (let i = 0; i < idx.length; i++) { b.textContent = `Collecting ${i + 1}/${idx.length}…`; const t = await fetchMd(idx[i].date); parts.push(`\n\n# ===== ${idx[i].date} =====\n\n${t}${n[idx[i].date] ? `\n\n## Luca's notes\n${n[idx[i].date]}` : ''}`); }
-    download(`alfred-reports-${idx[idx.length - 1]?.date || ''}-to-${idx[0]?.date || ''}.md`, `# Alfred's daily reports (${idx.length})\n` + parts.join('\n'));
+    download(`black-terminal-reports-${idx[idx.length - 1]?.date || ''}-to-${idx[0]?.date || ''}.md`, `# Black Terminal daily reports (${idx.length})\n` + parts.join('\n'));
     b.disabled = false; b.textContent = 'Download all reports';
   };
   $('#rcsv').onclick = () => {
     const rows = [['report_date', 'ticker', 'call', 'why', 'chg_1d_pct', 'chg_5d_pct', 'chg_20d_pct', 'right_after_5d']];
     idx.forEach((x) => (x.picks || []).forEach((p) => rows.push([x.date, p.t, p.bias || '', (p.why || '').replace(/"/g, "'"), p.r1 ?? '', p.r5 ?? '', p.r20 ?? '', 'right5' in p ? (p.right5 ? 'yes' : 'no') : ''])));
-    download('alfred-scorecard.csv', rows.map((r) => r.map((c) => `"${c}"`).join(',')).join('\n'), 'text/csv');
+    download('black-terminal-scorecard.csv', rows.map((r) => r.map((c) => `"${c}"`).join(',')).join('\n'), 'text/csv');
   };
 }
 
@@ -643,7 +643,7 @@ export async function pastCalls(t) {
   const rows = idx.flatMap((x) => (x.picks || []).filter((p) => p.t === t).map((p) => ({ ...p, date: x.date })));
   const mentions = idx.filter((x) => (x.tickers || []).includes(t) && !(x.picks || []).some((p) => p.t === t));
   if (!rows.length && !mentions.length) return '';
-  return card(`Alfred's past views on ${esc(t)} ${help('From the daily reports. Change = close before the report to 5 trading days later.')}`,
+  return card(`Past daily-report views on ${esc(t)} ${help('From the daily reports. Change = close before the report to 5 trading days later.')}`,
     (rows.length ? table([{ h: 'Report', f: (p) => `<a href="#/report/${p.date}">${day(p.date)}</a>` }, { h: 'Call', f: (p) => `<span class="${/bull/i.test(p.bias) ? 'up' : /bear/i.test(p.bias) ? 'dn' : 'dim'}">${esc(p.bias || '')}</span>` },
       { h: 'Why', f: (p) => `<span class="small">${esc(p.why || '')}</span>` }, { h: '5 days', r: 1, f: (p) => (p.r5 == null ? '<span class="dim">later</span>' : pct(p.r5)) },
       { h: '', f: (p) => ('right5' in p ? (p.right5 ? '<span class="up">✓</span>' : '<span class="dn">✗</span>') : '') }], rows.slice(0, 12)) : '') +
@@ -680,7 +680,7 @@ export async function settingsView(el, restartLive) {
       <label>Alpaca secret key <input id="as" type="password" value="${esc(settings.get('alpacaSecret'))}"></label>
       <p class="dim small">Gives 5- and 15-minute candles for the last days (free IEX data).</p>`)}
     <button id="save" class="btn">Save and reconnect</button> <span id="saved" class="dim"></span>
-    ${card('Data status', `<table class="grid">${Object.entries(S.meta?.sources || {}).map(([k, s]) => `<tr><td>${esc(k)}</td><td>${s.ok ? 'updated ' + both(s.ok) : '<span class="dn">never</span>'}</td><td class="small dim">${errSummary(s.errors)}</td></tr>`).join('')}</table><p class="small dim" style="margin-top:10px">Archive: one snapshot of everything per trading day, kept forever in <a href="https://github.com/lucakleos/alfred-terminal/releases" target="_blank" rel="noopener">GitHub Releases ↗</a> (monthly folders, open while signed in to GitHub).</p>
+    ${card('Data status', `<table class="grid">${Object.entries(S.meta?.sources || {}).map(([k, s]) => `<tr><td>${esc(k)}</td><td>${s.ok ? 'updated ' + both(s.ok) : '<span class="dn">never</span>'}</td><td class="small dim">${errSummary(s.errors)}</td></tr>`).join('')}</table><p class="small dim" style="margin-top:10px">Archive: one snapshot of everything per trading day, kept forever in <a href="https://github.com/lucakleos/black-terminal/releases" target="_blank" rel="noopener">GitHub Releases ↗</a> (monthly folders, open while signed in to GitHub).</p>
       <p class="dim small">Site data generated ${both(S.meta?.generated)} (${esc(S.meta?.mode || '')} run).</p>`)}`;
   el.querySelector('#save').onclick = () => {
     settings.set('finnhub', el.querySelector('#fh').value.trim());

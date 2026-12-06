@@ -13,7 +13,7 @@ import xml.etree.ElementTree as ET
 from common import BROWSER_UA, FRED_KEY, cache_get, cache_put, get, today
 import feed
 
-WIKI_UA = "AlfredTerminal/1.0 (personal market research; non-commercial)"
+WIKI_UA = "BlackTerminal/1.0 (personal market research; non-commercial)"
 
 
 def hid(s):

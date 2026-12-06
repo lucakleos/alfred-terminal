@@ -1,4 +1,4 @@
-# Daily report format (for Alfred's scheduled report task)
+# Daily report format (written by Alfred in the Claude app, archived on Black Terminal)
 
 Every trading day around 14:00 Spain time (before the 15:30 New York open), Alfred writes two files and commits them to `main`:
 

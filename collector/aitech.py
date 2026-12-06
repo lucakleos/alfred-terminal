@@ -284,7 +284,7 @@ def hackernews(errors):
 def github(errors):
     since = (today() - dt.timedelta(days=30)).isoformat()
     tok = os.environ.get("GITHUB_TOKEN", "")
-    hdr = {"Accept": "application/vnd.github+json", "User-Agent": "alfred-terminal"}
+    hdr = {"Accept": "application/vnd.github+json", "User-Agent": "black-terminal"}
     if tok:
         hdr["Authorization"] = f"Bearer {tok}"
     j = get("https://api.github.com/search/repositories", params={"q": f"created:>{since} stars:>300", "sort": "stars", "order": "desc", "per_page": 30},
@@ -312,7 +312,7 @@ def arxiv(errors, weeks=12, max_new=4):
         for nm, q in (("ai", "(cat:cs.AI OR cat:cs.LG OR cat:cs.CL)"), ("robots", "cat:cs.RO")):
             try:
                 x = get("http://export.arxiv.org/api/query", params={"search_query": f"{q} AND {rng}", "max_results": 1},
-                        headers={"User-Agent": "AlfredTerminal/1.0 (personal research)"}, host_gap=4, as_json=False, timeout=60, tries=2)
+                        headers={"User-Agent": "BlackTerminal/1.0 (personal research)"}, host_gap=4, as_json=False, timeout=60, tries=2)
                 m = re.search(r"totalResults[^>]*>(\d+)<", x)
                 row[nm] = int(m.group(1)) if m else None
             except Exception as e:

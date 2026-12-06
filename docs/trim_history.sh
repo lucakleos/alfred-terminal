@@ -16,7 +16,7 @@ python3 -m git_filter_repo --path site/data --path state --invert-paths --force 
 git remote add origin "$url" 2>/dev/null || git remote set-url origin "$url"
 rm -rf site/data state; cp -r "$snap/data" site/data; cp -r "$snap/state" state
 git add site/data state
-git -c user.name=alfred-bot -c user.email=actions@users.noreply.github.com commit -q -m "data: snapshot after history trim (old data versions dropped)"
+git -c user.name=black-terminal-bot -c user.email=actions@users.noreply.github.com commit -q -m "data: snapshot after history trim (old data versions dropped)"
 [ "$(git rev-parse "HEAD^{tree}")" = "$tree" ] || { echo "ERROR: files differ from before the trim"; exit 1; }
 git reflog expire --expire=now --all && git gc -q --prune=now
 echo "after:  $(git count-objects -vH | grep size-pack)"

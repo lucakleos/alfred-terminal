@@ -1,4 +1,4 @@
-// Alfred Terminal: layout, command line, router, watchlist monitor and alerts panel.
+// Black Terminal: layout, command line, router, watchlist monitor and alerts panel.
 import { both, countdown, day, offsets, session } from './time.js';
 import { S, allAlerts, loadCore, on, px, seen, startLive, startRefresh, volPace } from './store.js';
 import { esc, num, pct, rvolCell, sevDot, tk, trendBar } from './ui.js';
@@ -47,7 +47,7 @@ const NAV = [['Trading', [['#/', 'Today', 'today'], ['#/outlook', 'Session outlo
 function renderNav() {
   const cur = location.hash || '#/';
   const curName = NAV.flatMap(([, items]) => items).find(([h]) => (h === '#/' ? cur === '#/' || cur === '' || cur === '#' : cur.startsWith(h)))?.[1] || '';
-  $('#nav').innerHTML = `<div class="brand"><span class="logo">A</span><div>Alfred<small>Market terminal</small></div>` +
+  $('#nav').innerHTML = `<div class="brand"><span class="logo"><img src="img/logo.svg" alt=""></span><div class="wordmark">Black <span>Terminal</span></div>` +
     `<button class="navbtn" type="button" aria-label="Open the menu" aria-expanded="false"><span>${curName || 'Menu'}</span><svg viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button></div>` +
     `<div class="navlinks">` + NAV.map(([sect, items]) => (sect ? `<div class="sect">${sect}</div>` : '<div class="sect"></div>') + items.map(([h, l, ic]) =>
       `<a href="${h}" class="${(h === '#/' ? cur === '#/' || cur === '' || cur === '#' : cur.startsWith(h)) ? 'on' : ''}"><svg viewBox="0 0 24 24">${ICON[ic]}</svg><span>${l}</span></a>`).join('')).join('') + `</div>`;

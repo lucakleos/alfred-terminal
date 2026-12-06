@@ -390,7 +390,7 @@ const SEVW = { high: 'Important', med: 'Worth a look', low: 'FYI' };
 function alertAsItem(a, fx) {
   const pre = (a.id || '').split(':')[0];
   const live = !!a.live || ['burst', 'pace', 'fast', 'pdh', 'pdl'].includes(pre);
-  const src = a.kind === 'insider' ? 'SEC Form 4 (insider filing)' : a.kind === 'filing' ? 'SEC EDGAR' : live ? 'Live prices in this browser (Finnhub)' : 'Alfred\'s robots, from exchange prices, volumes and filings';
+  const src = a.kind === 'insider' ? 'SEC Form 4 (insider filing)' : a.kind === 'filing' ? 'SEC EDGAR' : live ? 'Live prices in this browser (Finnhub)' : 'Black Terminal robots, from exchange prices, volumes and filings';
   return {
     ...(fx || {}), ts: a.ts, kind: live ? 'live' : a.kind === 'insider' ? 'insider' : 'alert', importance: { high: 3, med: 2, low: 1 }[a.sev] || 1,
     title: a.title, sub: a.detail || fx?.sub || '', topic: SEVW[a.sev] || '', alertId: a.id,

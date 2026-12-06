@@ -1,4 +1,4 @@
-# What a pro terminal has, and what Alfred has
+# What a pro terminal has, and what Black Terminal has
 
 Compiled 5 Dec 2026 from what Bloomberg, Koyfin, TradingView, FinViz, Fiscal.ai, the Goldman/JPM morning notes and
 the trading-desk "morning meeting" format put in front of a trader. Checked items are built (or built and waiting for

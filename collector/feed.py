@@ -720,7 +720,7 @@ def build(over, alerts, graph):
         r = px.since(a.get("t"), ts)
         items.append({"id": f"al:{a['id']}", "ts": ts, "kind": "insider" if ins else "alert", "importance": {"high": 3, "med": 2, "low": 1}.get(a.get("sev"), 1),
                       "title": a["title"], "sub": a.get("detail") or "", "topic": "Insider trade" if ins else "Robot alert",
-                      "source": {"name": "SEC Form 4 (insider filing)" if ins else "Alfred's robots, from exchange prices and volumes", "url": a.get("url")},
+                      "source": {"name": "SEC Form 4 (insider filing)" if ins else "Black Terminal robots, from exchange prices and volumes", "url": a.get("url")},
                       "trust": {"level": "official" if ins else "measured", "why": "Insiders must report trades to the SEC within 2 business days." if ins else "Calculated from the day's prices and volumes; no opinion involved."},
                       "compare": [c for c in [a.get("compare")] if c], "reaction": {"t": a.get("t"), "label": "Since then", "pct": r} if r is not None and a.get("t") else None,
                       "tickers": [a["t"]] if a.get("t") else [], "linked": links.get(a.get("t"), [])[:4], "alertId": a["id"], "sev": a.get("sev")})

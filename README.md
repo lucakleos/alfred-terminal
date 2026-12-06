@@ -1,12 +1,14 @@
-# Alfred Terminal
+# Black Terminal
 
-Luca's personal market terminal: a dark, Bloomberg-style website for his 40-stock watchlist.
-Everything is free: GitHub (code + data robots), Cloudflare Pages (website), and free data sources.
+Luca's personal market terminal: a black, minimal website for his 40-stock watchlist.
+Everything is free: GitHub (code + data robots), Cloudflare Workers (website), and free data sources.
+
+Live site: https://black-terminal.lucakleos.workers.dev
 
 ## How it works
 
 ```
- free data sources ──► GitHub Actions robots (on a timer) ──► site/data/*.json ──► website (Cloudflare Pages)
+ free data sources ──► GitHub Actions robots (on a timer) ──► site/data/*.json ──► website (Cloudflare Workers)
                                                                      │
  live prices (Finnhub websocket) ──────────────── straight into your browser
                                                                      │
@@ -39,7 +41,7 @@ All times on the site are shown in **New York and Spain** time, with summer/wint
 
 | Secret name | What |
 |---|---|
-| `SEC_USER_AGENT` | `AlfredTerminal your-email@example.com` (SEC asks bots to name a contact) |
+| `SEC_USER_AGENT` | `BlackTerminal your-email@example.com` (SEC asks bots to name a contact) |
 | `FINNHUB_KEY` | finnhub.io free key |
 | `FRED_KEY` | fred.stlouisfed.org free key |
 | `ALPACA_KEY_ID`, `ALPACA_SECRET` | alpaca.markets free paper account (backup prices) |
