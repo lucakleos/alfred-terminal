@@ -437,11 +437,11 @@ export async function insidersPage(el) {
   let tab = sessionStorage.getItem('tt.ins') || 'buys';
   const draw = () => {
     sessionStorage.setItem('tt.ins', tab);
-    const tx = d.txns || [];
+    const tx = (d.txns || []).map((x) => (/^(NONE|N\/?A|-+)$/i.test(x.t || '') ? { ...x, t: '' } : x));
     const buys = tx.filter((x) => x.code === 'P').sort((a, b) => b.value - a.value);
     const sells = tx.filter((x) => x.code === 'S' && !x.plan).sort((a, b) => b.value - a.value);
     const mine = tx.filter((x) => S.byT[x.t]);
-    const byT = (arr) => { const m = {}; for (const x of arr) { const o = m[x.t] || (m[x.t] = { label: x.t, sub: (x.co || '').slice(0, 26), v: 0, href: S.byT[x.t] ? `#/c/${x.t}` : null }); o.v += x.value; } return Object.values(m).sort((a, b) => b.v - a.v).slice(0, 12); };
+    const byT = (arr) => { const m = {}; for (const x of arr) { const k = x.t || x.co || '?'; const o = m[k] || (m[k] = { label: x.t || (x.co || '?').slice(0, 14), sub: (x.co || '').slice(0, 26), v: 0, href: S.byT[x.t] ? `#/c/${x.t}` : null }); o.v += x.value; } return Object.values(m).sort((a, b) => b.v - a.v).slice(0, 12); };
     const days = {}; for (const x of tx) { const k = x.filed; const o = days[k] || (days[k] = { b: 0, s: 0 }); if (x.code === 'P') o.b += x.value; else o.s += x.value; }
     const dk = Object.keys(days).sort().slice(-20);
     const cols = [{ h: 'Filed', f: (x) => day(x.filed) }, { h: 'Stock', f: (x) => (S.byT[x.t] ? tk(x.t) : `<b>${esc(x.t)}</b>`) + ` <span class="dim small">${esc((x.co || '').slice(0, 28))}</span>` },

@@ -66,7 +66,7 @@ def run():
             for x in p["txns"]:
                 if x["code"] not in ("P", "S") or not x["shares"] or not x["price"]:
                     continue
-                txns.append({"t": (iss.get("t") or "").upper().strip(), "co": iss.get("name"), "who": own.get("name"), "cik": own.get("cik"),
+                txns.append({"t": re.sub(r"^(NONE|N/?A|-+)$", "", (iss.get("t") or "").upper().strip()), "co": iss.get("name"), "who": own.get("name"), "cik": own.get("cik"),
                              "role": role, "dir": bool(own.get("director")), "off": bool(own.get("officer")), "code": x["code"],
                              "date": x["date"], "filed": d.isoformat(), "shares": x["shares"], "price": x["price"],
                              "value": round(x["shares"] * x["price"]), "after": x["after"], "plan": p.get("plan10b51", False),

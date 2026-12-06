@@ -24,6 +24,12 @@ TYPE = {"purchase": "Buy", "sale (full)": "Sell", "sale (partial)": "Sell (parti
         "p": "Buy", "s": "Sell", "s (partial)": "Sell (partial)", "e": "Exchange"}
 
 
+
+def _clean_name(n):
+    """Drop honorifics the filings sometimes put inside the name ('John J Mr McGuire' -> 'John J McGuire')."""
+    n = re.sub(r"\b(Mr|Mrs|Ms|Miss|Dr|Hon|Honorable)\b\.?", " ", n or "")
+    return re.sub(r"\s+", " ", n).strip()
+
 def _amount_mid(a):
     nums = [float(x.replace(",", "")) for x in re.findall(r"\$([\d,]+)", a or "")]
     if not nums:
@@ -78,7 +84,7 @@ def senate(done, errors):
             errors["senate_ptr"] = str(e)[:80]
             continue
         done[url] = filed
-        who = f"{first} {last}".strip()
+        who = _clean_name(f"{first} {last}")
         body = html.split("<tbody>", 1)[-1]
         for tr in re.findall(r"<tr>(.*?)</tr>", body, re.S):
             cells = [re.sub(r"<[^>]+>", " ", c) for c in re.findall(r"<td[^>]*>(.*?)</td>", tr, re.S)]
@@ -123,7 +129,7 @@ def house(done, errors):
             filed = _iso(g("FilingDate"))
             if filed < cut.isoformat():
                 continue
-            members.append((filed, g("DocID"), f"{g('First')} {g('Last')}".strip(), g("StateDst")))
+            members.append((filed, g("DocID"), _clean_name(f"{g('First')} {g('Last')}"), g("StateDst")))
         for filed, doc, who, dist in sorted(members, reverse=True):
             url = f"{HOUSE}/ptr-pdfs/{year}/{doc}.pdf"
             if url in done:
@@ -162,6 +168,7 @@ def run():
     cut = (today() - dt.timedelta(days=400)).isoformat()
     seen, keep = set(), []
     for x in sorted(trades, key=lambda x: (x.get("filed") or "", x.get("date") or ""), reverse=True):
+        x["who"] = _clean_name(x["who"])
         k = (x["who"], x["t"], x["asset"], x["date"], x["type"], x["amount"])
         if k in seen or (x.get("filed") or "") < cut:
             continue
