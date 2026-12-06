@@ -225,7 +225,7 @@ function tCal(el) {
   const ev = W.events || [];
   el.innerHTML = card(`World calendar ${help('Central bank decisions and big summits, with the time in New York and Spain. Every date was checked on the organiser\'s own website. US economic data and Fed events are on the main Calendar page.')}`,
     `<div class="evl">${ev.map((e) => `<div class="evc"><div class="evd"><b>${esc(dshort(e.date))}</b>${e.end ? `<span>to ${esc(dshort(e.end))}</span>` : ''}${e.ts ? `<span class="ev-t">${twoClock(e.ts * 1000)}</span>` : e.kind === 'bank' && e.tz === 'Asia/Tokyo' ? '<span class="dim small">time not fixed, usually the night before in NY</span>' : ''}<em>${until(e.date)}</em></div>
-      <div><div class="ev-tags"><span class="kb ${e.kind === 'bank' ? 'k-econ' : e.area === 'tech' ? 'k-news' : 'k-mkt'}">${e.kind === 'bank' ? 'Central bank' : e.area === 'tech' ? 'Tech' : 'Summit'}</span></div><div class="ev-h">${esc(e.title)}</div>${e.plain ? `<div class="ev-s">${esc(e.plain)}</div>` : ''}
+      <div><div class="ev-tags"><span class="kb ${e.kind === 'bank' ? 'k-econ' : e.area === 'tech' || e.area === 'health' ? 'k-news' : 'k-mkt'}">${e.kind === 'bank' ? 'Central bank' : e.area === 'tech' ? 'Tech' : e.area === 'health' ? 'Medical' : 'Summit'}</span></div><div class="ev-h">${esc(e.title)}</div>${e.plain ? `<div class="ev-s">${esc(e.plain)}</div>` : ''}
       <div class="dim small">Source: <a href="${esc(e.source?.url)}" target="_blank" rel="noopener">${esc(e.source?.name)}</a></div></div></div>`).join('')}</div>
     <p class="dim small">US data releases, Fed speeches and earnings are on the <a href="#/calendar">Calendar</a> page.</p>`);
 }

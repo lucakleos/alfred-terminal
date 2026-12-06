@@ -165,7 +165,7 @@ def cluster(items, theme_fn, keep_days=14, max_out=700):
                         "first": it["ts"], "sources": [src], "q": it.get("q")})
     out = []
     for s in stories:
-        srcs = sorted(s["sources"], key=lambda x: {"official": 0, "major": 1, "analysis": 2, "aggregator": 3, "unknown": 4}.get(x["tier"], 5))
+        srcs = sorted(s["sources"], key=lambda x: {"official": 0, "major": 1, "trade": 2, "analysis": 3, "aggregator": 4, "unknown": 5}.get(x["tier"], 5))
         best = srcs[0]
         majors = sum(1 for x in srcs if x["tier"] in ("major", "official"))
         lv = "confirmed" if majors >= 2 else max(s["_lv"], key=lambda l: feed.TRUST_RANK.get(l, 0))

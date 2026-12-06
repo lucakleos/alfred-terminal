@@ -156,6 +156,16 @@ MAJOR_PUB = {"reuters", "bloomberg", "bloomberg.com", "associated press", "ap ne
              "nikkei asia", "semafor", "fox business", "business insider", "the guardian", "los angeles times", "fierce biotech",
              "fiercebiotech", "stat", "stat news", "endpoints news", "the verge", "techcrunch", "defense news", "breaking defense", "spacenews",
              "american banker", "s&p global", "investing.com"}
+# specialist trade press: reporters who cover one industry closely (often first with supply-chain, trial or contract details)
+TRADE_PUB = {"the register", "tom's hardware", "toms hardware", "digitimes", "digitimes asia", "trendforce", "ee times", "eetimes", "the next platform",
+             "datacenterdynamics", "data center dynamics", "servethehome", "ars technica", "wired", "electrek", "utility dive", "power magazine",
+             "world nuclear news", "ans nuclear newswire", "neimagazine", "nuclear engineering international", "oilprice.com", "rigzone", "argus media",
+             "s&p global commodity insights", "platts", "biopharma dive", "fierce pharma", "fiercepharma", "biospace", "medpage today", "pharmaceutical technology",
+             "evaluate vantage", "biocentury", "pink sheet", "aviation week", "payload", "spacepolicyonline", "via satellite", "c4isrnet", "defense one",
+             "military.com", "risk.net", "insurance journal", "banking dive", "payments dive", "retail dive", "supermarket news", "food dive",
+             "restaurant business", "nation's restaurant news", "mining.com", "kitco", "kitco news", "freightwaves", "railway age", "trains", "coindesk",
+             "the block", "healthcare dive", "fierce healthcare", "modern healthcare", "light reading", "fierce network", "semiconductor engineering",
+             "electronics weekly", "the robot report", "insideevs", "inside evs", "automotive news"}
 ANALYSIS_PUB = {"the motley fool", "motley fool", "seeking alpha", "seekingalpha", "zacks", "zacks investment research", "benzinga", "investorplace",
                 "24/7 wall st.", "24/7 wall st", "tipranks", "simply wall st", "simply wall st.", "chartmill", "fintel", "gurufocus", "insider monkey",
                 "marketbeat", "nasdaq", "thestreet", "forbes", "kiplinger", "investor's business daily", "investopedia", "barchart", "rttnews",
@@ -196,7 +206,7 @@ def trust(pub, title, via=None):
     p = _norm_pub(pub)
     if LAWFIRM.search(title or ""):
         return "unverified", "Advert from a law firm looking for clients for a lawsuit. It means a lawsuit exists or is being prepared, not that the claims are proven.", "aggregator"
-    tier = ("official" if p in OFFICIAL_PUB else "major" if p in MAJOR_PUB else "analysis" if p in ANALYSIS_PUB
+    tier = ("official" if p in OFFICIAL_PUB else "major" if p in MAJOR_PUB else "trade" if p in TRADE_PUB else "analysis" if p in ANALYSIS_PUB
             else "aggregator" if p in AGGREGATOR_PUB else "unknown")
     if RUMOR.search(title or ""):
         return "unconfirmed", "Relies on unnamed sources or describes plans that are not decided yet. Not confirmed by the company.", tier
@@ -206,6 +216,8 @@ def trust(pub, title, via=None):
         return "opinion", "Opinion or analysis piece. It gives a view, not new facts.", tier
     if tier == "major":
         return "reliable", f"{pub} is a major newsroom with editors and fact-checking.", tier
+    if tier == "trade":
+        return "reliable", f"{pub} is specialist trade press: reporters who cover only this industry. Strong on details, smaller than a major newsroom.", tier
     if tier == "analysis":
         return "opinion", f"{pub} mainly publishes analysis and commentary for investors.", tier
     if p == "yahoo":
@@ -738,7 +750,7 @@ def build(over, alerts, graph):
             d_ny = e["date"]
         bank = e.get("kind") == "bank"
         cal.append({"id": f"world:{e['id']}", "date": d_ny, "end": e.get("end"), "nyTime": ny_time, "ts": ts or _ts(e["date"], "09:30"),
-                    "kind": "tech" if e.get("area") == "tech" else "world", "tickers": [t for t in e.get("tickers", []) if t in TICKERS],
+                    "kind": "tech" if e.get("area") in ("tech", "health") else "world", "tickers": [t for t in e.get("tickers", []) if t in TICKERS],
                     "title": e["title"], "plain": e.get("plain") or (f"The {e['bank']} sets interest rates for {({'ECB': 'the euro area', 'BoE': 'the UK', 'BoJ': 'Japan'}).get(e['bank'], 'its economy')}. A surprise moves currencies first and can move US stocks too" + (" (a Japanese rate rise can make investors sell US stocks they bought with cheap borrowed yen)." if e['bank'] == 'BoJ' else ".") if bank else ""),
                     "impact": "high" if bank and e.get("bank") in ("ECB", "BoJ") else "med", "certainty": "scheduled",
                     "certaintyWhy": "Date published by the organiser." + ("" if ny_time or not bank else " The exact time is not fixed in advance."),
@@ -1074,7 +1086,7 @@ BUSINESS = re.compile(r"\b(stocks?|shares?|earnings|revenue|profits?|investors?|
 def _businessy(title, pub):
     """Google News search also returns sport, lifestyle and marketing pieces that merely name a company."""
     tier = trust(pub, title)[2]
-    return tier in ("official", "major", "analysis") or bool(BUSINESS.search(title or ""))
+    return tier in ("official", "major", "trade", "analysis") or bool(BUSINESS.search(title or ""))
 
 
 def _amt(s):

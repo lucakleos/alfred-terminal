@@ -56,7 +56,7 @@ const TRUST = {
   official: ['✓ Official', 't-off'], confirmed: ['✓✓ Confirmed', 't-conf'], reliable: ['✓ Reliable newsroom', 't-rel'], measured: ['= Measured', 't-off'],
   unconfirmed: ['? Unconfirmed', 't-unc'], unverified: ['· Not verified', 't-unv'], opinion: ['” Opinion', 't-op'],
 };
-const TIER = { official: 'official source', major: 'major newsroom', analysis: 'analysis / opinion site', aggregator: 'republishes other sites', unknown: 'unknown or small publisher' };
+const TIER = { official: 'official source', major: 'major newsroom', trade: 'specialist trade press', analysis: 'analysis / opinion site', aggregator: 'republishes other sites', unknown: 'unknown or small publisher' };
 const REL = { supplier: 'supply chain', customer: 'supply chain', peer: 'peer', partner: 'partner', competitor: 'competitor', investor: 'investor link', regulator: 'regulator' };
 const CERT = {
   scheduled: ['✓ Scheduled', 'c-sch', 'The date and time are officially fixed.'],
@@ -188,7 +188,7 @@ function trustLegend() {
 
 // ---------------------------------------------------------------- WHAT'S COMING
 const C_RANGE = [['today', 'Today', 0], ['week', '7 days', 7], ['2w', '14 days', 14], ['all', '45 days', 45]];
-const C_KIND = [['all', 'All'], ['econ', 'Economic data'], ['fed', 'Fed'], ['world', 'World & central banks'], ['tech', 'Tech events'], ['earnings', 'Earnings'], ['dividend', 'Dividends'], ['market', 'Market days'], ['maybe', 'Expected & possible']];
+const C_KIND = [['all', 'All'], ['econ', 'Economic data'], ['fed', 'Fed'], ['world', 'World & central banks'], ['tech', 'Tech & medical events'], ['earnings', 'Earnings'], ['dividend', 'Dividends'], ['market', 'Market days'], ['maybe', 'Expected & possible']];
 let cq = { range: '2w', kind: 'all', high: false, q: '' };
 
 function bar(v, max, cls2 = '') { return `<span class="hbar ${cls2}"><span style="width:${Math.max(2, Math.min(100, (v / max) * 100))}%"></span></span>`; }

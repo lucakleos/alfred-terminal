@@ -321,6 +321,8 @@ const G = [
   [['Busy close', 'Market events'], 'Days with a known crowd at a certain time: index rebalances and options expiry (heavy trading at the 16:00 New York close) or high-impact economic data and Fed decisions.'],
   [['New filings'], 'The company\'s own SEC filings in the last 5 days (8-K news, quarterly reports, late-filing notices), straight from the source before newsrooms rewrite them.'],
   [['Volume spike odds'], 'The model\'s chance that the next session trades more than 1.5 times its 20-day average volume, next to how often that usually happens for this stock.'],
+  [['Specialist trade press'], 'Publications that cover one industry in depth (for example Tom\'s Hardware for chips, BioPharma Dive for drugs, Utility Dive for power). Shown as reliable: they have their own reporters and often report supply-chain, trial or contract details before the big newsrooms.'],
+  [['Medical meetings', 'Medical'], 'Big doctors\' conferences (ASH, ASCO, AACR) where drug makers present trial results. Biotech stocks can jump or crash on data released there.'],
   [['Chance'], 'How often this happened in similar situations in the past. It is a measured frequency, not a promise.'],
   [['Previous', 'Previous reading'], 'The last published number for the same data, so you can see if things are getting better or worse.'],
   [['Last time'], 'What the result was the last time this same release came out, what was expected then, and how the S&P 500 moved that day.'],
