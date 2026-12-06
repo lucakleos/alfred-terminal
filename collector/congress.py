@@ -28,7 +28,8 @@ TYPE = {"purchase": "Buy", "sale (full)": "Sell", "sale (partial)": "Sell (parti
 def _clean_name(n):
     """Drop honorifics the filings sometimes put inside the name ('John J Mr McGuire' -> 'John J McGuire')."""
     n = re.sub(r"\b(Mr|Mrs|Ms|Miss|Dr|Hon|Honorable)\b\.?", " ", n or "")
-    return re.sub(r"\s+", " ", n).strip()
+    n = re.sub(r"\s+", " ", n).strip()
+    return re.sub(r"^(\w+) \1\b", r"\1", n)  # 'Scott Scott Franklin' (first name repeated in the filing) -> 'Scott Franklin'
 
 def _amount_mid(a):
     nums = [float(x.replace(",", "")) for x in re.findall(r"\$([\d,]+)", a or "")]
@@ -92,11 +93,13 @@ def senate(done, errors):
             if len(cells) < 8:
                 continue
             _, tdate, owner, ticker, asset, atype, ttype, amount = cells[:8]
+            comment = cells[8] if len(cells) > 8 else ""
             ticker = ticker if re.fullmatch(r"[A-Z.]{1,6}", ticker or "") else ""
             mm, dd, yy = (tdate.split("/") + ["", "", ""])[:3]
             out.append({"chamber": "Senate", "who": who, "party": "", "state": "", "t": ticker.replace(".", "."), "asset": asset[:90],
                         "type": TYPE.get(ttype.lower(), ttype), "date": f"{yy}-{mm}-{dd}" if yy else tdate,
-                        "filed": _iso(filed), "amount": amount, "mid": _amount_mid(amount), "owner": owner, "url": url})
+                        "filed": _iso(filed), "amount": amount, "mid": _amount_mid(amount), "owner": owner, "url": url,
+                        "kind": atype, "comment": comment[:160], "managed": bool(MANAGED.search(comment))})
     return out
 
 
@@ -105,6 +108,36 @@ def _iso(mdy):
         return dt.datetime.strptime(mdy.strip()[:10], "%m/%d/%Y").date().isoformat()
     except Exception:
         return mdy
+
+
+MANAGED = re.compile(r"managed|discretion|advis[oe]r|portfolio manager|third[- ]party|blind trust", re.I)
+OWNER = {"SP": "Spouse", "JT": "Joint", "DC": "Child", "": "Self"}
+KIND = {"ST": "Stock", "OP": "Stock option", "EF": "Fund", "OT": "Other", "GS": "Government bond", "CS": "Corporate bond", "AB": "Asset-backed",
+        "PS": "Stock (private)", "MF": "Fund", "CT": "Crypto"}
+
+
+def _house_rows(text, who, dist, filed, url):
+    """One House report's text -> trades. The words after each row (up to the next row) hold its description."""
+    out = []
+    ms = list(HOUSE_RX.finditer(text))
+    for i, m in enumerate(ms):
+        tail = text[m.end(): m.end() + 400]
+        nxt = ms[i + 1] if i + 1 < len(ms) else None
+        if nxt:  # stop at the next row's ticker
+            tail = tail[: max(0, nxt.start("t") - m.end())]
+        desc = re.search(r"\bD(?:escription)?\s*:\s*(.{0,160}?)(?=\.\s|\s(?:SP|JT|DC)\s|\s(?:F S|S O|C)\s*:|$)", tail)
+        asset = re.split(r"(?:\.\s|:\s)", m["asset"].strip())[-1]
+        if re.search(r":\s*$", text[max(0, m.start() - 4): m.start()]):
+            asset = re.sub(r"^(New|Amended)\s+", "", asset)
+        oc = re.match(r"^(SP|JT|DC)\s+", asset)
+        if oc:
+            asset = asset[oc.end():]
+        out.append({"chamber": "House", "who": who, "party": "", "state": dist[:2], "t": m["t"], "asset": asset.strip()[-90:],
+                    "type": TYPE.get(m["type"].lower(), m["type"]), "date": _iso(m["date"]), "filed": filed,
+                    "amount": m["amount"], "mid": _amount_mid(m["amount"]), "owner": OWNER[oc.group(1) if oc else ""], "url": url,
+                    "kind": KIND.get(m["kind"], m["kind"]), "comment": (desc.group(1).strip() if desc else "")[:160],
+                    "managed": bool(MANAGED.search(desc.group(1) if desc else tail[:200]))})
+    return out
 
 
 HOUSE_RX = re.compile(r"(?P<asset>[A-Za-z0-9&.,'\- ]{2,90}?)\s*\((?P<t>[A-Z]{1,5}(?:\.[A-Z])?)\)\s*\[(?P<kind>[A-Z]{2})\]\s*"
@@ -146,11 +179,35 @@ def house(done, errors):
                 errors["house_pdf"] = str(e)[:80]
                 continue
             text = re.sub(r"\s+", " ", text.replace("\x00", " "))
-            for m in HOUSE_RX.finditer(text):
-                out.append({"chamber": "House", "who": who, "party": "", "state": dist[:2], "t": m["t"], "asset": m["asset"].strip()[-90:],
-                            "type": TYPE.get(m["type"].lower(), m["type"]), "date": _iso(m["date"]), "filed": filed,
-                            "amount": m["amount"], "mid": _amount_mid(m["amount"]), "owner": "", "url": url})
+            out += _house_rows(text, who, dist, filed, url)
     return out
+
+
+def house_redo(redo, trades, errors, limit=150):
+    """Read older House reports again with the better parser (owner, asset type, managed account). A few per run."""
+    from pypdf import PdfReader
+    s = _sess()
+    by_url = {}
+    for x in trades:
+        if x["chamber"] == "House":
+            by_url.setdefault(x["url"], x)
+    done_urls, fresh = [], []
+    for url in redo[:limit]:
+        done_urls.append(url)
+        x = by_url.get(url)
+        if not x:
+            continue
+        time.sleep(0.6)
+        try:
+            pdf = PdfReader(io.BytesIO(s.get(url, timeout=60).content))
+            text = re.sub(r"\s+", " ", " ".join((p.extract_text() or "") for p in pdf.pages).replace("\x00", " "))
+        except Exception as e:
+            errors["house_redo"] = str(e)[:80]
+            continue
+        rows = _house_rows(text, x["who"], x["state"] or "", x["filed"], url)
+        if rows:
+            fresh.append((url, rows))
+    return done_urls, fresh
 
 
 def run():
@@ -158,6 +215,22 @@ def run():
     done = st.get("done", {})
     trades = st.get("trades", [])
     errors = {}
+    # version 2: owner, asset type and managed-account flags; older House reports are read again a few at a time
+    if st.get("v", 1) < 2:
+        st["redo"] = sorted({x["url"] for x in trades if x["chamber"] == "House"}, reverse=True)
+        for x in trades:
+            if x["chamber"] == "Senate" and "managed" not in x:
+                x["managed"] = False
+    redo = st.get("redo", [])
+    if redo:
+        try:
+            gone, fresh = house_redo(redo, trades, errors)
+            urls = {u for u, _ in fresh}
+            trades = [x for x in trades if x["url"] not in urls] + [r for _, rows in fresh for r in rows]
+            redo = [u for u in redo if u not in set(gone)]
+            print(f"  house: re-read {len(gone)} older reports, {len(redo)} left", flush=True)
+        except Exception as e:
+            errors["house_redo"] = str(e)[:120]
     for name, fn in (("senate", senate), ("house", house)):
         try:
             new = fn(done, errors)
@@ -174,6 +247,6 @@ def run():
             continue
         seen.add(k)
         keep.append(x)
-    cache_put("congress", {"generated": iso(), "done": {k: v for k, v in done.items() if v >= cut}, "trades": keep,
+    cache_put("congress", {"generated": iso(), "v": 2, "redo": redo, "done": {k: v for k, v in done.items() if v >= cut}, "trades": keep,
                            "notes": "Official STOCK Act disclosures (Senate eFD + House Clerk). Filed up to 45 days after the trade; amounts are ranges."})
     return errors

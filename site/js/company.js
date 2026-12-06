@@ -1,4 +1,6 @@
 // Company deep-dive tabs: overview (chart + profile + key stats), textbook financial statements, volume, insiders, Congress.
+import { partyChip, radarFor, sigCard } from './radar.js';
+import { signed } from './aitech.js';
 import { both, day } from './time.js';
 import { S, allAlerts, bars, lazy, volPace } from './store.js';
 import { big, esc, help, niceName, num, pct, person, rvolCell, table, tk } from './ui.js';
@@ -379,11 +381,11 @@ export async function cInsiders(body, c) {
 
 // ---------------------------------------------------------------- Congress (shared)
 const cgCols = (withT = true) => [{ h: 'Traded', f: (x) => day(x.date) }, { h: 'Reported', f: (x) => `<span class="dim">${day(x.filed)}</span>` },
-  { h: 'Member', f: (x) => `<a href="#/congress/${encodeURIComponent(x.who)}">${esc(x.who)}</a> <span class="dim small">${esc(x.chamber)}${x.state ? ' · ' + esc(x.state) : ''}</span>` },
+  { h: 'Member', f: (x) => `<a href="#/congress/${encodeURIComponent(x.who)}">${esc(x.who)}</a> ${partyChip(x.party, x.state)} <span class="dim small">${esc(x.chamber)}</span>` },
   ...(withT ? [{ h: 'Stock', f: (x) => (x.t ? (S.byT[x.t] ? tk(x.t) : `<b>${esc(x.t)}</b>`) : '<span class="dim">–</span>') }] : []),
   { h: 'Asset', f: (x) => `<span class="small dim">${esc((x.asset || '').slice(0, 50))}</span>` },
-  { h: 'Type', f: (x) => `<span class="${/Buy/.test(x.type) ? 'up' : /Sell/.test(x.type) ? 'dn' : ''}">${esc(x.type)}</span>` },
-  { h: 'Amount', r: 1, f: (x) => esc(x.amount || '') }, { h: 'Owner', f: (x) => `<span class="small dim">${esc(x.owner || '')}</span>` },
+  { h: 'Type', f: (x) => `<span class="${/Buy/.test(x.type) ? 'up' : /Sell/.test(x.type) ? 'dn' : ''}">${esc(x.type)}</span>${/option/i.test(x.kind || '') ? ' <span class="pill">options</span>' : ''}` },
+  { h: 'Amount', r: 1, f: (x) => esc(x.amount || '') }, { h: 'Owner', f: (x) => `<span class="small dim">${esc(x.owner || '')}</span>${x.managed ? ' <span class="pill" title="A professional manages this account; the politician usually does not choose the trades">managed</span>' : ''}` },
   { h: '', f: (x) => `<a href="${esc(x.url)}" target="_blank" rel="noopener">filing ↗</a>` }];
 
 export async function cPolitics(body, c, f, oldPolitics) {
@@ -396,14 +398,28 @@ export async function cPolitics(body, c, f, oldPolitics) {
     ${card(`Members of Congress trading ${esc(c.t)} ${help('From official STOCK Act reports (House Clerk and Senate eFD). They must report within 45 days, so this lags. Amounts are ranges; ~ values use the middle of the range.')}`,
       cg.length ? table(cgCols(false), cg) : '<div class="dim">No reported trades in this stock yet.</div>')}
     <p class="small"><a href="#/congress">All Congress trades →</a></p><div id="oldpol"></div>`;
+  const rd = await radarFor(c.t);
+  if (rd) body.insertAdjacentHTML('afterbegin', rd);
   await oldPolitics(body.querySelector('#oldpol'), c);
 }
 
 export async function congressPage(el, who) {
   let d;
   try { d = await lazy('congress', 'congress.json'); } catch { el.innerHTML = '<h2>Congress trades</h2><div class="card"><p class="dim">Appears after the next daily data run.</p></div>'; return; }
+  let memberBox = '';
+  if (who) {
+    try {
+      const R = await lazy('signals', 'signals.json');
+      const m = (R.members || {})[who], tr = (R.tracks || []).find((r) => r.who === who);
+      const cases = (R.signals || []).filter((s) => s.who === who && s.level !== 'low').slice(0, 5);
+      memberBox = `${m ? card(`${partyChip(m.party, m.state)} ${esc(m.full)} · ${esc(m.chamber)}`, `<div class="small dim" style="margin-bottom:6px">Committees ${help('Committees decide laws and hold hearings for certain industries. Members can hear about problems or decisions before the public.')}</div>
+          <div class="cchips">${m.committees.filter((c) => !c.sub).map((c) => `<span class="cchip">${esc(c.name.replace(/^(House |Senate |Joint )?((Permanent|Select|Special) )*(Committee|Subcommittee) (on|to) (the )?/, ''))}${c.title ? ` <b>${esc(c.title)}</b>` : ''}${c.oversees?.length ? ` <span class="dim">· oversees ${esc(c.oversees.join(', '))}</span>` : ''}</span>`).join('') || '<span class="dim">None listed</span>'}</div>
+          ${tr && tr.n20 ? `<p class="small" style="margin-top:10px">Track record: ${tr.n20} buys measured. One month later they were ${signed(tr.avg20)} vs the S&amp;P 500 on average (${tr.hit20}% beat it); three months later ${signed(tr.avg60)}.</p>` : ''}`) : ''}
+        ${cases.length ? card('Radar cases for this member', `<div class="sigs">${cases.map((x) => sigCard(x, true)).join('')}</div>`) : ''}`;
+    } catch { /* radar not built yet */ }
+  }
   const st = JSON.parse(sessionStorage.getItem('tt.cg') || '{}');
-  st.scope ??= 'all'; st.type ??= 'all'; st.ch ??= 'all'; st.q ??= '';
+  st.scope ??= 'all'; st.type ??= 'all'; st.ch ??= 'all'; st.q ??= ''; st.kind ??= 'stocks';
   const draw = () => {
     sessionStorage.setItem('tt.cg', JSON.stringify(st));
     let list = d.trades;
@@ -411,6 +427,8 @@ export async function congressPage(el, who) {
     if (st.scope === 'mine') list = list.filter((x) => S.byT[x.t]);
     if (st.type !== 'all') list = list.filter((x) => (st.type === 'buy' ? /Buy/.test(x.type) : /Sell/.test(x.type)));
     if (st.ch !== 'all') list = list.filter((x) => x.chamber === st.ch);
+    if (st.kind === 'stocks') list = list.filter((x) => x.t && !/bond|government|municipal|asset-backed|corporate bond/i.test(x.kind || ''));
+    if (st.kind === 'own') list = list.filter((x) => x.t && !x.managed);
     if (st.q) { const q = st.q.toUpperCase(); list = list.filter((x) => (x.t || '').toUpperCase() === q || (x.who || '').toUpperCase().includes(q) || (x.asset || '').toUpperCase().includes(q)); }
     const cut = new Date(Date.now() - 90 * 86400000).toISOString().slice(0, 10);
     const recent = d.trades.filter((x) => (x.filed || '') >= cut && x.t);
@@ -420,13 +438,14 @@ export async function congressPage(el, who) {
     const members = agg(recent, 'who', () => true).slice(0, 12).map((x) => ({ ...x, sub: `${x.n} trades`, href: `#/congress/${encodeURIComponent(x.label)}` }));
     const wk = {}; for (const x of d.trades) { const k = (x.filed || '').slice(0, 7); if (!k) continue; const o = wk[k] || (wk[k] = { b: 0, s: 0 }); if (/Buy/.test(x.type)) o.b += x.mid || 0; else if (/Sell/.test(x.type)) o.s += x.mid || 0; }
     const mk = Object.keys(wk).sort().slice(-12);
-    el.innerHTML = `<h2>${who ? esc(who) : 'Congress trades'}</h2><p class="lede">${who ? `Every reported trade by ${esc(who)}. <a href="#/congress">← all members</a>` : 'Stock trades that US senators and representatives must report under the STOCK Act (within 45 days). Your 40 stocks are highlighted. Amounts are ranges; totals use the middle of each range.'}</p>
-      ${who ? '' : `<div class="cgrid">${card('Most bought (90 days, est. $)', hbars(topBuy, { color: UP }))}${card('Most sold (90 days, est. $)', hbars(topSell, { color: DN }))}${card('Most active members (90 days)', hbars(members))}
+    el.innerHTML = `<h2>${who ? esc(who) : 'Congress trades'}</h2><p class="lede">${who ? `Every reported trade by ${esc(who)}. <a href="#/congress">← all members</a>` : 'Stock trades that US senators and representatives must report under the STOCK Act (within 45 days). Your 40 stocks are highlighted. Amounts are ranges; totals use the middle of each range. <a href="#/radar">The Smart-money radar</a> scores these trades against FDA dates, contracts, committees and track records.'}</p>
+      ${who ? memberBox : `<div class="cgrid">${card('Most bought (90 days, est. $)', hbars(topBuy, { color: UP }))}${card('Most sold (90 days, est. $)', hbars(topSell, { color: DN }))}${card('Most active members (90 days)', hbars(members))}
         ${card('Reported buying vs selling by month (est. $)', groupBars(mk.map((m) => m.slice(2).replace('-', '/')), [{ name: 'Buys', color: UP, values: mk.map((m) => wk[m].b) }, { name: 'Sells', color: DN, values: mk.map((m) => wk[m].s) }]))}</div>`}
       <div class="filters"><input type="text" id="cgq" placeholder="Ticker or member" value="${esc(st.q)}">
         <div class="seg2" data-k="scope"><button data-v="all">All stocks</button><button data-v="mine">My 40</button></div>
         <div class="seg2" data-k="type"><button data-v="all">Buys & sells</button><button data-v="buy">Buys</button><button data-v="sell">Sells</button></div>
         <div class="seg2" data-k="ch"><button data-v="all">Both chambers</button><button data-v="Senate">Senate</button><button data-v="House">House</button></div>
+        <div class="seg2" data-k="kind"><button data-v="stocks">Stocks only</button><button data-v="own">Not managed accounts</button><button data-v="all">Everything (bonds, funds…)</button></div>
         <span class="dim small">${list.length} trades</span></div>
       ${card('', `<div class="scrollx">${table(cgCols(true), list.slice(0, 400))}</div>`)}
       <p class="dim small">${esc(d.notes || '')}</p>`;
@@ -440,11 +459,15 @@ export async function congressPage(el, who) {
 export async function insidersPage(el) {
   let d;
   try { d = await lazy('insmkt', 'insiders_market.json'); } catch { el.innerHTML = '<h2>Insider trades</h2><div class="card"><p class="dim">Appears after the next daily data run.</p></div>'; return; }
-  let tab = sessionStorage.getItem('tt.ins') || 'buys', per = +(sessionStorage.getItem('tt.insper') || 30);
+  let tab = sessionStorage.getItem('tt.ins') || 'buys', per = +(sessionStorage.getItem('tt.insper') || 30), funds = sessionStorage.getItem('tt.insf') === '1';
+  let R = null; try { R = await lazy('signals', 'signals.json'); } catch { /* radar not built yet */ }
+  const rscore = {}; for (const s of R?.signals || []) if (s.src === 'insider') { const k = `${s.cik}|${s.t}|${s.side}`; if (!rscore[k] || rscore[k].score < s.score) rscore[k] = s; }
   const draw = () => {
-    sessionStorage.setItem('tt.ins', tab); sessionStorage.setItem('tt.insper', per);
+    sessionStorage.setItem('tt.ins', tab); sessionStorage.setItem('tt.insper', per); sessionStorage.setItem('tt.insf', funds ? '1' : '0');
     const cutP = new Date(Date.now() - per * 864e5).toISOString().slice(0, 10);
-    const tx = (d.txns || []).filter((x) => (x.filed || '') >= cutP).map((x) => (/^(NONE|N\/?A|-+)$/i.test(x.t || '') ? { ...x, t: '' } : x));
+    const all = (d.txns || []).filter((x) => (x.filed || '') >= cutP).map((x) => (/^(NONE|N\/?A|-+)$/i.test(x.t || '') ? { ...x, t: '' } : x));
+    const hidden = all.filter((x) => x.flag || !x.t).length;
+    const tx = funds ? all : all.filter((x) => !x.flag && x.t);
     const buys = tx.filter((x) => x.code === 'P').sort((a, b) => b.value - a.value);
     const sells = tx.filter((x) => x.code === 'S' && !x.plan).sort((a, b) => b.value - a.value);
     const mine = tx.filter((x) => S.byT[x.t]);
@@ -455,11 +478,12 @@ export async function insidersPage(el) {
       { h: 'Insider', f: (x) => `${esc(x.who || '')} <span class="dim small">${esc(x.role || '')}</span>` },
       { h: 'Type', f: (x) => `<span class="${x.code === 'P' ? 'up' : 'dn'}">${x.code === 'P' ? 'Buy' : 'Sell'}</span>${x.plan ? ' <span class="pill">planned</span>' : ''}` },
       { h: 'Shares', r: 1, f: (x) => num(x.shares, 0) }, { h: 'Price', r: 1, f: (x) => num(x.price) }, { h: 'Value', r: 1, f: (x) => `<b>${big(x.value, '$')}</b>` },
-      { h: 'Stake change', r: 1, f: (x) => x.after ? pct((x.code === 'P' ? 1 : -1) * x.shares / Math.max(1, x.after - (x.code === 'P' ? x.shares : -x.shares)) * 100, 0) : '' },
-      { h: '', f: (x) => `<a href="${esc(x.url)}" target="_blank" rel="noopener">SEC ↗</a>` }];
+      { h: 'Stake change', r: 1, f: (x) => { if (!x.after) return ''; const before = x.after - (x.code === 'P' ? x.shares : -x.shares); if (before <= 0) return '<span class="pill">new stake</span>'; const c = (x.code === 'P' ? 1 : -1) * x.shares / before * 100; return Math.abs(c) > 1000 ? `<span class="${c > 0 ? 'up' : 'dn'}">×${num(x.after / before, 0)}</span>` : pct(c, 0); } },
+      { h: 'Radar', r: 1, f: (x) => { const s = rscore[`${x.cik}|${x.t}|${x.code === 'P' ? 'buy' : 'sell'}`]; return s ? `<a class="rsc ${s.level}" href="#/radar/radar/${encodeURIComponent(x.t)}" title="Smart-money radar score">${s.score}</a>` : ''; } },
+      { h: '', f: (x) => `${x.flag === 'price' ? '<span class="pill" title="The price in the filing is far from the market price that day: probably a typo or a special deal">price?</span> ' : ''}<a href="${esc(x.url)}" target="_blank" rel="noopener">SEC ↗</a>` }];
     const lists = { buys: ['Biggest open-market buys', buys], clusters: null, sells: ['Biggest unplanned sales', sells], mine: ['Your 40 stocks', mine], all: ['Everything', tx] };
-    el.innerHTML = `<h2>Insider trades</h2><p class="lede">Every open-market buy and sale that company insiders filed with the SEC, across all US-listed companies (kept 4 months). Buys matter most: insiders buy for one reason.</p>
-      <div class="filters"><div class="seg2">${[[7, '7 days'], [30, '30 days'], [120, '4 months']].map(([k, l]) => `<button data-per="${k}" class="${per === k ? 'on' : ''}">${l}</button>`).join('')}</div><span class="dim">${tx.length.toLocaleString()} trades</span></div>
+    el.innerHTML = `<h2>Insider trades</h2><p class="lede">Every open-market buy and sale that company insiders filed with the SEC, across all US-listed companies (kept 4 months). Buys matter most: insiders buy for one reason. Funds and trusts are hidden by default. The <a href="#/radar">Smart-money radar</a> scores each trade.</p>
+      <div class="filters"><div class="seg2">${[[7, '7 days'], [30, '30 days'], [120, '4 months']].map(([k, l]) => `<button data-per="${k}" class="${per === k ? 'on' : ''}">${l}</button>`).join('')}</div><label class="tg2"><input type="checkbox" id="insf" ${funds ? 'checked' : ''}> Show funds, trusts and odd prices (${hidden})</label><span class="dim">${tx.length.toLocaleString()} trades</span></div>
       <div class="kpis"><div class="kpi"><span class="l">Insider buys</span><span class="v up">${buys.length}</span></div><div class="kpi"><span class="l">$ bought</span><span class="v up">${big(buys.reduce((s, x) => s + x.value, 0), '$')}</span></div>
         <div class="kpi"><span class="l">Insider sales</span><span class="v dn">${tx.filter((x) => x.code === 'S').length}</span></div><div class="kpi"><span class="l">$ sold</span><span class="v dn">${big(tx.filter((x) => x.code === 'S').reduce((s, x) => s + x.value, 0), '$')}</span></div>
         <div class="kpi"><span class="l">Cluster buys ${help('3 or more different insiders buying the same stock: one of the strongest insider signals')}</span><span class="v">${(d.clusters || []).length}</span></div></div>
@@ -471,6 +495,7 @@ export async function insidersPage(el) {
       <p class="dim small">Source: SEC Form 4 filings (daily index). Updated ${esc(d.generated || '')}. "Planned" = 10b5-1 plan, scheduled in advance.</p>`;
     el.querySelector('.tabs').onclick = (e) => { const a = e.target.closest('a[data-k]'); if (a) { tab = a.dataset.k; draw(); } };
     el.querySelectorAll('[data-per]').forEach((b) => (b.onclick = () => { per = +b.dataset.per; draw(); }));
+    el.querySelector('#insf').onchange = (e) => { funds = e.target.checked; draw(); };
   };
   draw();
 }

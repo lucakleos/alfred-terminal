@@ -48,6 +48,12 @@ def main(mode):
         import intl
         step("aitech", lambda: aitech.run("daily"))
         step("intl", lambda: intl.run("daily"))
+    elif mode == "radar":
+        # Smart-money radar only: Congress trades, then the radar robot
+        import congress
+        import signals
+        step("congress", congress.run)
+        step("signals", lambda: signals.run("daily"))
     else:
         import macro
         import news
@@ -76,6 +82,9 @@ def main(mode):
         import intl
         step("aitech", lambda: aitech.run(mode))
         step("intl", lambda: intl.run(mode))
+        # Smart-money radar: full refresh once a day, re-scoring only during the session
+        import signals
+        step("signals", lambda: signals.run(mode))
         if mode == "weekly":
             step("politics", politics.run)
 

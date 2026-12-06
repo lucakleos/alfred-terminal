@@ -11,12 +11,14 @@ import { glossaryPage } from './learn.js';
 import { alertsPage, comingPage, happenedPage } from './timeline.js';
 import { aiPage } from './aitech.js';
 import { worldPage } from './world.js';
+import { radarPage } from './radar.js';
 
 const $ = (s) => document.querySelector(s);
 
 
 // ---------------------------------------------------------------- side navigation
 const ICON = {
+  radar: '<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><path d="M12 12l6-6"/><circle cx="12" cy="12" r="1"/>',
   vol: '<path d="M5 20V12M10 20V6M15 20v-9M20 20V9"/>',
   ins: '<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.8-3.6 3.4-5.5 6.5-5.5s5.7 1.9 6.5 5.5M17 7v6M14 10h6"/>',
   cap: '<path d="M3 21h18M5 21V11M9.5 21V11M14.5 21V11M19 21V11M2 11h20L12 4z"/>',
@@ -38,7 +40,7 @@ const ICON = {
 };
 const NAV = [['Trading', [['#/', 'Today', 'today'], ['#/watchlist', 'Watchlist', 'list'], ['#/heat', 'Heatmap', 'heat'], ['#/volume', 'Volume', 'vol'], ['#/news', 'News & events', 'news'], ['#/calendar', 'Calendar', 'cal'], ['#/alerts', 'Alerts', 'bell'], ['#/report', 'Reports', 'doc'], ['#/journal', 'My trades', 'journal']]],
   ['Macro', [['#/ai', 'AI & Tech', 'ai'], ['#/world', 'World', 'world'], ['#/markets', 'Markets', 'markets'], ['#/economy', 'Economy', 'globe'], ['#/sectors', 'Sectors', 'sectors'], ['#/screener', 'Screener', 'screen']]],
-  ['Research', [['#/insiders', 'Insider trades', 'ins'], ['#/congress', 'Congress trades', 'cap'], ['#/net', 'Connections', 'net'], ['#/people', 'People', 'people'], ['#/corr', 'Correlations', 'corr'], ['#/checks', 'Checks', 'check']]],
+  ['Research', [['#/radar', 'Smart-money radar', 'radar'], ['#/insiders', 'Insider trades', 'ins'], ['#/congress', 'Congress trades', 'cap'], ['#/net', 'Connections', 'net'], ['#/people', 'People', 'people'], ['#/corr', 'Correlations', 'corr'], ['#/checks', 'Checks', 'check']]],
   ['', [['#/tools', 'Tools', 'tools'], ['#/glossary', 'Glossary', 'learn'], ['#/settings', 'Settings', 'gear'], ['#/help', 'Help', 'help']]]];
 function renderNav() {
   const cur = location.hash || '#/';
@@ -52,7 +54,7 @@ const GLOBAL = { HOME: '#/', H: '#/', CORR: '#/corr', NET: '#/net', MAP: '#/net'
   ALRT: '#/alerts', ALERTS: '#/alerts', CHK: '#/checks', CHECKS: '#/checks', RPT: '#/report', REPORT: '#/report',
   SET: '#/settings', SETTINGS: '#/settings', HELP: '#/help', OPP: '#/', HEAT: '#/heat', PPL: '#/people',
   MKT: '#/markets', MARKETS: '#/markets', WEI: '#/markets', ECON: '#/economy', COUNTRY: '#/economy/countries', SECT: '#/sectors', SECTORS: '#/sectors',
-  SCRN: '#/screener', INSIDER: '#/insiders', INS: '#/insiders', CONGRESS: '#/congress', CONG: '#/congress', VOL: '#/volume', EQS: '#/screener', WL: '#/watchlist', TOOLS: '#/tools', SIZE: '#/tools',
+  SCRN: '#/screener', RADAR: '#/radar', SMART: '#/radar', SIGNALS: '#/radar', PDUFA: '#/radar/catalysts', FDA: '#/radar/catalysts', CATALYSTS: '#/radar/catalysts', TRACK: '#/radar/tracks', INSIDER: '#/insiders', INS: '#/insiders', CONGRESS: '#/congress', CONG: '#/congress', VOL: '#/volume', EQS: '#/screener', WL: '#/watchlist', TOOLS: '#/tools', SIZE: '#/tools',
   GLOSSARY: '#/glossary', GLOSS: '#/glossary', LEARN: '#/glossary', DEF: '#/glossary',
   CAL: '#/calendar', CALENDAR: '#/calendar', EVENTS: '#/calendar', EVTS: '#/calendar', COMING: '#/calendar',
   AI: '#/ai', TECH: '#/ai', MODELS: '#/ai/race', CAPEX: '#/ai/spend', WORLD: '#/world', INTL: '#/world', GLOBAL: '#/world', CHINA: '#/world',
@@ -197,6 +199,7 @@ async function route() {
       case 'sectors': await V.sectors(view, parts[1], parts[2]); break;
       case 'screener': await V.screener(view); break;
       case 'tools': await V.tools(view); break;
+      case 'radar': await radarPage(view, parts[1], parts[2]); break;
       case 'insiders': await V.insidersPage(view); break;
       case 'congress': await V.congressPage(view, parts[1]); break;
       case 'volume': await V.volumePage(view); break;

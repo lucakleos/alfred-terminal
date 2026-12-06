@@ -285,7 +285,7 @@ const G = [
   // ---------------------------------------------------------------- alerts, reports, checks
   [['Alerts'], 'Things the robots noticed: unusual volume, gaps, insider trades, new filings, big news, economic releases.'],
   [['Important'], 'The alerts most likely to move a stock today.'],
-  [['Worth a look'], 'Alerts that could matter, depending on the setup.'],
+  [['Worth a look'], 'The middle level: could matter, check when you can. For alerts: could matter depending on the setup. On the Smart-money radar: a trade with one or two warning signs, interesting but often innocent.'],
   [['FYI'], 'Background information. Good to know, rarely urgent.'],
   [['Checks', 'Data status'], 'Alfred compares the stored facts (like board members) with official sources and flags anything that looks out of date or inconsistent.'],
   // ---------------------------------------------------------------- news & events, calendar, alerts
@@ -315,7 +315,7 @@ const G = [
   [['Beat the estimate'], 'In how many past reports the earnings per share (EPS) came in above what analysts expected. Beating is common: many companies set expectations they can beat.'],
   [['Biggest move'], 'The largest move after any of the last reports. It shows how wild it can get.'],
   [['Unread'], 'Alerts you have not clicked yet. Click an alert to mark it as read.'],
-  [['Worth a look', 'FYI'], 'How strong the alert is. Important = act or check now. Worth a look = check when you can. FYI = background information.'],
+  [['Alert level', 'Severity'], 'How strong the alert is. Important = act or check now. Worth a look = check when you can. FYI = background information.'],
   [['Coming up'], 'The next scheduled or expected events: economic data, Fed events, earnings, dividends and market holidays. Green dot = scheduled, yellow = expected.'],
   [['Calls graded'], 'Each report lists calls (bullish or bearish on a stock). The robots check the price 1, 5 and 20 trading days later.'],
   [['Right after 5 days'], 'The share of calls where the stock had moved in the called direction five trading days later.'],
@@ -380,6 +380,28 @@ const G = [
   [['Overnight rate (monthly)', 'Overnight rate'], 'What banks pay each other to borrow for one day. It follows the central bank\'s rate closely.'],
   [['Currency pair'], 'Two currencies quoted against each other. EUR/USD 1.08 means 1 euro buys 1.08 dollars.'],
   [['Tense periods', 'Tense period'], 'Stretches of the last year when the geopolitical risk index was at least double its normal level.'],
+  // ---------------------------------------------------------------- smart-money radar
+  [['Smart-money radar', 'Radar'], 'A page that scores trades by politicians and company insiders on whether they look like the person knew something: was a big event coming for the company, could the person have known about it, and how unusual was the trade.'],
+  [['Radar score', 'Score'], 'Points the radar gives a trade, from about 15 to 100. Each reason adds or removes points and is listed under the trade. 55+ = strong, 35+ = worth a look.'],
+  [['Strong', 'Strong cases'], 'A trade where several warning signs line up (for example an upcoming FDA decision, a committee that oversees the company and an unusually big trade). Worth checking carefully. Not proof of anything.'],
+  [['Still ahead', 'Catalyst still ahead'], 'The event linked to the trade (FDA decision, trial result, contract...) has not happened yet, so you could still act on it.'],
+  [['Catalyst', 'Catalysts', 'Catalyst calendar'], 'A scheduled or expected event that can move a stock a lot: an FDA decision, trial results, a big government contract, earnings.'],
+  [['PDUFA date', 'PDUFA', 'FDA decision', 'FDA decisions', 'FDA decision date'], 'The deadline by which the FDA (the US drug regulator) must say yes or no to a new drug. Companies announce it in their SEC filings. Small biotech stocks can move 50% or more on the day.'],
+  [['FDA expert panel', 'FDA panels', 'Advisory committee', 'AdCom'], 'Outside experts the FDA asks to vote on a drug before deciding. The FDA usually, but not always, follows their vote.'],
+  [['Trial results', 'Phase 3 trial', 'Primary completion'], 'Clinical trials test a drug on people. Phase 3 is the last big test before asking for approval. "Primary completion" is when the main data is collected, so results usually come out within weeks or months.'],
+  [['Federal contract', 'Contracts'], 'Money the US government agrees to pay a company (for example the Pentagon buying equipment). Shown when the award is $25 million or more.'],
+  [['Committee oversight', 'Committees'], 'Each member of Congress sits on committees that cover an area (health, defense, banking, energy...). Members hear private briefings there, so trading stocks in their own area is a warning sign.'],
+  [['Hearing', 'Hearings'], 'A public meeting of a Senate committee about a topic or company. Trades just before a hearing on the same topic get extra points.'],
+  [['Managed account'], 'An account run by a financial adviser, where the member does not choose the trades. These trades get fewer points because the member probably did not decide them.'],
+  [['Late report', '45-day limit'], 'Members of Congress must report a trade within 45 days. A trade reported later than that breaks the rule and gets extra points.'],
+  [['Track record', 'Politician track records'], 'How a person\'s past buys did against the S&P 500 afterwards. A member whose buys keep beating the market is more interesting to follow.'],
+  [['Buys vs S&P, 1 month', 'Buys vs S&P, 3 months', 'vs S&P 1 month', 'vs S&P 3 months'], 'How much the stocks this person bought rose or fell compared with the S&P 500 in the month (or 3 months) after the trade. +5% = they beat the market by 5 points on average.'],
+  [['Beat the market'], 'The share of their buys that did better than the S&P 500 in the following month. 50% is what luck would give.'],
+  [['Sales avoided'], 'How much the stocks they sold fell (+) or rose (−) compared with the S&P 500 in the month after they sold. Positive = they sold before a drop.'],
+  [['Party'], 'D = Democrat, R = Republican, I = Independent, followed by the state.'],
+  [['Options', 'Option'], 'A contract that pays off a lot if the stock moves the right way by a date. Members buying options is rarer and riskier, so it gets extra points.'],
+  [['New stake'], 'The insider did not own any shares before this purchase.'],
+  [['Funds and odd prices'], 'Investment funds file the same insider forms as people, and some filings have typing mistakes in the price. Both are hidden by default because they are not real insider signals.'],
 ];
 
 // words that mean something different on the My trades page

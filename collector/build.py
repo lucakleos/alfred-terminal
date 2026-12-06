@@ -426,9 +426,27 @@ def make_alerts(over, filings, insiders_txn, macro_events, prev):
         _world_alerts(add)
     except Exception as e:  # never let these extras break the main alerts
         print("world alerts failed:", e)
+    try:
+        _radar_alerts(add)
+    except Exception as e:
+        print("radar alerts failed:", e)
     cutoff = iso(now_utc() - dt.timedelta(days=ALERT_KEEP_DAYS))
     out = sorted([a for a in _fix_alert_times(list(hist.values())) if a["ts"] >= cutoff], key=lambda a: a["ts"], reverse=True)
     return out[:5000], new
+
+
+def _radar_alerts(add):
+    """Strong Smart-money radar cases (trades linked to a catalyst, committee, cluster...) become alerts once."""
+    R = read_json(DATA / "signals.json", {}) or {}
+    cut = (today() - dt.timedelta(days=10)).isoformat()
+    for s in (R.get("signals") or [])[:200]:
+        if s.get("level") != "strong" or (s.get("filed") or "") < cut:
+            continue
+        who = s["who"] + (f" ({s['party']}-{s['state']})" if s.get("party") else "") if s["src"] == "congress" else f"{s['who']} ({s.get('role') or 'insider'})"
+        top = sorted(s.get("reasons") or [], key=lambda r: -r["pts"])[:2]
+        add(f"radar:{s['id']}", "high" if s.get("ahead") else "med", "insider", s["t"],
+            f"Radar {s['score']}: {who} {'bought' if s['side'] == 'buy' else 'sold'} {s['t']}",
+            " ".join(r["text"] for r in top), "#/radar", iso(dt.datetime.fromisoformat((s.get("filed") or str(today())) + "T21:00:00+00:00")))
 
 
 BIG_LABS = {"OpenAI", "Anthropic", "Google", "xAI", "Meta", "DeepSeek", "Alibaba Qwen", "Moonshot (Kimi)", "Mistral", "Zhipu (GLM)"}
@@ -762,10 +780,18 @@ def build(sources):
     write_json(DATA / "people.json", people_index)
     if congress.get("trades"):
         mine = set(TICKERS)
+        whomap = cache_get("sig_whomap", {}) or {}  # party / state of each member, from the radar robot
+        ctr = []
+        for x in congress["trades"][:4000]:
+            w = whomap.get(x["who"]) or {}
+            ctr.append({**x, "party": x.get("party") or w.get("party", ""), "state": x.get("state") or w.get("state", ""), "member": w.get("id")})
         write_json(DATA / "congress.json", {"generated": congress.get("generated"), "notes": congress.get("notes"),
-                                            "trades": congress["trades"][:4000], "mine": [x for x in congress["trades"] if x.get("t") in mine][:600]})
+                                            "trades": ctr, "mine": [x for x in ctr if x.get("t") in mine][:600]})
     if market_ins.get("txns"):
-        write_json(DATA / "insiders_market.json", {k: market_ins.get(k) for k in ("generated", "txns", "clusters")})
+        fl = cache_get("sig_flags", {}) or {}  # funds and prices that don't match the market, from the radar robot
+        itx = [{**x, "flag": fl.get(f"{x.get('url')}|{x.get('date')}|{x.get('shares')}")} for x in market_ins["txns"]]
+        write_json(DATA / "insiders_market.json", {"generated": market_ins.get("generated"), "txns": itx,
+                                                   "clusters": [c for c in market_ins.get("clusters") or [] if c.get("t") and c["t"] != "NONE"]})
     write_json(DATA / "graph.json", g)
     write_json(DATA / "correlations.json", corr or {})
     write_json(DATA / "macro.json", macro)
