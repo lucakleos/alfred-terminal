@@ -89,7 +89,7 @@ export function symbols() {
 export function startLive() {
   stopLive();
   const key = settings.get('finnhub');
-  if (!key) { S.feed = { state: 'off', msg: 'Live prices off (add key in Settings)' }; emit('feed'); return; }
+  if (!key) { S.feed = { state: 'off', msg: 'Live prices off: showing last close (add key in Settings)' }; emit('feed'); return; }
   S.feed = { state: 'connecting', msg: 'Connecting…' }; emit('feed');
   ws = new WebSocket(`wss://ws.finnhub.io?token=${encodeURIComponent(key)}`);
   ws.onopen = () => {
