@@ -1,0 +1,8 @@
+{"vibe": "Risk-off", "picks": [
+{"t": "NVDA", "bias": "Lean bearish", "why": "Late 10-Q + material weakness, deadline 9 Dec; gap-down continuation below 136.51"},
+{"t": "ORCL", "bias": "Bearish", "why": "3-year low on 1.9x volume, death cross, earnings ~14 Dec"},
+{"t": "AMD", "bias": "Lean bearish", "why": "Sympathy with NVDA; follows its direction"},
+{"t": "TSLA", "bias": "Mixed", "why": "SpaceX merger headlines; expect >3% range, trade the opening-range break"},
+{"t": "IONQ", "bias": "Mixed", "why": "-10.5% on 2.7x volume after +24% week; reversal watch"},
+{"t": "REGN", "bias": "Lean bullish", "why": "New 52-week high, 20d breakout, healthcare inflows"}
+]}
