@@ -42,6 +42,7 @@ def roster(errors):
     owners = st.get("o", {})      # person CIK -> {company CIK: last filing date}
     iss = st.get("iss", {})       # company CIK -> [ticker, name]
     done = set(st.get("days", []))
+    miss = st.get("miss", {})     # day -> runs in which its index could not be read
     tick_of = {}
     for t, c in (cache_get("cik_map", {}) or {}).items():
         if not t.startswith("_") and str(c).isdigit():      # skip the "_date" stamp
@@ -59,9 +60,12 @@ def roster(errors):
         try:
             txt = _idx_lines(d)
         except Exception as e:
-            if "404" in str(e):          # holiday: no index that day
+            # SEC answers 403 or 404 for days with no index (federal holidays such as Veterans Day). A day that fails
+            # that way in two runs is taken as a holiday, so a one-off block does not drop a real day.
+            if "404" in str(e) or ("403" in str(e) and miss.get(d.isoformat(), 0) >= 1):
                 done.add(d.isoformat())
             else:
+                miss[d.isoformat()] = miss.get(d.isoformat(), 0) + 1
                 errors[f"roster_{d}"] = str(e)[:80]
             continue
         groups = {}
@@ -88,7 +92,8 @@ def roster(errors):
     owners = {c: o for c, o in owners.items() if o}
     used = {k for o in owners.values() for k in o}
     iss = {k: v for k, v in iss.items() if k in used}
-    cache_put("market_roles", {"generated": iso(), "days": sorted(x for x in done if x >= cs), "o": owners, "iss": iss})
+    cache_put("market_roles", {"generated": iso(), "days": sorted(x for x in done if x >= cs), "o": owners, "iss": iss,
+                               "miss": {k: v for k, v in miss.items() if k >= cs and k not in done}})
     multi = sum(1 for o in owners.values() if len(o) > 1)
     print(f"  insider roster: {got} new days, {len(owners)} people, {multi} at 2+ companies, {len(iss)} companies", flush=True)
     return owners, iss
