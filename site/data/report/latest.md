@@ -1,87 +1,81 @@
-# AI chips under fire, the Fed on Wednesday: trade the gaps in NVDA, ORCL, AMD and TSLA
+# Tesla and the chip stocks gap down hard; Nvidia's filing problem leads a risk-off open
 
-The mood is risk-off. Chip and AI stocks are selling off again after Friday's slide, led by Nvidia's late filing. Healthcare is holding up and acting as a safe place. Six names to watch today, with clear reasons to move, and ten to skip.
+Premarket at 9:02 AM New York (3:02 PM Spain): Nasdaq 100 -1.1%, S&P 500 -0.4%. Six stocks have a clear reason to move today: TSLA, NVDA, AMD, MU, ORCL and IONQ. Healthcare and consumer staples are slightly green.
 
-*Written Mon 7 Dec 2026, 08:50 AM New York / 2:50 PM Spain. Data: Black Terminal (Friday's close and news up to 12:16 PM Spain), Nvidia premarket note from 07:36 AM New York, plus news searches. Premarket prices move fast: check them on your platform at the open.*
+*Mon 7 Dec 2026. Prices: Nasdaq premarket quotes, 9:02 AM New York / 3:02 PM Spain, change vs Friday's close. Other data: Black Terminal (Friday's session, news up to 12:16 PM Spain).*
 
 ## 0. Yesterday's scorecard
-This is the first report, so there is nothing to grade yet. From tomorrow this section scores every pick below as **Hit**, **Partial** or **Miss**, using the rule written next to it, and keeps a running hit rate.
+This is the first report, so there is nothing to grade yet.
 
 ## 1. Today in one look
-- **Mood: Risk-off.** On Friday only 38% of your 40 stocks went up. The Nasdaq 100 fell 2.6% and the S&P 500 fell 1.5%. AI hardware dropped 7.3% as a group and Energy dropped 4.4%. Biotech and health rose 0.7%.
-- **Main story:** Nvidia filed a late-filing notice for its quarterly report (a 10-Q). It also said its internal controls have "material weaknesses" and that earlier reports "should no longer be relied upon". That is rare and serious for a company this big. The deadline is **Wed 9 Dec**. On top of that, Taiwan is probing AI servers allegedly smuggled to China, Citi cut its target price by 20%, and there are worries about OpenAI's growth.
-- **New: 23-hour trading** started on Nasdaq and NYSE this week. Expect more price movement before the open than usual.
-- **Key times today**
+- **Mood: Risk-off, led by tech.** Premarket: Nasdaq 100 (QQQ) -1.1%, S&P 500 (SPY) -0.4%, Dow flat, Russell 2000 -0.3%. This follows Friday: Nasdaq 100 -2.6%, S&P 500 -1.5%.
+- **Main stories:**
+  - **Nvidia** filed a late-filing notice for its quarterly report (a 10-Q). It also disclosed "material weaknesses" in its internal controls and said earlier reports should no longer be relied upon. The deadline is **Wed 9 Dec**. Taiwan is also probing alleged illegal AI-server shipments to China, and Citi cut its target price by 20%.
+  - **Tesla:** headlines say the **SpaceX merger talks have ended**.
+  - **Oracle:** at a 3-year low, with worries about its debt and about OpenAI's growth ahead of earnings (expected Mon 14 Dec).
+- **23-hour trading** began on Nasdaq and NYSE this week, so there is more trading volume before the open than usual.
 
-| What | New York | Spain |
+| Time | New York | Spain |
 |---|---|---|
-| Market opens | 9:30 AM | 3:30 PM |
-| Opening range settles (avoid the first 15 minutes) | 9:45 AM | 3:45 PM |
-| 3-year Treasury bond auction | 1:00 PM | 7:00 PM |
-| Your platform closes your positions automatically | 3:50 PM | 9:50 PM |
-| Market closes | 4:00 PM | 10:00 PM |
+| Market open | 9:30 AM | 3:30 PM |
+| 3-year Treasury auction | 1:00 PM | 7:00 PM |
+| Trade The Pool auto-close | 3:50 PM | 9:50 PM |
+| Market close | 4:00 PM | 10:00 PM |
 
-- **Danger days this week:** **Wed** brings the Fed rate decision (2:00 PM New York / 8:00 PM Spain), Broadcom earnings after the close, and Nvidia's filing deadline. **Thu** is CPI inflation (8:30 AM New York / 2:30 PM Spain). Markets often go quiet the day before the Fed, so today and Tuesday are the cleanest days this week for trading the chip stories.
+## 2. Stocks with move potential today
 
-## 2. Stocks to watch
-
-| # | Stock | Lean | Setup | Why it can move | Confidence |
+| Stock | Premarket | Friday | Usual daily range* | Driver | Direction of pressure |
 |---|---|---|---|---|---|
-| 1 | $NVDA | Lean bearish | Gap-down continuation | Late filing, accounting doubts, China probe | High |
-| 2 | $ORCL | Bearish | Trend continuation | 3-year low, heavy selling, earnings ~14 Dec | Medium-high |
-| 3 | $AMD | Lean bearish | Read-across from NVDA | Chip sympathy selling, biggest daily swings | Medium |
-| 4 | $TSLA | Mixed (two-way) | Big gap, then trend or reversal | SpaceX merger news | Medium |
-| 5 | $IONQ | Mixed | Reversal watch | -10.5% Friday on 2.7x volume after a +24% week | Low-medium |
-| 6 | $REGN | Lean bullish | Relative-strength trend | 20-day breakout, at a record high, money flowing into healthcare | Medium |
+| $TSLA | **-9.4%** ($371.88) | -3.3% | 4.7% | SpaceX merger talks ended | Down |
+| $NVDA | **-5.5%** ($131.21) | -7.8% | 9.4% | Late filing, control weaknesses, China probe | Down |
+| $MU | **-5.8%** ($684.92) | -4.5% | 9.3% | Chip selloff following Nvidia, Bernstein downgrade | Down |
+| $AMD | **-5.7%** ($425.35) | -8.0% | 9.4% | Chip selloff following Nvidia | Down |
+| $ORCL | **-2.7%** ($94.89) | -9.4% | 7.7% | New 3-year low, debt and OpenAI worries | Down |
+| $IONQ | **+3.0%** ($31.91) | -10.5% | 9.9% | Rebounding after Friday's high-volume drop | Two-way |
 
-**1. $NVDA (Nvidia): lean bearish**
-- *Why:* Friday it fell 7.8% to $138.81 and gapped down 7%. Premarket it was down another ~3.5%. The news is serious and unresolved, and the deadline is Wednesday. RSI is 35, so the stock is weak but not yet extremely oversold. The 52-week low is $124.50.
-- *Plan:* If it opens lower and can't get back above **$136.51** (Friday's low) after the first 15 to 30 minutes, the trend down is in charge. If it climbs back above **$138.81** (Friday's close) with strong volume, the bad news may already be in the price, and a sharp bounce can follow. That's the crisp reversal you want, so don't fight it.
-- *Levels:* $141.18 / $138.81 / $136.51 / $124.50.
-- *Grading:* **Hit** if it closes below $138.81. **Partial** if it trades below that but closes above. **Miss** if it closes above $141.18.
+*Usual daily range = the average high-to-low move in a day over the last 14 days (ATR), as a % of the price.
 
-**2. $ORCL (Oracle): bearish**
-- *Why:* Friday it fell 9.4% on 1.9x normal volume and closed at its 52-week low ($96.66 intraday). It's at a 3-year low, the 50-day average is about to cross below the 200-day (a "death cross"), and debt worries are building. Earnings are expected around **Mon 14 Dec**. The Black Terminal opportunity scanner ranks it #1 (score 68, Bearish).
-- *Plan:* Look for weak bounces that fail, staying below **$102.50** (Friday's high). If it breaks below $96.66 with volume, the next level down is open air, with no recent prices to act as support. A strong reclaim of $102.50 would cancel the idea.
-- *Grading:* **Hit** if it closes below $97.52. **Miss** if it closes above $102.50.
+**$TSLA (Tesla): biggest gap on your list**
+- Premarket -9.4% (from $410.65 to $371.88), on 31 million shares already traded. That's unusually heavy for the premarket.
+- The merger talks had been a major reason people were buying the stock. On Friday the chair had already said a merger was not guaranteed.
+- Price context: the 20-day average is about $390, so it is opening below it. The 52-week low is $297.38. A gap this size is more than double its usual daily range.
 
-**3. $AMD: lean bearish (follows Nvidia)**
-- *Why:* Friday it fell 8% and gapped down 5%. AMD usually moves in sympathy with Nvidia news. It has the biggest daily swings in your list: an average move of about $42 a day (9.4%). That's good for clean moves, but use smaller size.
-- *Plan:* Follow NVDA's direction. If NVDA bounces, AMD often bounces harder. Key level: **$441.35** (Friday's low).
-- *Grading:* **Hit** if it closes below $451.14. **Miss** if it closes above $466.
-- *Same family:* $MU and $AVGO were also down 4 to 8% Friday. Avoid AVGO before its earnings on Wednesday.
+**$NVDA (Nvidia): third down day in a row, the story driving the whole chip sector**
+- Premarket -5.5% to $131.21, after -7.8% on Friday. That's about -13% in two sessions.
+- The filing deadline is Wednesday, so the uncertainty stays until then. The 52-week low is $124.50, about 5% below the premarket price. RSI was 35 at Friday's close.
+- About 31% below its 50-day average, which is a deep downtrend.
 
-**4. $TSLA (Tesla): mixed, wait for direction**
-- *Why:* Headlines this morning say the Tesla and SpaceX merger talks have ended. One source reported a much lower premarket price, but I couldn't confirm it. On Friday the Tesla chair had already said a merger was not guaranteed. A big surprise like this usually means a big gap at the open and then a clean trend in one direction.
-- *Plan:* Don't guess before the open. Let the first 15 to 30 minutes set the range, then trade the breakout from it. Levels: $408.35 (Friday's low), $424.57 (Friday's high), and $390 (the 20-day average).
-- *Grading:* **Hit** if it moves more than 3% from the open to the high or low of the day (a "clean mover"). **Miss** if the day's range is under 3%.
+**$MU (Micron) and $AMD: following Nvidia**
+- MU -5.8% premarket, after -4.5% Friday. Bernstein cut its rating.
+- AMD -5.7% premarket, after -8.0% Friday. Both have one of the largest usual daily ranges on your list (about 9%), so they tend to move further than Nvidia.
+- $AVGO is -2.7% premarket. Its earnings are Wednesday after the close.
 
-**5. $IONQ: mixed, reversal watch**
-- *Why:* It fell 10.5% Friday on **2.7x normal volume**, right after rising 24% in a week. Big volume after a big run often means the trend is changing. Either it keeps falling, or it snaps back up hard.
-- *Plan:* Below **$30.61** (Friday's low), the drop is likely to continue. Above **$33**, a squeeze back up becomes likely. Between those two, it's noise.
-- *Grading:* **Hit** if it moves more than 5% from the open. **Miss** if it doesn't.
+**$ORCL (Oracle): steady trend down to new lows**
+- Premarket $94.89 (-2.7%) is below Friday's low of $96.66, which was the 52-week low. Friday's drop came on 1.9x normal volume.
+- The 50-day average is about to cross below the 200-day (a "death cross"). The Black Terminal scanner ranks it the #1 opportunity (attention score 68, bearish).
 
-**6. $REGN (Regeneron): lean bullish**
-- *Why:* While tech fell, it rose 1.7% Friday to a **new 52-week high** ($1,022.69), with volume slightly above normal. It's in a strong uptrend (up 12.8% over 20 days), and money is moving into healthcare (the Nvidia articles mention it). The ASH blood-disease conference starts Sat 12 Dec. $LLY looks similar (+2.4% Friday).
-- *Plan:* Buy-the-dip style. Holding above **$1,002** (Friday's low) keeps the trend intact. A push above $1,022.69 is a breakout.
-- *Grading:* **Hit** if it closes above $1,018.84. **Miss** if it closes below $1,002.
+**$IONQ: high-volume reversal candidate**
+- Friday -10.5% on **2.7x normal volume**, the highest relative volume on your list. That came right after a +24% week.
+- Premarket +3.0% ($31.91), on 75 million shares in extended hours.
+- This is a stock where big runs and big reversals both happen. Its usual daily range is about 10%.
 
-## 3. Stocks to avoid today (likely to drift)
-- **Slow movers with no news:** $KO, $PG, $MCD, $UNP, $BRK.B, $WMT, $XOM, $JPM. They usually move only 1.5 to 2.5% a day, and nothing is scheduled for them.
-- **Big names with no story:** $AAPL, $META and $AMZN moved less than 2% Friday. They will just follow the market.
-- **Waiting for an event:** $AVGO has earnings on Wednesday, so traders will be cautious before then.
-- **Cheap and jumpy:** $SOUN ($2.98) and $SMR ($3.56) swing a lot but without a clear reason, so their moves are random rather than clean.
+## 3. Stocks likely to drift today
+- **Small premarket move and no news:** $JPM (0.0%), $LMT (+0.1%), $REGN (unchanged), $HIMS (-0.7%), $RKLB (-0.7%), $ASTS (-0.8%), $AMZN (+0.3%), $BRK.B (+0.3%).
+- **Low usual daily range (under 2.5%):** $KO, $PG, $MCD, $UNP, $WMT, $XOM, $BRK.B, $JPM. All are up 0.7 to 1.5% premarket, which fits money moving into safe stocks, but these rarely make big moves in a day.
+- **Waiting for an event:** $AVGO (earnings Wednesday).
+- **Low price, randomly jumpy:** $SOUN ($2.93), $SMR ($3.46).
 
 ## 4. Sector notes
-- **Chips and AI (NVDA, AMD, MU, AVGO, SMCI):** all are being sold on the same news. Use NVDA as the leader: when it turns, the rest follow within minutes.
-- **Healthcare (LLY, REGN, AMGN, VRTX):** acting as the safe place. Strength here on a red tech day is a real signal.
-- **Energy and nuclear (CEG, VST, SMR):** these trade as part of the AI-power story, so they fell with chips. They are weaker and follow, rather than lead.
+- **Chips (NVDA, AMD, MU, SMCI, AVGO): all red premarket, down 2.7% to 5.8%.** The same story is driving every one of them, so they tend to move together, and NVDA usually turns first.
+- **Healthcare is green:** LLY +1.2%, VRTX +1.4%, AMGN +0.8%. This matches reports of money moving into healthcare. MRNA (-1.1%) and VKTX (-3.2%) are the exceptions.
+- **Big tech is mixed:** META +1.8%, GOOGL +1.4%, MSFT +0.7%. They are holding up while chip stocks fall.
+- **AI power stocks (CEG -2.2%, VST -2.2%, SMR -2.8%)** are falling with the chips.
 
 ## 5. This week
-- **Tue 8 Dec:** 10-year Treasury bond auction (1:01 PM New York / 7:01 PM Spain).
-- **Wed 9 Dec:** Nvidia filing deadline. **Fed decision** at 2:00 PM New York / 8:00 PM Spain (the Fed is in a hiking cycle). **Broadcom** earnings after the close.
-- **Thu 10 Dec:** **CPI inflation** at 8:30 AM New York / 2:30 PM Spain. 30-year bond auction.
-- **Fri 11 Dec:** Russell index rebalancing at the close. New Nasdaq-100 members announced in the evening.
+- **Tue 8 Dec:** 10-year Treasury auction (1:01 PM New York / 7:01 PM Spain).
+- **Wed 9 Dec:** Nvidia's filing deadline. **Fed rate decision** at 2:00 PM New York / 8:00 PM Spain. **Broadcom earnings** after the close (4:05 PM New York / 10:05 PM Spain).
+- **Thu 10 Dec:** **CPI inflation** at 8:30 AM New York / 2:30 PM Spain. 30-year Treasury auction.
+- **Fri 11 Dec:** Russell index rebalance at the close. New Nasdaq-100 members announced in the evening.
 - **Mon 14 Dec (expected):** Oracle earnings.
 
-*Not financial advice. These are ideas to watch, and you choose the entries from the candles and volume yourself.*
+*Scoring note: tomorrow each stock is graded on whether it moved at least its usual daily range today (open to high or low), and whether it closed in the direction of pressure. Not financial advice.*
