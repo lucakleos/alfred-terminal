@@ -560,11 +560,11 @@ export async function congressPage(el, who) {
     const members = agg(recent, 'who', () => true).slice(0, 12).map((x) => ({ ...x, sub: `${x.n} trades`, href: `#/congress/${encodeURIComponent(x.label)}` }));
     const wk = {}; for (const x of d.trades) { const k = (x.filed || '').slice(0, 7); if (!k) continue; const o = wk[k] || (wk[k] = { b: 0, s: 0 }); if (/Buy/.test(x.type)) o.b += x.mid || 0; else if (/Sell/.test(x.type)) o.s += x.mid || 0; }
     const mk = Object.keys(wk).sort().slice(-12);
-    el.innerHTML = `<h2>${who ? esc(who) : 'Congress trades'}</h2><p class="lede">${who ? `Every reported trade by ${esc(who)}. <a href="#/congress">← all members</a>` : 'Stock trades that US senators and representatives must report under the STOCK Act (within 45 days). Your 40 stocks are highlighted. Amounts are ranges; totals use the middle of each range. <a href="#/radar">The Smart-money radar</a> scores these trades against FDA dates, contracts, committees and track records.'}</p>
+    el.innerHTML = `<h2>${who ? esc(who) : 'Congress trades'}</h2><p class="lede">${who ? `Every reported trade by ${esc(who)}. <a href="#/congress">← all members</a>` : 'Stock trades that US senators and representatives must report under the STOCK Act (within 45 days). Your 41 stocks are highlighted. Amounts are ranges; totals use the middle of each range. <a href="#/radar">The Smart-money radar</a> scores these trades against FDA dates, contracts, committees and track records.'}</p>
       ${who ? memberBox : `<div class="cgrid">${card('Most bought (90 days, est. $)', hbars(topBuy, { color: UP }))}${card('Most sold (90 days, est. $)', hbars(topSell, { color: DN }))}${card('Most active members (90 days)', hbars(members))}
         ${card('Reported buying vs selling by month (est. $)', groupBars(mk.map((m) => m.slice(2).replace('-', '/')), [{ name: 'Buys', color: UP, values: mk.map((m) => wk[m].b) }, { name: 'Sells', color: DN, values: mk.map((m) => wk[m].s) }]))}</div>`}
       <div class="filters"><input type="text" id="cgq" placeholder="Ticker or member" value="${esc(st.q)}">
-        <div class="seg2" data-k="scope"><button data-v="all">All stocks</button><button data-v="mine">My 40</button></div>
+        <div class="seg2" data-k="scope"><button data-v="all">All stocks</button><button data-v="mine">My 41</button></div>
         <div class="seg2" data-k="type"><button data-v="all">Buys & sells</button><button data-v="buy">Buys</button><button data-v="sell">Sells</button></div>
         <div class="seg2" data-k="ch"><button data-v="all">Both chambers</button><button data-v="Senate">Senate</button><button data-v="House">House</button></div>
         <div class="seg2" data-k="kind"><button data-v="stocks">Stocks only</button><button data-v="own">Not managed accounts</button><button data-v="all">Everything (bonds, funds…)</button></div>
@@ -603,7 +603,7 @@ export async function insidersPage(el) {
       { h: 'Stake change', r: 1, f: (x) => { if (!x.after) return ''; const before = x.after - (x.code === 'P' ? x.shares : -x.shares); if (before <= 0) return '<span class="pill">new stake</span>'; const c = (x.code === 'P' ? 1 : -1) * x.shares / before * 100; return Math.abs(c) > 1000 ? `<span class="${c > 0 ? 'up' : 'dn'}">×${num(x.after / before, 0)}</span>` : pct(c, 0); } },
       { h: 'Radar', r: 1, f: (x) => { const s = rscore[`${x.cik}|${x.t}|${x.code === 'P' ? 'buy' : 'sell'}`]; return s ? `<a class="rsc ${s.level}" href="#/radar/radar/${encodeURIComponent(x.t)}" title="Smart-money radar score">${s.score}</a>` : ''; } },
       { h: '', f: (x) => `${x.flag === 'price' ? '<span class="pill" title="The price in the filing is far from the market price that day: probably a typo or a special deal">price?</span> ' : ''}<a href="${esc(x.url)}" target="_blank" rel="noopener">SEC ↗</a>` }];
-    const lists = { buys: ['Biggest open-market buys', buys], clusters: null, sells: ['Biggest unplanned sales', sells], mine: ['Your 40 stocks', mine], all: ['Everything', tx] };
+    const lists = { buys: ['Biggest open-market buys', buys], clusters: null, sells: ['Biggest unplanned sales', sells], mine: ['Your 41 stocks', mine], all: ['Everything', tx] };
     el.innerHTML = `<h2>Insider trades</h2><p class="lede">Every open-market buy and sale that company insiders filed with the SEC, across all US-listed companies (kept 4 months). Buys matter most: insiders buy for one reason. Funds and trusts are hidden by default. The <a href="#/radar">Smart-money radar</a> scores each trade.</p>
       <div class="filters"><div class="seg2">${[[7, '7 days'], [30, '30 days'], [120, '4 months']].map(([k, l]) => `<button data-per="${k}" class="${per === k ? 'on' : ''}">${l}</button>`).join('')}</div><label class="tg2"><input type="checkbox" id="insf" ${funds ? 'checked' : ''}> Show funds, trusts and odd prices (${hidden})</label><span class="dim">${tx.length.toLocaleString()} trades</span></div>
       <div class="kpis"><div class="kpi"><span class="l">Insider buys</span><span class="v up">${buys.length}</span></div><div class="kpi"><span class="l">$ bought</span><span class="v up">${big(buys.reduce((s, x) => s + x.value, 0), '$')}</span></div>
@@ -611,7 +611,7 @@ export async function insidersPage(el) {
         <div class="kpi"><span class="l">Cluster buys ${help('3 or more different insiders buying the same stock: one of the strongest insider signals')}</span><span class="v">${(d.clusters || []).length}</span></div></div>
       <div class="cgrid">${card('Most bought by insiders ($)', hbars(byT(buys), { color: UP }))}${card('Most sold (unplanned, $)', hbars(byT(sells), { color: DN }))}
         ${card('Daily $ bought vs sold', groupBars(dk.map((k) => k.slice(5)), [{ name: 'Bought', color: UP, values: dk.map((k) => days[k].b) }, { name: 'Sold', color: DN, values: dk.map((k) => days[k].s) }]))}</div>
-      <div class="tabs">${[['buys', 'Biggest buys'], ['clusters', 'Cluster buys'], ['sells', 'Biggest sales'], ['mine', 'My 40'], ['all', 'All']].map(([k, l]) => `<a data-k="${k}" class="${k === tab ? 'on' : ''}">${l}</a>`).join('')}</div>
+      <div class="tabs">${[['buys', 'Biggest buys'], ['clusters', 'Cluster buys'], ['sells', 'Biggest sales'], ['mine', 'My 41'], ['all', 'All']].map(([k, l]) => `<a data-k="${k}" class="${k === tab ? 'on' : ''}">${l}</a>`).join('')}</div>
       ${tab === 'clusters' ? card('', table([{ h: 'Stock', f: (x) => (S.byT[x.t] ? tk(x.t) : `<b>${esc(x.t)}</b>`) + ` <span class="dim small">${esc(x.co || '')}</span>` }, { h: 'Insiders buying', r: 1, f: (x) => x.buyers }, { h: 'Total bought', r: 1, f: (x) => big(x.value, '$') }], d.clusters || []))
         : card(lists[tab][0], `<div class="scrollx">${table(cols, lists[tab][1].slice(0, 300))}</div>`)}
       <p class="dim small">Source: SEC Form 4 filings (daily index). Updated ${esc(d.generated || '')}. "Planned" = 10b5-1 plan, scheduled in advance.</p>`;
@@ -623,7 +623,7 @@ export async function insidersPage(el) {
 }
 
 // ---------------------------------------------------------------- volume across the watchlist
-// 40 stocks x last 20 sessions: cell shade = volume vs the 20 sessions before it, bar under the cell = price up or down more than 1%
+// 41 stocks x last 20 sessions: cell shade = volume vs the 20 sessions before it, bar under the cell = price up or down more than 1%
 const VB = [[3, 'rgba(242,201,76,.95)', '3x+'], [2, 'rgba(242,201,76,.7)', '2-3x'], [1.5, 'rgba(242,201,76,.45)', '1.5-2x'], [1.2, 'rgba(242,201,76,.22)', '1.2-1.5x'], [0, 'rgba(255,255,255,.05)', 'normal or less']];
 function volStreaks(list) {
   const rows = list.filter((f) => f.volDays?.length);
@@ -652,11 +652,11 @@ export async function volumePage(el) {
   const draw = () => {
     const c = cols.find((x) => x[0] === sort.k); const val = c[3] || ((f) => f[c[0]]);
     rows.sort((a, b) => ((val(a) ?? -1e18) > (val(b) ?? -1e18) ? 1 : -1) * sort.dir);
-    el.innerHTML = `<h2>Volume</h2><p class="lede">Where the money is moving in your 40 stocks. Unusual volume often comes before or confirms a move; up/down volume shows whether it is buying or selling.</p>
+    el.innerHTML = `<h2>Volume</h2><p class="lede">Where the money is moving in your 41 stocks. Unusual volume often comes before or confirms a move; up/down volume shows whether it is buying or selling.</p>
       <div class="cgrid">${card('Volume vs normal (live pace during the session)', hbars([...S.overview.tickers].map((f) => ({ label: f.t, v: volPace(f.t) ?? f.rvol ?? 0, href: `#/c/${f.t}`, color: (volPace(f.t) ?? f.rvol) >= 1.5 ? '#f2c94c' : ACC })).sort((a, b) => b.v - a.v).slice(0, 15), { fmt: (v) => v.toFixed(1) + 'x' }))}
         ${card('Accumulation vs distribution (up ÷ down volume, 20d)', hbars([...S.overview.tickers].filter((f) => f.upDownVol20 != null).map((f) => ({ label: f.t, v: f.upDownVol20 - 1, href: `#/c/${f.t}`, color: f.upDownVol20 >= 1 ? UP : DN })).sort((a, b) => b.v - a.v).slice(0, 15), { fmt: (v) => (v + 1).toFixed(2) }))}</div>
       ${card(`Volume streaks, last 20 sessions ${help('One row per stock, one square per trading day (oldest on the left). The brighter the square, the more shares traded compared with the 20 days before. A green or red line under a square means the price closed up or down 2% or more that day. Several bright squares in a row, with the price going one way, usually means big buyers or sellers are still working. Stocks with the most busy days in the last week are at the top.')}`, volStreaks([...S.overview.tickers]))}
-      ${card('All 40', `<div class="scrollx"><table class="grid"><thead><tr>${cols.map(([k, l]) => `<th class="sortable ${k === 't' ? '' : 'r'}" data-k="${k}">${l}${sort.k === k ? (sort.dir > 0 ? ' ↑' : ' ↓') : ''}</th>`).join('')}</tr></thead>
+      ${card('All 41', `<div class="scrollx"><table class="grid"><thead><tr>${cols.map(([k, l]) => `<th class="sortable ${k === 't' ? '' : 'r'}" data-k="${k}">${l}${sort.k === k ? (sort.dir > 0 ? ' ↑' : ' ↓') : ''}</th>`).join('')}</tr></thead>
         <tbody>${rows.map((f) => `<tr>${cols.map(([k, , fn]) => `<td class="${k === 't' ? '' : 'r'}">${fn(f)}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`)}`;
     el.querySelector('thead').onclick = (e) => { const th = e.target.closest('th'); if (!th) return; sort = { k: th.dataset.k, dir: sort.k === th.dataset.k ? -sort.dir : -1 }; draw(); };
   };

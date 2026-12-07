@@ -20,6 +20,7 @@ SEARCH_NAME = {
     "REGN": "Regeneron", "LMT": "Lockheed Martin", "RKLB": "Rocket Lab", "ASTS": "AST SpaceMobile",
     "JPM": "JPMorgan", "PGR": "Progressive", "PG": "Procter & Gamble", "MCD": "McDonald", "UNH": "UnitedHealth",
     "UNP": "Union Pacific", "KO": "Coca-Cola", "HIMS": "Hims", "BEAM": "Beam Therapeutics", "VKTX": "Viking Therapeutics",
+    "USAR": "USA Rare Earth",
 }
 
 
@@ -53,10 +54,18 @@ def contracts(name):
     return {"awards": rows, "top_total": sum(r["amount"] or 0 for r in rows)}
 
 
-def run():
+def missing():
+    """Watchlist stocks with no government data yet (just added): filled on the next daily run, not only on Sunday."""
+    data = cache_get("politics", {}) or {}
+    return [t for t, _, _ in WATCHLIST if t not in data]
+
+
+def run(only=None):
     data = cache_get("politics", {})
     errors = {}
     for t, short, _ in WATCHLIST:
+        if only is not None and t not in only:
+            continue
         print("  ", t, end=" ", flush=True)
         name = SEARCH_NAME.get(t, re.sub(r"\s+(Inc|Corp|Corporation)\.?$", "", short))
         entry = data.get(t, {})

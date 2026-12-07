@@ -89,7 +89,8 @@ EXTRA = {"TSM": ["tsmc", "taiwan semiconductor"], "ASML": ["asml"], "INTC": ["in
          "CAT": ["caterpillar"], "DE": ["john deere", "deere"], "F": ["ford motor"], "GM": ["general motors"], "NIO": ["nio inc"],
          "BYDDY": ["byd"], "XPEV": ["xpeng"], "PDD": ["temu", "pdd holdings"], "JD": ["jd.com"], "SONY": ["sony"], "TM": ["toyota"],
          "NVO": ["novo nordisk"], "SAP": ["sap se"], "SHEL": ["shell plc"], "BP": ["bp plc"], "RTX": ["raytheon", "rtx"],
-         "NOC": ["northrop"], "GD": ["general dynamics"]}
+         "NOC": ["northrop"], "GD": ["general dynamics"],
+         "MP": ["mp materials"], "UUUU": ["energy fuels"]}
 # private labs: show which listed companies are tied to them
 PRIVATE = {"openai": ["MSFT"], "chatgpt": ["MSFT"], "anthropic": ["AMZN"], "claude": ["AMZN"],
            "xai": ["TSLA"], "grok": ["TSLA"], "spacex": ["RKLB", "ASTS"], "starlink": ["ASTS"], "deepseek": ["NVDA"],
@@ -97,7 +98,7 @@ PRIVATE = {"openai": ["MSFT"], "chatgpt": ["MSFT"], "anthropic": ["AMZN"], "clau
            "copilot": ["MSFT"], "azure": ["MSFT"], "optimus": ["TSLA"], "robotaxi": ["TSLA", "GOOGL"], "waymo": ["GOOGL"],
            "figure ai": ["NVDA", "MSFT"], "mistral": ["ASML"], "hbm": ["MU"], "blackwell": ["NVDA"], "rubin": ["NVDA"], "cuda": ["NVDA"],
            "tpu": ["GOOGL", "AVGO"], "trainium": ["AMZN"], "opec": ["XOM"], "crude": ["XOM"], "oil price": ["XOM"],
-           "uranium": ["SMR"], "nuclear power": ["CEG", "SMR"], "gold price": ["NEM"], "data center power": ["CEG", "VST"]}
+           "uranium": ["SMR"], "nuclear power": ["CEG", "SMR"], "gold price": ["NEM"], "rare earth": ["USAR"], "rare-earth": ["USAR"], "critical minerals": ["USAR"], "data center power": ["CEG", "VST"]}
 
 
 def tickers_in(text):

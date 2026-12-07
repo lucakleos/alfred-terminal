@@ -266,6 +266,76 @@
    "kind": "company",
    "ticker": "STLA",
    "country": "Netherlands"
+  },
+  "COMMERCE": {
+   "short": "US Commerce Dept",
+   "name": "US Department of Commerce",
+   "kind": "government",
+   "ticker": null,
+   "country": "US"
+  },
+  "USSIIE": {
+   "short": "US SIIE",
+   "name": "US SIIE, LLC (Pentagon-backed rare earth buyer)",
+   "kind": "private",
+   "ticker": null,
+   "country": "US"
+  },
+  "SERRAVERDE": {
+   "short": "Serra Verde",
+   "name": "Serra Verde Group (Pela Ema mine)",
+   "kind": "private",
+   "ticker": null,
+   "country": "Brazil"
+  },
+  "LCM": {
+   "short": "Less Common Metals",
+   "name": "Less Common Metals (LCM)",
+   "kind": "private",
+   "ticker": null,
+   "country": "UK"
+  },
+  "TMRC": {
+   "short": "Texas Mineral Res.",
+   "name": "Texas Mineral Resources Corp. (Round Top)",
+   "kind": "company",
+   "ticker": "TMRC",
+   "country": "US"
+  },
+  "CARESTER": {
+   "short": "Carester",
+   "name": "Carester SAS",
+   "kind": "private",
+   "ticker": null,
+   "country": "France"
+  },
+  "MP": {
+   "short": "MP Materials",
+   "name": "MP Materials",
+   "kind": "company",
+   "ticker": "MP",
+   "country": "US"
+  },
+  "UUUU": {
+   "short": "Energy Fuels",
+   "name": "Energy Fuels",
+   "kind": "company",
+   "ticker": "UUUU",
+   "country": "US"
+  },
+  "LYNAS": {
+   "short": "Lynas",
+   "name": "Lynas Rare Earths",
+   "kind": "company",
+   "ticker": null,
+   "country": "Australia"
+  },
+  "ILUKA": {
+   "short": "Iluka",
+   "name": "Iluka Resources",
+   "kind": "company",
+   "ticker": null,
+   "country": "Australia"
   }
  },
  "links": [
@@ -1168,6 +1238,114 @@
    "confidence": "high",
    "source": "Alfred's knowledge (needs checking)",
    "verified": null
+  },
+  {
+   "from": "COMMERCE",
+   "to": "USAR",
+   "type": "investor",
+   "what": "CHIPS Act deal (June 2026): up to $1.6B, a $277M grant + $1.3B loan, tied to milestones; government takes about a 10% stake",
+   "confidence": "high",
+   "source": "EnkiAI critical minerals briefing 2026 (enkiai.com); Wikipedia: USA Rare Earth (checked 7 Dec 2026)",
+   "verified": "2026-12-07"
+  },
+  {
+   "from": "USSIIE",
+   "to": "USAR",
+   "type": "customer",
+   "what": "Buys 100% of Serra Verde's heavy rare earth output, 15-year take-or-pay deal; shipments began Oct 2026",
+   "confidence": "high",
+   "source": "USA Rare Earth Q3 2026 results, 9 Nov 2026 (globenewswire.com)",
+   "verified": "2026-12-07"
+  },
+  {
+   "from": "DOD",
+   "to": "USSIIE",
+   "type": "investor",
+   "what": "Department of War put $750M into US SIIE; US government also committed to buy at least $300M of product over 5 years",
+   "confidence": "high",
+   "source": "USA Rare Earth Q3 2026 results, 9 Nov 2026 (globenewswire.com)",
+   "verified": "2026-12-07"
+  },
+  {
+   "from": "SERRAVERDE",
+   "to": "USAR",
+   "type": "supplier",
+   "what": "Owned since Sept 2026 (~$2.8B deal): Pela Ema mine in Brazil, ramping to 4,000 t/yr (Q2 2027), 6,400 t/yr by end 2027",
+   "confidence": "high",
+   "source": "USA Rare Earth Q3 2026 results, 9 Nov 2026 (globenewswire.com)",
+   "verified": "2026-12-07"
+  },
+  {
+   "from": "LCM",
+   "to": "USAR",
+   "type": "supplier",
+   "what": "Owned UK maker of rare earth metals and alloys (bought 2025); feeds the magnet plants",
+   "confidence": "high",
+   "source": "USA Rare Earth Q3 2026 results, 9 Nov 2026 (globenewswire.com); Wikipedia: USA Rare Earth (checked 7 Dec 2026)",
+   "verified": "2026-12-07"
+  },
+  {
+   "from": "TMRC",
+   "to": "USAR",
+   "type": "partner",
+   "what": "Round Top heavy rare earth deposit, Texas: deal closed Aug 2026, USA Rare Earth is sole operator; mine study due Q3 2027",
+   "confidence": "high",
+   "source": "USA Rare Earth Q3 2026 results, 9 Nov 2026 (globenewswire.com)",
+   "verified": "2026-12-07"
+  },
+  {
+   "from": "CARESTER",
+   "to": "USAR",
+   "type": "partner",
+   "what": "USA Rare Earth owns ~13.6% of this French rare earth separator (deal July 2026); LCM may buy its oxides",
+   "confidence": "medium",
+   "source": "USA Rare Earth Q3 2026 results, 9 Nov 2026 (globenewswire.com)",
+   "verified": "2026-12-07"
+  },
+  {
+   "from": "MP",
+   "to": "USAR",
+   "type": "competitor",
+   "what": "Main US rival: rare earth mine (Mountain Pass) and magnets, also backed by the Pentagon",
+   "confidence": "high",
+   "source": "EnkiAI critical minerals briefing 2026 (enkiai.com)",
+   "verified": "2026-12-07"
+  },
+  {
+   "from": "UUUU",
+   "to": "USAR",
+   "type": "competitor",
+   "what": "US rare earth processing in Utah",
+   "confidence": "medium",
+   "source": "EnkiAI critical minerals briefing 2026 (enkiai.com)",
+   "verified": "2026-12-07"
+  },
+  {
+   "from": "LYNAS",
+   "to": "USAR",
+   "type": "competitor",
+   "what": "Biggest rare earth producer outside China",
+   "confidence": "medium",
+   "source": "EnkiAI critical minerals briefing 2026 (enkiai.com)",
+   "verified": "2026-12-07"
+  },
+  {
+   "from": "ILUKA",
+   "to": "USAR",
+   "type": "competitor",
+   "what": "Australian rare earth refinery being built",
+   "confidence": "medium",
+   "source": "EnkiAI critical minerals briefing 2026 (enkiai.com)",
+   "verified": "2026-12-07"
+  },
+  {
+   "from": "DOD",
+   "to": "USAR",
+   "type": "partner",
+   "what": "Pentagon backs the buyer of USA Rare Earth's Brazil output (US SIIE, $750M); from 2027 US weapons may not use Chinese-made rare earth magnets, which helps US makers",
+   "confidence": "medium",
+   "source": "USA Rare Earth Q3 2026 results, 9 Nov 2026 (globenewswire.com); EnkiAI critical minerals briefing 2026 (enkiai.com)",
+   "verified": "2026-12-07"
   }
  ]
 }

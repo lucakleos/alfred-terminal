@@ -25,6 +25,7 @@ RES = [  # key, name, FRED series (real price), unit, ETF for the daily move, wh
     ("gold", "Gold", None, "", "GLD", "Rises when people want safety: wars, falling real interest rates, a weak dollar, central bank buying.", ["NEM"]),
     ("silver", "Silver", None, "", "SLV", "Half safe-haven, half industrial metal (solar panels, electronics).", ["NEM"]),
     ("copper", "Copper", "PCOPPUSDM", "$ per tonne", "CPER", "The 'economy metal': building, power grids, data centers and EVs all need it. China buys about half.", ["FCX"]),
+    ("rare", "Rare earths & strategic metals", None, "", "REMX", "Magnets for EVs, wind turbines, missiles and robots. China mines and refines most of it, so its export bans and US government deals move it.", ["USAR"]),
     ("alu", "Aluminium", "PALUMUSDM", "$ per tonne", None, "Used in cars, planes, packaging. Tariffs and Chinese output move it.", []),
     ("nickel", "Nickel", "PNICKUSDM", "$ per tonne", None, "Batteries and steel. Indonesia now produces most of the world's supply.", []),
     ("uranium", "Uranium", "PURANUSDM", "$ per pound", "URA", "Fuel for nuclear plants. New reactors and power deals for AI data centers push it up.", ["CEG", "SMR", "VST"]),

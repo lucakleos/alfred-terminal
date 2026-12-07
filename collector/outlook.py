@@ -1412,7 +1412,7 @@ def run(mode="daily"):
     v = targets.get("SPY", {}).get("votes") or {}
     print(f"  outlook: next session {target}, SPY votes up {v.get('up')} down {v.get('down')} of {v.get('have')}, "
           f"{len(idx)} sessions, {round(time.time() - t0)}s, errors: {list(errors)[:10]}", flush=True)
-    try:   # the same models on each of the 40 watchlist stocks (only when there is a new closing bar)
+    try:   # the same models on each of the 41 watchlist stocks (only when there is a new closing bar)
         import outlook_stocks
         outlook_stocks.run(F, list(idx), news, ev, mser, mode, errors)
     except Exception as e:

@@ -3,7 +3,7 @@
 // change, 5% drop, Bollinger breakout, stormy market); the economy backdrop; which models think alike; betting markets.
 // Data: data/outlook.json (collector/outlook.py + outlook_more.py). Every number is tested walk-forward on ~10 years.
 import { S, lazy, safe } from './store.js';
-import { esc, help, num, tabs } from './ui.js';
+import { esc, help, num, tabs, tk } from './ui.js';
 import { card, dshort, onSeg, seg, signed } from './aitech.js';
 import { lineChart } from './charts.js';
 import { bothWall } from './time.js';
@@ -354,7 +354,7 @@ function earnCard(E, t) {
     <p class="small dim">${sm?.gapShare != null ? `Typically ${P(Math.min(1, sm.gapShare))} of the reaction is already in the opening gap, before you can trade it. ` : ''}Report days: ${esc(E.src || 'SEC filings')}; next date: Nasdaq earnings calendar. The models know these days: the Range model and the volume, big-move and trend-change forecasts include them.</p>`);
 }
 
-// ---------------------------------------------------------------- all 40 stocks at a glance
+// ---------------------------------------------------------------- all 41 stocks at a glance
 const SORTS = [['list', 'Watchlist order'], ['up', 'Most models up'], ['down', 'Most models down'], ['qup', 'Quant: most above usual'], ['qdn', 'Quant: most below usual'],
   ['move', 'Biggest expected move'], ['vol', 'Volume spike chance'], ['big', 'Big-move chance'], ['drop', '10% drop risk'], ['earn', 'Earnings soonest']];
 const tally = (v) => (v ? `<span class="up">${v.up}▲</span> <span class="dn">${v.down}▼</span>` : '–');
@@ -427,24 +427,24 @@ function stocksToday(el, D, DS) {
   const P0 = DS.pooled?.[h]?.buckets || {};
   el.innerHTML = `
     <div class="cols3e">
-      ${card(`The council on 40 stocks: ${esc(HZ.find(([k]) => k === h)[1].toLowerCase())} ${help('For each stock, how many of our nine models lean up or down for this horizon. Across all 40 stocks and all test days, days where the models agreed have not been much better than the rest (Track record tab).')}`,
-        `${bar}<p class="small dim" style="margin-top:8px">Across all 40 stocks' test days, "most up" days went up ${P(P0.mostUp?.upRate)} vs ${P(P0.mostUp?.base)} usual; "most down" days ${P(P0.mostDown?.upRate)} vs ${P(P0.mostDown?.base)}.</p>`)}
+      ${card(`The council on 41 stocks: ${esc(HZ.find(([k]) => k === h)[1].toLowerCase())} ${help('For each stock, how many of our nine models lean up or down for this horizon. Across all 41 stocks and all test days, days where the models agreed have not been much better than the rest (Track record tab).')}`,
+        `${bar}<p class="small dim" style="margin-top:8px">Across all 41 stocks' test days, "most up" days went up ${P(P0.mostUp?.upRate)} vs ${P(P0.mostUp?.base)} usual; "most down" days ${P(P0.mostDown?.upRate)} vs ${P(P0.mostDown?.base)}.</p>`)}
       ${card(`Earnings in the next 2 weeks ${help('The session that reacts: a report after the close moves the next session. * = date estimated from past reports.')}`, ern)}
       ${card('Most unusual risk today', `<div class="small" style="display:grid;gap:8px"><div><span class="dim">Volume spike next session:</span> ${top('volSpike')}</div><div><span class="dim">Unusually big move:</span> ${top('bigMove')}</div><div><span class="dim">10% drop within a month:</span> ${top('drop10')}</div><div><span class="dim">Trend change in 2 weeks:</span> ${top('trendFlip')}</div></div>`)}
     </div>
-    ${card(`The 40 at a glance: ${esc(HZ.find(([k]) => k === h)[1].toLowerCase())} ${help('Each tile is one stock, grouped by theme. The stronger the green or red, the more of our nine models agree on up or down for the horizon picked below. The three small squares show next session, week and month side by side. Click a tile for the details. A lean, not a forecast you can trade on by itself: see the Track record tab.')}`, leanGrid(list, h))}
-    ${card(`All 40 stocks ${help('Click a stock for every model, its risk gauges, its earnings history and its track record. Colours: green/red when a chance is clearly above/below the usual rate; yellow when a risk is at least 1.5× its usual rate.')}`,
+    ${card(`The 41 at a glance: ${esc(HZ.find(([k]) => k === h)[1].toLowerCase())} ${help('Each tile is one stock, grouped by theme. The stronger the green or red, the more of our nine models agree on up or down for the horizon picked below. The three small squares show next session, week and month side by side. Click a tile for the details. A lean, not a forecast you can trade on by itself: see the Track record tab.')}`, leanGrid(list, h))}
+    ${card(`All 41 stocks ${help('Click a stock for every model, its risk gauges, its earnings history and its track record. Colours: green/red when a chance is clearly above/below the usual rate; yellow when a risk is at least 1.5× its usual rate.')}`,
       `<div class="row" style="gap:10px;align-items:center;margin-bottom:8px;flex-wrap:wrap">${seg('olh', HZ, h)}<span class="dim small">Sort</span><select id="olsort">${SORTS.map(([k, l]) => `<option value="${k}" ${k === (st.ss || 'list') ? 'selected' : ''}>${esc(l)}</option>`).join('')}</select></div>
       <div class="scrollx"><table class="grid stbl"><thead><tr><th>Stock</th><th title="Our nine models: how many lean up ▲ and down ▼ for this horizon. Second line: the seven imported models.">Our 9 models</th>
         <th class="r" title="Quant weighs all the other models by how right they have been on this stock: its chance of an up session / week / month vs the usual rate.">Quant</th>
         <th class="r" title="Range model: typical open-to-close move for the next session, and how busy vs its own past.">Session size</th>
         <th class="r" title="Chance of a volume spike next session (1.5× the 20-day average). Yellow = at least 1.5× its usual chance, grey = well below usual. Hover a number for the usual rate.">Volume spike</th><th class="r" title="Chance of an unusually big next session for this stock (3× its typical daily move).">Big move</th><th class="r" title="Chance of crossing to the other side of the 50-day average within 2 weeks.">Trend flip</th><th class="r" title="Chance of a close 10% below today&#39;s at some point in the next month.">10% drop</th><th title="Next report and, after the dot, the typical move on past reports. * = date estimated from past reports.">Earnings</th><th title="The model with the strongest track record on this stock (any horizon), shown only if it passed at least the "maybe real" luck test.">Best record</th></tr></thead>
-      <tbody>${rows}</tbody></table></div>`)}
+      <tbody>${rows}</tbody></table></div>${Object.keys(DS.young || {}).length ? `<p class="small dim" style="margin-top:8px">Not here yet: ${Object.entries(DS.young).map(([t, y]) => `${tk(t)} (trading since ${esc(dshort(y.first))}, ${num(y.sessions, 0)} of the ${num(y.needs, 0)} sessions the models need to test themselves first)`).join(', ')}.</p>` : ''}`)}
     <p class="small dim">Same models as for SPY and QQQ, each run on the stock's own daily prices (up to 10 years, less for younger listings) and tested walk-forward. Built ${esc(dshort(String(DS.generated).slice(0, 10)))} from closes up to ${esc(dshort(DS.lastBar))}. Single stocks react to their own news, which no model here reads: treat this as a second opinion next to the daily report.</p>`;
   el.querySelector('#olsort')?.addEventListener('change', (e) => { st.ss = e.target.value; save(); stocksToday(el, D, DS); });
 }
 
-// how each model did across all 40 stocks
+// how each model did across all 41 stocks
 function pbar(x, n) {
   const w = (v) => `${(v / (n || 1)) * 100}%`;
   return `<div class="pbar" title="Better than chance on ${x.pos} of ${n} stocks; beats chance (strong) on ${x.beat}, maybe on ${x.maybe}, worse on ${x.worse}">
@@ -469,13 +469,13 @@ function stocksRecord(el, D, DS) {
   const E = DS.pooled?.events || {}, EI = D.eventsInfo || {};
   el.innerHTML = `
     <div class="row" style="gap:10px;align-items:center;margin:4px 0 10px">${seg('olh', HZ, h)}<span class="dim small">${esc(HWHAT[h])}</span></div>
-    ${card(`Each model across the 40 stocks: ${esc(HZ.find(([k]) => k === h)[1].toLowerCase())} ${help('Every model was tested on each stock separately (walk-forward, like the index). If a model had no real skill it would look better than chance on about half the stocks (the white tick) just by luck. Stocks move together, so these are not 40 independent tests: a real edge should show up as clearly more than half, with a pooled hit rate above the expected one.')}`,
+    ${card(`Each model across the 41 stocks: ${esc(HZ.find(([k]) => k === h)[1].toLowerCase())} ${help('Every model was tested on each stock separately (walk-forward, like the index). If a model had no real skill it would look better than chance on about half the stocks (the white tick) just by luck. Stocks move together, so these are not 41 independent tests: a real edge should show up as clearly more than half, with a pooled hit rate above the expected one.')}`,
       `<div class="scrollx"><table class="grid"><thead><tr><th>Model</th><th>Stocks where it did better than chance ${help('Green = beats chance (luck test z ≥ 2), yellow = maybe (z 1 to 2), blue = better but could be luck. White tick = half the stocks, what luck alone gives.')}</th><th class="r">Median z</th><th class="r">Hit rate, all stocks</th><th class="r">Edge (points)</th><th class="r">Calls</th></tr></thead>
       <tbody><tr class="sec"><td colspan="6">Built by us</td></tr>${D.models.map(row).join('')}<tr class="sec"><td colspan="6">Imported</td></tr>${(D.published || []).map(row).join('')}</tbody></table></div>`)}
     <div class="cols2e">
-      ${card(`When our models agree, all 40 stocks pooled ${help('Every test day of every stock, grouped by how many of our nine models leaned the same way on that stock.')}`,
+      ${card(`When our models agree, all 41 stocks pooled ${help('Every test day of every stock, grouped by how many of our nine models leaned the same way on that stock.')}`,
         `<div class="scrollx"><table class="grid stbl"><thead><tr><th>Agreement</th><th class="r">Days</th><th class="r">Up</th><th class="r">Usual</th><th class="r">Diff.</th></tr></thead><tbody>${bk}</tbody></table></div>`)}
-      ${card(`Event forecasts across the 40 ${help('Median AUC over the stocks: 0.5 = guessing, 0.6 = useful, 0.7+ = good.')}`,
+      ${card(`Event forecasts across the 41 ${help('Median AUC over the stocks: 0.5 = guessing, 0.6 = useful, 0.7+ = good.')}`,
         `<table class="grid"><thead><tr><th>Event</th><th class="r">Median AUC</th><th class="r">Stocks</th></tr></thead><tbody>${['volSpike', 'bigMove', 'trendFlip', 'drop10'].filter((k) => E[k]).map((k) => `<tr><td>${esc(EI[k]?.name || k)}<div class="dim small">${esc(EI[k]?.horizon || '')}</div></td><td class="r"><b>${num(E[k].medAuc, 2)}</b></td><td class="r">${E[k].n}</td></tr>`).join('')}</tbody></table>`)}
     </div>`;
 }
@@ -558,7 +558,7 @@ function record(el, D, T, t) {
       <p class="small dim">${['volSpike', 'bigMove', 'trendFlip', 'drop5', 'drop10'].filter((k) => E[k]).map((k) => esc(EI[k]?.formula?.[0] || '')).join(' · ')}</p>`)}
     ${qc.length ? card(`Quant vs always buying the open ${help('Running total of session moves in percent, no costs: Quant goes long when its view is up and short when down.')}`, lineChart(qc.map((p) => dshort(p[0])), [
     { name: 'Quant', color: '#8b93ff', values: qc.map((p) => p[1]) }, { name: 'Always buy the open', color: 'rgba(255,255,255,.45)', dash: true, values: qc.map((p) => al[p[0]] ?? null) }], { h: 200, fmt: (v) => v.toFixed(0) + '%', refLine: 0, showLast: false })) : ''}
-    <p class="small dim">Test period ${esc(dshort(T.models.band?.stats?.from))} to ${esc(dshort(T.models.band?.stats?.to))}.${CUR.stock ? ` One stock has fewer test days than the index and moves more on its own news, so single-stock records are noisier: the <a href="#/outlook/record/STOCKS">record across all 40 stocks</a> is a better guide.` : ` Live record: ${num(L.days || 0, 0)} graded sessions so far.`}</p>`;
+    <p class="small dim">Test period ${esc(dshort(T.models.band?.stats?.from))} to ${esc(dshort(T.models.band?.stats?.to))}.${CUR.stock ? ` One stock has fewer test days than the index and moves more on its own news, so single-stock records are noisier: the <a href="#/outlook/record/STOCKS">record across all 41 stocks</a> is a better guide.` : ` Live record: ${num(L.days || 0, 0)} graded sessions so far.`}</p>`;
   el.querySelector('#relm')?.addEventListener('change', (e) => { st.rm = e.target.value; save(); el.querySelector('#relc').innerHTML = relChart(T.models[st.rm]); });
 }
 
@@ -654,7 +654,7 @@ function how(el, D) {
       <li><b>Imported models</b> are copied exactly as their authors published them (author, year and source on each), then tested the same way. Chronos is a ready-made neural network from Amazon that only reads past closes.</li>
       <li><b>Event forecasts</b> give the chance of something specific (a volume spike, a trend change, a 5% drop) and are graded with AUC: can they tell risky days from calm ones?</li>
       <li><b>Live record.</b> From launch, every next-session forecast is frozen before the open and graded after the close.</li>
-      <li><b>The 40 stocks.</b> The same models run on each watchlist stock's own prices (up to 10 years) and are tested the same way. Earnings days come from SEC filings: the earnings release (8-K item 2.02) that came before each quarterly 10-Q or annual 10-K, so other 2.02 filings such as delivery numbers don't count; the session that reacted is the report day or the next one, whichever traded more. Stocks get two extra forecasts (an unusually big move, a 10% drop instead of 5%) and the Range model adds a factor for earnings days measured on each stock. A 10% drop is too rare for one stock to learn from, so that forecast learns from all 40 stocks together.</li></ol>`)}
+      <li><b>The 41 stocks.</b> The same models run on each watchlist stock's own prices (up to 10 years) and are tested the same way. Earnings days come from SEC filings: the earnings release (8-K item 2.02) that came before each quarterly 10-Q or annual 10-K, so other 2.02 filings such as delivery numbers don't count; the session that reacted is the report day or the next one, whichever traded more. Stocks get two extra forecasts (an unusually big move, a 10% drop instead of 5%) and the Range model adds a factor for earnings days measured on each stock. A 10% drop is too rare for one stock to learn from, so that forecast learns from all 41 stocks together.</li></ol>`)}
     <div>
     ${card(`${esc(ri.name || 'Range')} <span class="dim small">${esc(ri.style || '')}</span>`, `<p>${esc(ri.idea || '')}</p><pre class="fml">${(ri.formula || []).map(esc).join('\n')}</pre><div class="dim small">Method: ${esc(ri.method || '')} · Data: ${esc(ri.data || '')}</div>`)}
     ${card('Model types', `<div class="legend" style="margin:0">${GROUPS.map(([g, l]) => `<span><i class="dot" style="background:${GCOL[g]}"></i>${esc(l)}</span>`).join('')}</div>`)}
@@ -686,7 +686,7 @@ function crowd(el, D, t) {
 }
 
 const TABS_STK = [['today', 'Today'], ['record', 'Track record'], ['score', 'Weekly scorecard'], ['map', 'Who thinks alike'], ['how', 'How they work']];
-const TABS_ALL = [['today', 'All 40 at a glance'], ['record', 'Track record across 40'], ['score', 'Weekly scorecard'], ['how', 'How they work']];
+const TABS_ALL = [['today', 'All 41 at a glance'], ['record', 'Track record across 41'], ['score', 'Weekly scorecard'], ['how', 'How they work']];
 
 export async function outlookPage(el, tab = 'today', t = '') {
   try { D = await lazy('outlook', 'outlook.json'); } catch { D = null; }
@@ -707,11 +707,11 @@ export async function outlookPage(el, tab = 'today', t = '') {
   const nModels = allMeta(D).length;
   const stocks = Object.values(DS?.stocks || {});
   const groups = [...new Set(stocks.map((x) => x.group))];
-  const pick = DS ? `<select id="olstk"><option value="STOCKS" ${kind === 'all' ? 'selected' : ''}>All 40 at a glance</option>${groups.map((g) => `<optgroup label="${esc(g)}">${stocks.filter((x) => x.group === g).map((x) => `<option value="${esc(x.t)}" ${x.t === st.t ? 'selected' : ''}>${esc(x.t)} · ${esc(x.name)}</option>`).join('')}</optgroup>`).join('')}</select>` : '';
-  const who = kind === 'idx' ? 'the index funds' : kind === 'all' ? 'each of your 40 watchlist stocks' : `<b>${esc(st.t)}</b> (${esc(det?.name || '')})`;
+  const pick = DS ? `<select id="olstk"><option value="STOCKS" ${kind === 'all' ? 'selected' : ''}>All 41 at a glance</option>${groups.map((g) => `<optgroup label="${esc(g)}">${stocks.filter((x) => x.group === g).map((x) => `<option value="${esc(x.t)}" ${x.t === st.t ? 'selected' : ''}>${esc(x.t)} · ${esc(x.name)}</option>`).join('')}</optgroup>`).join('')}</select>` : '';
+  const who = kind === 'idx' ? 'the index funds' : kind === 'all' ? 'each of your 41 watchlist stocks' : `<b>${esc(st.t)}</b> (${esc(det?.name || '')})`;
   el.innerHTML = `<h2>Session outlook</h2>
     <p class="lede">What ${nModels} models that think differently expect for ${who}: the <b>next New York session</b> (${esc(dshort(D.session))}, opening ${bothWall(D.session, '09:30')}), the <b>next week</b> and the <b>next month</b>, plus the chance of a volume spike, a trend change or a ${kind === 'idx' ? '5' : '10'}% drop${kind === 'idx' ? '' : ', and how earnings move each stock'}. They look forward, not at today's mood. Built ${esc(dshort(String((kind === 'idx' ? D : DS || D).generated).slice(0, 10)))} from closes up to ${esc(dshort(kind === 'idx' ? D.lastBar : DS?.lastBar || D.lastBar))}.</p>
-    <div class="row" style="gap:12px;align-items:center;margin-bottom:6px;flex-wrap:wrap">${seg('olt', [['SPY', 'SPY (S&amp;P 500)'], ['QQQ', 'QQQ (Nasdaq 100)'], ...(DS ? [['STOCKS', '40 stocks']] : [])], kind === 'idx' ? st.t : 'STOCKS')}${kind !== 'idx' ? pick : ''}</div>
+    <div class="row" style="gap:12px;align-items:center;margin-bottom:6px;flex-wrap:wrap">${seg('olt', [['SPY', 'SPY (S&amp;P 500)'], ['QQQ', 'QQQ (Nasdaq 100)'], ...(DS ? [['STOCKS', '41 stocks']] : [])], kind === 'idx' ? st.t : 'STOCKS')}${kind !== 'idx' ? pick : ''}</div>
     ${tabs(TB, tab, '#/outlook')}<div id="olb"></div>`;
   const body = el.querySelector('#olb');
   const draw = () => {
@@ -747,7 +747,7 @@ export async function outlookPage(el, tab = 'today', t = '') {
 }
 
 // ---------------------------------------------------------------- WEEKLY SCORECARD (S6)
-// What each model called on the 40 stocks last week (next-session calls, open to close) and how it went.
+// What each model called on the 41 stocks last week (next-session calls, open to close) and how it went.
 // Data: data/scorecard/<Monday>.json + index.json (collector/scorecard.py, after each evening run).
 let SCW = '';
 function hitBar(hit, calls, long) {
@@ -764,7 +764,7 @@ const cellCol = (o, n) => (!n ? 'rgba(255,255,255,.03)' : o / n > 0.5 ? `rgba(76
 async function scorecardTab(body, stock) {
   let ix; try { ix = await lazy('scIndex', 'scorecard/index.json'); } catch { ix = null; }
   if (!ix?.weeks?.length) {
-    body.innerHTML = card('Weekly scorecard', '<p class="dim">The first scorecard appears after the next evening robot run: every week the robots check what each model called on your 40 stocks and how it went.</p>');
+    body.innerHTML = card('Weekly scorecard', '<p class="dim">The first scorecard appears after the next evening robot run: every week the robots check what each model called on your 41 stocks and how it went.</p>');
     return;
   }
   const wk = ix.weeks.find((w) => w.week === SCW) ? SCW : ix.weeks[0].week;
@@ -856,6 +856,6 @@ export async function outlookStrip() {
     <span><span class="dim small">Quant: session · week · month</span><b>${P(T.models.quant?.p)} · ${P(w?.quant)} · ${P(m?.quant)}</b><span class="dim small">usual ${P(T.base)} · ${P(w?.base)} · ${P(m?.base)}</span></span>
     <span><span class="dim small">Expected session</span><b>${esc(r.word || '–')}</b><span class="dim small">range ${P(r.range, 1)}${dr?.p != null ? ` · 5% drop risk ${P(dr.p)}` : ''}</span></span>
     ${k?.p != null ? `<span><span class="dim small">Kalshi</span><b>${P(k.p)}</b><span class="dim small">close above yesterday</span></span>` : ''}
-    ${ds?.stocks ? `<span><span class="dim small">40 stocks, next session</span><b><span class="up">${sc.up} up</span> · <span class="dn">${sc.dn} down</span></b><span class="dim small">${sc.split} split${sc.earn ? ` · ${sc.earn} report${sc.earn === 1 ? '' : 's'} within 5 sessions` : ''}</span></span>` : ''}
+    ${ds?.stocks ? `<span><span class="dim small">41 stocks, next session</span><b><span class="up">${sc.up} up</span> · <span class="dn">${sc.dn} down</span></b><span class="dim small">${sc.split} split${sc.earn ? ` · ${sc.earn} report${sc.earn === 1 ? '' : 's'} within 5 sessions` : ''}</span></span>` : ''}
   </a>`;
 }

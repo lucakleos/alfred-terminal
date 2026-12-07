@@ -281,7 +281,7 @@ async function drawIntraday(el, t, tf, note) {
   new ResizeObserver(() => chart.applyOptions({ width: el.clientWidth })).observe(el);
 }
 
-// other companies where a person filed as an insider in the last 4 months (whole market): your 40 open here, the rest open SEC's insider list
+// other companies where a person filed as an insider in the last 4 months (whole market): your 41 open here, the rest open SEC's insider list
 export function elsewhereChips(list, n = 6) {
   if (!list?.length) return '';
   const mine = (t) => !!S.byT[t];
@@ -457,7 +457,7 @@ export async function personView(el, cik) {
   el.innerHTML = `<h2>${esc(niceName(p.name))} <span class="dim small">SEC id ${esc(cik)}</span></h2>
     ${card('Roles at your watchlist companies', table([{ h: 'Company', f: (r) => tk(r.t) }, { h: 'Role', f: (r) => esc(r.title || (r.director ? 'Director' : r.tenPct ? '10% owner' : '')) },
       { h: 'First / last filing', f: (r) => `${day(r.first)} – ${day(r.last)}` }], p.roles))}
-    ${card(`Also insider at (whole market) ${help('Other listed companies where this person filed an insider form (3, 4 or 5) in the last 4 months, from SEC\'s daily index of all filings. Your 40 open in the terminal; the others open SEC\'s list of insider trades for that company.')}`,
+    ${card(`Also insider at (whole market) ${help('Other listed companies where this person filed an insider form (3, 4 or 5) in the last 4 months, from SEC\'s daily index of all filings. Your 41 open in the terminal; the others open SEC\'s list of insider trades for that company.')}`,
       p.elsewhere?.length ? table([{ h: 'Company', f: (x) => elsewhereChips([x], 1) }, { h: 'Name', f: (x) => esc(x[1]) }, { h: 'Last insider filing', f: (x) => day(x[2]) }], p.elsewhere)
         : '<div class="dim small">No other company in the last 4 months of SEC insider filings.</div>')}
     ${card('Trades', table([{ h: 'Date', f: (x) => day(x.date) }, { h: 'Company', f: (x) => tk(x.t) }, { h: 'Type', f: (x) => esc(x.what) },

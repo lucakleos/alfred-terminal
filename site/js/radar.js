@@ -117,7 +117,7 @@ function tabRadar(el, q) {
         ${seg('lvl', [['strong', 'Strong'], ['watch', 'Strong + worth a look'], ['all', 'All scored']])}
         ${seg('side', [['buy', 'Buys'], ['sell', 'Sales'], ['both', 'Both']])}
         <label class="tg2"><input type="checkbox" id="rahead" ${st.ahead ? 'checked' : ''}> Catalyst still ahead</label>
-        <label class="tg2"><input type="checkbox" id="rmine" ${st.mine ? 'checked' : ''}> My 40 only</label>
+        <label class="tg2"><input type="checkbox" id="rmine" ${st.mine ? 'checked' : ''}> My 41 only</label>
         <select id="rsort"><option value="score">Highest score</option><option value="new">Newest report</option><option value="soon">Catalyst soonest</option></select>
         <span class="dim small">${L.length} cases</span></div>
       <div class="sigs">${L.slice(0, st.n).map((s) => sigCard(s)).join('') || '<div class="card"><p class="dim">Nothing matches. Try "All scored" or both buys and sales.</p></div>'}</div>

@@ -1,11 +1,11 @@
-"""Session outlook for the 40 watchlist stocks: the same 17 models + Quant as for SPY and QQQ, run on each stock's own
+"""Session outlook for the 41 watchlist stocks: the same 17 models + Quant as for SPY and QQQ, run on each stock's own
 prices, plus stock-only extras: earnings days (from SEC filings), an earnings multiplier in the Range model, a big-move
 forecast and a 10% drop forecast (instead of 5%).
 
 Called from outlook.run after the index funds. Runs only when there is a new closing bar (the morning robot run reuses
-the evening's result). The models for the 40 stocks run in parallel on the robot's CPU cores.
+the evening's result). The models for the 41 stocks run in parallel on the robot's CPU cores.
 
-Output: site/data/outlook_stocks.json (one line per stock + how each model did across all 40) and
+Output: site/data/outlook_stocks.json (one line per stock + how each model did across all 41) and
 site/data/outlook/<SYM>.json (the full detail for one stock, same shape as a target in outlook.json).
 Robot memory (state/cache): oh_stk (10 years of daily bars, fetched monthly), oh_earn (earnings report days),
 oh_chronos_stk (Chronos forecasts for the stocks).
@@ -27,7 +27,7 @@ from config import WATCHLIST, sec_symbol
 
 VERSION = 3             # bump when the stock models change, so the next run recomputes even without a new bar
 STK_START = "2014-01-01"
-MIN_ROWS = O.WARM + 300
+MIN_ROWS = O.WARM + 300   # sessions needed (about 3 years); younger stocks (USAR, listed March 2025) wait until they have them
 CHRONOS_ROWS = 750      # Chronos is replayed on the last ~3 years per stock (CPU time on the free robot)
 CHRONOS_BUDGET = 420    # seconds per run for all stocks together; the rest continues next run
 EARN_FROM = "2014-01-01"
@@ -437,7 +437,7 @@ def run(F, idx, news, ev, macro, mode, errors):
     est = earnings_days(errors)
     ext = cache_get("ext_earn", {}) or {}
     names = {s: (n, g) for s, n, g in WATCHLIST}
-    frames, tasks, earn = {}, [], {}
+    frames, tasks, earn, young = {}, [], {}, {}
     for sym, _, _ in WATCHLIST:
         rows = H.get(sym) or []
         df = pd.DataFrame(rows, columns=["d", "o", "h", "l", "c", "v"]).drop_duplicates("d", keep="last").set_index("d").astype(float)
@@ -445,7 +445,10 @@ def run(F, idx, news, ev, macro, mode, errors):
         first = df.index[0] if len(df) else None
         idx_T = [d for d in idx if first and d >= first]
         if len(idx_T) < MIN_ROWS:
-            errors[f"stk {sym}"] = f"only {len(idx_T)} sessions of history"
+            if len(idx_T) >= 60:   # a recent listing, not a data problem: the models start once it has enough history
+                young[sym] = {"sessions": len(idx_T), "needs": MIN_ROWS, "first": idx_T[0]}
+            else:
+                errors[f"stk {sym}"] = f"only {len(idx_T)} sessions of history"
             continue
         f = df.reindex(idx_T)
         f[["o", "h", "l", "c"]] = f[["o", "h", "l", "c"]].ffill(limit=3)
@@ -509,7 +512,7 @@ def run(F, idx, news, ev, macro, mode, errors):
     if not stocks:
         return
     write_json(DATA / "outlook_stocks.json", {"version": VERSION, "generated": iso(), "lastBar": idx[-1], "session": O.next_trading_day(idx[-1]),
-                                              "stocks": stocks, "pooled": pooled(results, meta_ids), "errors": {k: v for k, v in errors.items() if k.startswith(("stk", "earn", "chronos", "stocks"))},
+                                              "stocks": stocks, "young": young, "pooled": pooled(results, meta_ids), "errors": {k: v for k, v in errors.items() if k.startswith(("stk", "earn", "chronos", "stocks"))},
                                               "secs": {"chronos": round(t1 - t0), "models": round(time.time() - t1)},
                                               "chronosDone": left == 0 or bool(pipe_err), "chronosLeft": left})
     up = sum(1 for s in stocks.values() if s["hz"]["next"].get("bucket") in ("allUp", "mostUp"))

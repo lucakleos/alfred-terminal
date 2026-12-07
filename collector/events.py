@@ -33,7 +33,8 @@ GNEWS_Q = {"GOOGL": '"Alphabet" OR "Google"', "META": '"Meta Platforms" OR "Meta
            "AMZN": '"Amazon"', "LLY": '"Eli Lilly"', "MU": '"Micron"', "SMCI": '"Super Micro"', "SOUN": '"SoundHound"', "CEG": '"Constellation Energy"',
            "VST": '"Vistra"', "HIMS": '"Hims & Hers"', "LMT": '"Lockheed Martin"', "RKLB": '"Rocket Lab"', "ASTS": '"AST SpaceMobile"',
            "NEM": '"Newmont"', "UNP": '"Union Pacific"', "MCD": '"McDonald\'s"', "WMT": '"Walmart"', "BEAM": '"Beam Therapeutics"',
-           "VKTX": '"Viking Therapeutics"', "MRNA": '"Moderna"', "REGN": '"Regeneron"', "AMGN": '"Amgen"'}
+           "VKTX": '"Viking Therapeutics"', "MRNA": '"Moderna"', "REGN": '"Regeneron"', "AMGN": '"Amgen"',
+           "USAR": '"USA Rare Earth"'}
 
 TAG = re.compile(r"<[^>]+>")
 

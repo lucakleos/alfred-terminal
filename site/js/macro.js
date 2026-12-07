@@ -54,7 +54,7 @@ export async function watchTable(el) {
       if (x == null) return 1; if (y == null) return -1;
       return (x > y ? 1 : x < y ? -1 : 0) * wSort.dir;
     });
-    el.innerHTML = `<h2>Watchlist</h2><p class="lede">Every number the robots calculate for your 40 stocks, in one table. Click a column to sort it, or a ticker to open the company.</p>
+    el.innerHTML = `<h2>Watchlist</h2><p class="lede">Every number the robots calculate for your 41 stocks, in one table. Click a column to sort it, or a ticker to open the company.</p>
       <div class="card scrollx"><table class="grid"><thead><tr>${cols.map(([k, l]) => `<th class="sortable ${k === 'name' || k === 't' ? '' : 'r'}" data-k="${k}">${l}${wSort.k === k ? (wSort.dir > 0 ? ' ↑' : ' ↓') : ''}</th>`).join('')}</tr></thead>
       <tbody>${rows.map((f) => `<tr>${cols.map(([k, , fn]) => `<td class="${k === 'name' || k === 't' ? '' : 'r'}" style="white-space:nowrap">${fn(f)}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`;
     el.querySelector('thead').onclick = (e) => {
