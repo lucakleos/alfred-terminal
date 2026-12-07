@@ -253,10 +253,10 @@ async function drawIntraday(el, t, tf, note) {
     const r = S.live[t];
     const step = tf === '5m' ? 5 : 15;
     const agg = {};
-    for (const [m, v, o, c] of r?.mins || []) {
+    for (const [m, v, o, c, hi, lo] of r?.mins || []) {
       const k = Math.floor(m / step) * step * 60;
       const a = agg[k] || (agg[k] = { time: k, open: o, high: Math.max(o, c), low: Math.min(o, c), close: c, v: 0 });
-      a.high = Math.max(a.high, o, c); a.low = Math.min(a.low, o, c); a.close = c; a.v += v;
+      a.high = Math.max(a.high, o, c, hi ?? c); a.low = Math.min(a.low, o, c, lo ?? c); a.close = c; a.v += v;
     }
     rows = Object.values(agg);
     src = src || 'Built from the live feed since this page opened (add an Alpaca key in Settings for full history)';

@@ -1,5 +1,5 @@
 // Data loading, live prices and on-site live alerts.
-import { expectedVolumeShare, minutesIntoSession } from './time.js';
+import { expectedVolumeShare, minutesIntoSession, nyToday } from './time.js';
 
 const listeners = new Set();
 export const on = (fn) => { listeners.add(fn); return () => listeners.delete(fn); };
@@ -66,7 +66,20 @@ export function startRefresh() {
 let ws, wsTimer, pollTimer, backoff = 2000;
 
 function liveRow(t) {
-  return S.live[t] || (S.live[t] = { p: null, t: 0, dayVol: 0, minute: null, minVol: 0, mins: [], o: null, h: null, l: null, pc: null });
+  return S.live[t] || (S.live[t] = { p: null, t: 0, day: null, dayVol: 0, volFrom: null, minute: null, minVol: 0, mins: [], o: null, h: null, l: null, pc: null });
+}
+
+// Previous session's close for a stock. The hourly robot can store today's unfinished bar as the
+// "last" bar, so only use "last" as the base when it is from an earlier day.
+function baseClose(f) {
+  if (!f) return null;
+  if (f.date && f.date === nyToday()) return f.prevClose ?? null;
+  return f.last ?? null;
+}
+// Yesterday's high/low (null when the stored bar is today's unfinished one).
+function prevDayRange(f) {
+  if (!f || (f.date && f.date === nyToday())) return {};
+  return { high: f.high, low: f.low };
 }
 
 export function symbols() {
@@ -85,18 +98,31 @@ export function startLive() {
     for (const s of symbols()) ws.send(JSON.stringify({ type: 'subscribe', symbol: s }));
   };
   ws.onmessage = (ev) => {
-    const m = JSON.parse(ev.data);
-    if (m.type !== 'trade') return;
+    let m;
+    try { m = JSON.parse(ev.data); } catch { return; }
+    if (m.type === 'error') { S.feed = { state: 'error', msg: 'Feed error: ' + (m.msg || 'check the key in Settings') }; emit('feed'); return; }
+    if (m.type !== 'trade' || !Array.isArray(m.data)) return;
     const touched = new Set();
-    for (const tr of m.data) {
+    const today = nyToday();
+    for (const tr of m.data.slice().sort((a, b) => a.t - b.t)) {
       const r = liveRow(tr.s);
-      r.p = tr.p; r.t = tr.t; r.dayVol += tr.v || 0;
+      if (tr.t < r.t - 5000) { // late, out-of-order print: count its volume but don't let it move the price back
+        if (r.day === today && minutesIntoSession(new Date(tr.t)) != null) r.dayVol += tr.v || 0;
+        continue;
+      }
       const minute = Math.floor(tr.t / 60000);
       if (r.minute !== minute) {
-        if (r.minute != null) { r.mins.push([r.minute, r.minVol, r.minOpen, r.p]); if (r.mins.length > 60) r.mins.shift(); }
-        r.minute = minute; r.minVol = 0; r.minOpen = tr.p;
+        // close the finished minute with ITS last price (before this new trade changes r.p)
+        if (r.minute != null) { r.mins.push([r.minute, r.minVol, r.minOpen, r.p, r.minHigh, r.minLow]); if (r.mins.length > 400) r.mins.shift(); }
+        r.minute = minute; r.minVol = 0; r.minOpen = tr.p; r.minHigh = tr.p; r.minLow = tr.p;
       }
+      r.p = tr.p; r.t = Math.max(r.t, tr.t);
+      r.minHigh = Math.max(r.minHigh, tr.p); r.minLow = Math.min(r.minLow, tr.p);
       r.minVol += tr.v || 0;
+      // day volume: regular session only, restarted each new day (the page may stay open overnight)
+      if (r.day !== today) { r.day = today; r.dayVol = 0; r.volFrom = null; }
+      const sm = minutesIntoSession(new Date(tr.t));
+      if (sm != null) { if (r.volFrom == null) r.volFrom = sm; r.dayVol += tr.v || 0; }
       touched.add(tr.s);
     }
     touched.forEach(checkLive);
@@ -122,7 +148,7 @@ function pollQuotes(key) {
     const s = list[i++ % list.length];
     try {
       const q = await (await fetch(`https://finnhub.io/api/v1/quote?symbol=${encodeURIComponent(s)}&token=${encodeURIComponent(key)}`)).json();
-      if (q && q.c) {
+      if (q && q.c && q.pc) {
         const r = liveRow(s);
         Object.assign(r, { o: q.o, h: q.h, l: q.l, pc: q.pc });
         if (!r.p || (q.t * 1000 > r.t)) { r.p = q.c; r.t = q.t * 1000; }
@@ -139,7 +165,7 @@ export function px(t) {
   const f = S.byT[t] || (S.overview?.benchmarks || []).find((b) => b.t === t) || {};
   const r = S.live[t];
   if (r && r.p) {
-    const pc = r.pc || f.last;
+    const pc = r.pc || baseClose(f) || (f.last && f.chg != null ? f.last / (1 + f.chg / 100) : null);
     return { p: r.p, chg: pc ? (r.p / pc - 1) * 100 : null, live: Date.now() - r.t < 120000, ts: r.t, o: r.o, h: r.h, l: r.l, pc };
   }
   return { p: f.last, chg: f.chg, live: false, ts: null, o: f.open, h: f.high, l: f.low, pc: f.prevClose };
@@ -148,10 +174,12 @@ export function px(t) {
 // Intraday "volume pace": today's live volume vs what's normal by this time of day.
 export function volPace(t) {
   const r = S.live[t]; const f = S.byT[t];
-  if (!r || !f || !f.avgVol20) return null;
+  if (!r || !f || !f.avgVol20 || r.day !== nyToday() || r.volFrom == null) return null;
   const m = minutesIntoSession();
-  if (m == null || m < 5) return null;
-  return r.dayVol / (f.avgVol20 * expectedVolumeShare(m));
+  // The feed only sees trades since this page opened, so compare with the normal volume for that same stretch.
+  if (m == null || m - r.volFrom < 5) return null;
+  const share = expectedVolumeShare(m) - (r.volFrom > 0 ? expectedVolumeShare(r.volFrom) : 0);
+  return share > 0.005 ? r.dayVol / (f.avgVol20 * share) : null;
 }
 
 // ---------------------------------------------------------------- live alerts (kept on this browser only)
@@ -185,7 +213,7 @@ function checkLive(t) {
     if (Math.abs(ch) >= lim) addLive(`fast:${t}:${ch > 0 ? 'u' : 'd'}`, 'med', t, `${t} moved ${ch > 0 ? '+' : ''}${ch.toFixed(1)}% in 5 min`, `Now ${r.p}`);
   }
   // 4) breaking yesterday's high/low (key levels)
-  const prevBar = f;
+  const prevBar = prevDayRange(f);
   if (prevBar.high && r.p > prevBar.high * 1.001) addLive(`pdh:${t}`, 'low', t, `${t} above yesterday's high (${prevBar.high})`, '');
   if (prevBar.low && r.p < prevBar.low * 0.999) addLive(`pdl:${t}`, 'low', t, `${t} below yesterday's low (${prevBar.low})`, '');
 }

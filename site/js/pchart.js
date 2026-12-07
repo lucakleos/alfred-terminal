@@ -65,7 +65,15 @@ async function intraday(t) {
   const live = S.live?.[t]?.mins || [];
   if (live.length) {
     const have = new Set(rows.map((r) => r[0]));
-    for (const [m, v, o, c] of live) { const k = m * 60 - ((m * 60) % 300); if (!have.has(k)) rows.push([k, o, Math.max(o, c), Math.min(o, c), c, v]); }
+    const add = {};
+    for (const [m, v, o, c, hi, lo] of live) {
+      const k = m * 60 - ((m * 60) % 300);
+      if (have.has(k)) continue;
+      const b = add[k];
+      if (!b) add[k] = [k, o, Math.max(o, c, hi ?? c), Math.min(o, c, lo ?? c), c, v];
+      else { b[2] = Math.max(b[2], o, c, hi ?? c); b[3] = Math.min(b[3], o, c, lo ?? c); b[4] = c; b[5] += v; }
+    }
+    rows.push(...Object.values(add));
     rows.sort((a, b) => a[0] - b[0]);
   }
   return (intraCache[t] = rows.filter((r) => { const w = wall(new Date(r[0] * 1000), NY); const m = w.h * 60 + w.mi; return m >= 570 && m < 960; }));
