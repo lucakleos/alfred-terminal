@@ -5,7 +5,7 @@
 // how the price reacted since. Calendar items add how sure the date is, the estimate vs the previous
 // number, and what usually happens on such days (measured on ~5 years of prices).
 import { ES, NY, exact, fromWall, wall } from './time.js';
-import { S, allAlerts, lazy, seen } from './store.js';
+import { S, allAlerts, lazy, on, px, seen } from './store.js';
 import { esc, help, tk } from './ui.js';
 
 const MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
@@ -13,6 +13,35 @@ const pad = (n) => String(n).padStart(2, '0');
 const toMs = (x) => (typeof x === 'number' ? (x < 1e12 ? x * 1000 : x) : Date.parse(x));
 const signed = (x, d = 1) => (x == null ? '–' : `${x > 0 ? '+' : ''}${Number(x).toFixed(d)}%`);
 const cls = (x) => (x > 0 ? 'up' : x < 0 ? 'dn' : '');
+
+// The number on the right of a news item = how much the stock moved SINCE the item came out
+// (price then vs now). It is not a good/bad score for the news. With live prices on, it is
+// recomputed from the live price; otherwise it is as of the robots' last run (hourly).
+const MOVE_TIP = 'How much the stock moved since this came out (price then vs price now). It is not a good or bad score for the news: big news is often already in the price, because the stock moved before the article was written.';
+function moveNow(r) {
+  if (!r || r.pct == null) return null;
+  if (r.p0 && /^since/i.test(r.label || '')) { const q = px(r.t); if (q.live && q.p) return { pct: (q.p / r.p0 - 1) * 100, live: true }; }
+  return { pct: r.pct, live: false };
+}
+function moveHtml(r, cssBox) {
+  const m = moveNow(r);
+  if (!m) return '';
+  const since = /^since/i.test(r.label || '');
+  const lab = since ? `since news${m.live ? ' · live' : ''}` : (r.label || '').toLowerCase();
+  return `<span class="${cssBox}" title="${esc(since ? MOVE_TIP : r.label || '')}" ${since && r.p0 ? `data-mv="${esc(r.t)}" data-p0="${r.p0}"` : ''}><span class="dim small">${esc(r.t)}</span><b class="${cls(m.pct)}">${signed(m.pct)}</b><span class="dim small mv-l">${esc(lab)}</span></span>`;
+}
+// keep the "since news" numbers moving with the live feed (at most every 2 s)
+let mvT = 0;
+on((what) => {
+  if (what !== 'live' || Date.now() - mvT < 2000) return;
+  mvT = Date.now();
+  document.querySelectorAll('[data-mv]').forEach((el) => {
+    const q = px(el.dataset.mv); const p0 = +el.dataset.p0;
+    if (!q.live || !q.p || !p0) return;
+    const pct = (q.p / p0 - 1) * 100; const b = el.querySelector('b');
+    b.textContent = signed(pct); b.className = cls(pct); el.querySelector('.mv-l').textContent = 'since news · live';
+  });
+});
 
 function clock(ms) {
   const d = new Date(ms), n = wall(d, NY), e = wall(d, ES);
@@ -100,7 +129,7 @@ export function feedItem(i, { unread = false, explain = '', compact = false } = 
       ${meta}
       <details class="ev-more"><summary>Details${what.length ? `<span class="dim">: ${what.join(', ')}</span>` : ''}</summary><dl class="ev-f">${facts.map(([a, b]) => `<dt>${a}</dt><dd>${b}</dd>`).join('')}</dl></details>
     </div>
-    <div class="ev-r">${r && r.pct != null ? `<span class="dim small">${esc(r.t)}</span><b class="${cls(r.pct)}">${signed(r.pct)}</b><span class="dim small">${esc((r.label || '').toLowerCase())}</span>` : ''}</div>
+    <div class="ev-r">${moveHtml(r, 'mv')}</div>
   </article>`;
 }
 
@@ -467,6 +496,6 @@ export async function latestRows(n = 10) {
       <div><div><span class="kb ${k[1]}">${k[0]}</span> <span class="tb ${tr[1]}" title="${esc(i.trust?.why || '')}">${tr[0]}</span> ${(i.tickers || []).slice(0, 3).map((t) => tk(t)).join(' ')}</div>
       <a href="${i.source?.url ? esc(i.source.url) : '#/news'}" ${i.source?.url ? 'target="_blank" rel="noopener"' : ''}>${esc(i.title)}</a>
       <div class="dim small">${esc(i.source?.name || '')}${i.nSources > 1 ? ` + ${i.nSources - 1} more` : ''} · ${ago(i.ts * 1000)}</div></div>
-      <span class="r">${r && r.pct != null ? `<b class="${cls(r.pct)}">${signed(r.pct)}</b><span class="dim small">${esc(r.t)}</span>` : ''}</span></div>`;
+      <span class="r">${moveHtml(r, 'mv')}</span></div>`;
   }).join('');
 }

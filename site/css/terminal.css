@@ -958,3 +958,6 @@ table.scgrid th { height: 40px; } table.scgrid th span { transform: rotate(-60de
 }
 .tl-p:last-of-type span { transform: translateX(-30%); }
 @media (max-width:760px) { .quad .pill { white-space: normal; } .quad > div { min-width: 0; } .tl { margin-right: 24px; } }
+/* "since news" move on news items */
+.mv { display: flex; flex-direction: column; align-items: flex-end; gap: 2px; cursor: help; }
+@media (max-width: 1100px) { .ev-r .mv { flex-direction: row; align-items: baseline; gap: 8px; } }

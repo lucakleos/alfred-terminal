@@ -328,6 +328,7 @@ const G = [
   [['Cash vs profit'], 'Cash the business actually brought in (cash from operations) compared with the profit it reported. Well below 1× for a long time can mean profits that are not turning into cash.'],
   [['Share count'], 'Change in the number of shares over a year. Up = dilution (new shares, often from stock pay), so each share owns a smaller slice. Down = buybacks.'],
   [['Price reaction'], 'How the stock moved on the session that first reacted to the last earnings report, and how much it gapped at the open.'],
+  [['Since news', 'since news · live', 'Since first reported'], 'The % on the right of a news item: how much the stock moved from the moment the news came out until now. It is not a good or bad score for the news. Big news is often already in the price, because the stock moved before the article was written. With live prices on it updates live; otherwise it is as of the robots\' last hourly run.'],
   [['Chance'], 'How often this happened in similar situations in the past. It is a measured frequency, not a promise.'],
   [['Previous', 'Previous reading'], 'The last published number for the same data, so you can see if things are getting better or worse.'],
   [['Last time'], 'What the result was the last time this same release came out, what was expected then, and how the S&P 500 moved that day.'],

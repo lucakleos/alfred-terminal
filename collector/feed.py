@@ -312,6 +312,15 @@ class Px:
     def since(self, t, ts):
         """% move from the price at the moment ts (the last trade before it, pre/after-hours included) to the latest price.
         None when nothing has traded since."""
+        r = self.since_p0(t, ts)
+        return r[0] if r else None
+
+    def base(self, t, ts):
+        """The price when the item came out (the site recomputes the move from it with live prices)."""
+        r = self.since_p0(t, ts)
+        return r[1] if r else None
+
+    def since_p0(self, t, ts):
         if not t or ts is None:
             return None
         ib = self.intraday(t)
@@ -328,7 +337,7 @@ class Px:
                 return None
             p0 = prev[-1][4]
         p1, _ = self.last(t)
-        return round((p1 / p0 - 1) * 100, 2) if p0 and p1 else None
+        return (round((p1 / p0 - 1) * 100, 2), round(p0, 4)) if p0 and p1 else None
 
 
 def base_rate(px, dates, t="SPY"):
@@ -839,7 +848,7 @@ def build(over, alerts, graph):
                           "sub": "Late filing notices, auditor changes and 'non-reliance' items are rare and usually serious." if form.startswith("NT") or "4.02" in (f.get("items") or "") else "",
                           "topic": "Official filing", "source": {"name": "SEC EDGAR", "url": f.get("url")},
                           "trust": {"level": "official", "why": "Legal filing with the US market regulator."}, "compare": cmp,
-                          "reaction": {"t": t, "label": "Since filed", "pct": r} if r is not None else None, "tickers": [t], "linked": links.get(t, [])[:4]})
+                          "reaction": {"t": t, "label": "Since filed", "pct": r, "p0": px.base(t, ts)} if r is not None else None, "tickers": [t], "linked": links.get(t, [])[:4]})
     # robot alerts (price, volume, setups, insiders, news spikes)
     for a in alerts or []:
         if a.get("kind") in ("filing", "macro", "earnings") or (a.get("ts") or "") < lo:
@@ -851,7 +860,7 @@ def build(over, alerts, graph):
                       "title": a["title"], "sub": a.get("detail") or "", "topic": "Insider trade" if ins else "Robot alert",
                       "source": {"name": "SEC Form 4 (insider filing)" if ins else "Black Terminal robots, from exchange prices and volumes", "url": a.get("url")},
                       "trust": {"level": "official" if ins else "measured", "why": "Insiders must report trades to the SEC within 2 business days." if ins else "Calculated from the day's prices and volumes; no opinion involved."},
-                      "compare": [c for c in [a.get("compare")] if c], "reaction": {"t": a.get("t"), "label": "Since then", "pct": r} if r is not None and a.get("t") else None,
+                      "compare": [c for c in [a.get("compare")] if c], "reaction": {"t": a.get("t"), "label": "Since then", "pct": r, "p0": px.base(a.get("t"), ts)} if r is not None and a.get("t") else None,
                       "tickers": [a["t"]] if a.get("t") else [], "linked": links.get(a.get("t"), [])[:4], "alertId": a["id"], "sev": a.get("sev")})
     # Congress trades in your stocks: one item per disclosure (a member often reports several trades at once)
     groups = {}
@@ -1062,7 +1071,7 @@ def news_stories(px, links, lo_ts):
                     "source": {"name": lead["pub"] or "Unknown", "url": lead.get("url")}, "trust": {"level": level, "why": why},
                     "sources": [{"name": p, "url": r.get("url"), "tier": r["tier"]} for p, r in list(pubs.items())[:8]], "nSources": len(pubs),
                     "tickers": tickers[:5], "linked": links.get(t0, [])[:4] if t0 else [], "tone": round(sum(sents) / len(sents), 2) if sents else None,
-                    "reaction": {"t": t0 or "SPY", "label": "Since first reported", "pct": react} if react is not None else None, "w": sorted(c["w"])[:30]})
+                    "reaction": {"t": t0 or "SPY", "label": "Since first reported", "pct": react, "p0": px.base(t0 or "SPY", c["first"])} if react is not None else None, "w": sorted(c["w"])[:30]})
     # "earlier on this": an older story on the same stock with similar words
     by_t = {}
     for s in sorted(out, key=lambda s: s["ts"]):
