@@ -1,0 +1,9 @@
+{"vibe": "Risk-off", "picks": [
+{"t": "TSLA", "bias": "Bearish", "why": "#1 trend odds: SpaceX merger off, gap 2x ATR, below 50/200-day"},
+{"t": "NVDA", "bias": "Bearish", "why": "#2: filing deadline Wed, analyst downgrades, models week/month down"},
+{"t": "AMD", "bias": "Lean bearish", "why": "#3: follows NVDA, models week 0/4"},
+{"t": "MU", "bias": "Lean bearish", "why": "#4: follows NVDA, Bernstein downgrade, models next 0/4"},
+{"t": "ORCL", "bias": "Lean bearish", "why": "#5: new 3-year low, earnings ~14 Dec; stronger over weeks"},
+{"t": "IONQ", "bias": "Mixed", "why": "Big move likely (trend-flip 45%), direction unclear"},
+{"t": "LLY", "bias": "Lean bullish", "why": "Month trend: healthcare rotation, models month 4/1"}
+]}
