@@ -1,10 +1,10 @@
 // Watchlist page: Luca's 4 trading stocks, live. Prices, minute chart with VWAP, news, SEC filings, insider trades,
 // halts, StockTwits chatter, big holders. Live data comes from the site's own helper (/api/..., see worker.js),
 // prices also from the Finnhub feed when a key is saved. Refreshes every 20 s in the session, every 2 min outside it.
-import { S, addLive, lazy, px, settings } from './store.js';
+import { S, addLive, company, lazy, px, settings } from './store.js';
 import { NY, both, fromWall, session, minutesIntoSession, expectedVolumeShare } from './time.js';
 import { esc, help, num, pct } from './ui.js';
-import { HALT_REASON, TYPE_LABEL } from './livesrc.js';
+import { HALT_REASON, TYPE_LABEL, filingItems } from './livesrc.js';
 
 export const FOCUS_DEFAULT = ['USAR', 'WRBY', 'UMAC', 'FLY'];
 const NAMES = { USAR: 'USA Rare Earth', WRBY: 'Warby Parker', UMAC: 'Unusual Machines', FLY: 'Firefly Aerospace' };
@@ -29,6 +29,11 @@ async function refresh(force) {
   ]);
   if (force || Date.now() - L.slowAt > 15 * 60000) { L.slowAt = Date.now(); jobs.push(...list.map((s) => api(`/api/slow?s=${s}`).then((d) => { L.slow[s] = d; }))); }
   const res = await Promise.allSettled(jobs);
+  // SEC can refuse the live helper: use the filings the hourly robots collected instead
+  await Promise.all(list.map(async (s) => {
+    const d = L.live[s]; if (!d || d.src?.sec === 'ok' || d.robotSec) return;
+    try { const c = await company(s); d.feed = [...d.feed, ...filingItems(c.filings).filter((f) => Date.now() / 1000 - f.ts < 30 * 86400)].sort((a, b) => b.ts - a.ts); d.robotSec = true; delete d.src.sec; } catch { /* no company file yet */ }
+  }));
   const bad = res.filter((r) => r.status === 'rejected');
   L.err = bad.length === res.length ? bad[0].reason.message : null;
   noticeNew();
