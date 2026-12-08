@@ -1,68 +1,72 @@
 """One-off check of candidate free sources from a GitHub runner (manual workflow). Prints status + a short sample."""
+import json
 import os
-import time
 import requests
 
 UA = {"User-Agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Safari/537.36",
       "Accept": "application/json,text/html,application/xml;q=0.9,*/*;q=0.8"}
-FH = os.environ.get("FINNHUB_KEY", "")
-SEC = {"User-Agent": os.environ.get("SEC_USER_AGENT", "research bot admin@example.com")}
-NQ = {"Origin": "https://www.nasdaq.com", "Referer": "https://www.nasdaq.com/"}
+FRED = os.environ.get("FRED_KEY", "")
+GH = os.environ.get("GITHUB_TOKEN", "")
 
 
-def show(name, url, headers=None, n=400, params=None):
+def show(name, url, headers=None, n=500, params=None):
     try:
         r = requests.get(url, headers={**UA, **(headers or {})}, timeout=25, params=params)
         body = r.text
-        print(f"\n=== {name}: {r.status_code} {len(body)} bytes {r.headers.get('content-type', '')[:40]} cors={r.headers.get('access-control-allow-origin')}")
+        print(f"\n=== {name}: {r.status_code} {len(body)} bytes {r.headers.get('content-type', '')[:40]}")
         print(body[:n].replace("\n", " "))
     except Exception as e:
         print(f"\n=== {name}: ERROR {str(e)[:200]}")
 
 
-fh = "https://finnhub.io/api/v1"
-for s in ["UMAC", "FLY"]:
-    show(f"fh profile {s}", f"{fh}/stock/profile2", params={"symbol": s, "token": FH})
-    show(f"fh quote {s}", f"{fh}/quote", params={"symbol": s, "token": FH})
-s = "USAR"
-show("fh company-news", f"{fh}/company-news", params={"symbol": s, "from": "2025-12-01", "to": "2026-12-08", "token": FH}, n=600)
-show("fh insider-tx", f"{fh}/stock/insider-transactions", params={"symbol": s, "token": FH})
-show("fh insider-sentiment", f"{fh}/stock/insider-sentiment", params={"symbol": s, "from": "2026-01-01", "to": "2026-12-08", "token": FH})
-show("fh recommendation", f"{fh}/stock/recommendation", params={"symbol": s, "token": FH})
-show("fh upgrade-downgrade", f"{fh}/stock/upgrade-downgrade", params={"symbol": s, "token": FH})
-show("fh price-target", f"{fh}/stock/price-target", params={"symbol": s, "token": FH})
-show("fh social", f"{fh}/stock/social-sentiment", params={"symbol": s, "token": FH})
-show("fh ownership", f"{fh}/stock/ownership", params={"symbol": s, "token": FH})
-show("fh fund-ownership", f"{fh}/stock/fund-ownership", params={"symbol": s, "token": FH})
-show("fh candle 1m", f"{fh}/stock/candle", params={"symbol": s, "resolution": "1", "from": int(time.time()) - 86400 * 5, "to": int(time.time()), "token": FH})
-show("fh press", f"{fh}/press-releases", params={"symbol": s, "token": FH})
-show("stocktwits", "https://api.stocktwits.com/api/2/streams/symbol/USAR.json", n=600)
-show("reddit search", "https://www.reddit.com/search.json?q=USAR&sort=new&limit=3", n=300)
-show("reddit rss", "https://www.reddit.com/search.rss?q=USAR&sort=new", n=300)
-show("halts rss", "https://www.nasdaqtrader.com/rss.aspx?feed=tradehalts", n=600)
-show("gnews", "https://news.google.com/rss/search?q=%22USA+Rare+Earth%22+when:2d&hl=en-US&gl=US&ceid=US:en", n=300)
-show("nq institutional", "https://api.nasdaq.com/api/company/USAR/institutional-holdings?limit=5&type=TOTAL&sortColumn=marketValue", headers=NQ, n=700)
-show("nq insider", "https://api.nasdaq.com/api/company/USAR/insider-trades?limit=5&type=ALL", headers=NQ, n=500)
-show("nq short interest", "https://api.nasdaq.com/api/quote/USAR/short-interest?assetClass=stocks", headers=NQ, n=500)
-show("nq news", "https://api.nasdaq.com/api/news/topic/articlebysymbol?q=USAR|stocks&offset=0&limit=5", headers=NQ, n=500)
-show("nq chart 1m", "https://api.nasdaq.com/api/quote/USAR/chart?assetclass=stocks&charttype=rs", headers=NQ, n=400)
-show("nq realtime trades", "https://api.nasdaq.com/api/quote/USAR/realtime-trades?limit=5", headers=NQ, n=400)
-show("nq info", "https://api.nasdaq.com/api/quote/FLY/info?assetclass=stocks", headers=NQ, n=400)
-show("nq info umac", "https://api.nasdaq.com/api/quote/UMAC/info?assetclass=stocks", headers=NQ, n=400)
-show("sec tickers", "https://www.sec.gov/files/company_tickers.json", headers=SEC, n=100)
-show("sec current 8-K atom", "https://www.sec.gov/cgi-bin/browse-edgar?action=getcurrent&type=8-K&count=10&output=atom", headers=SEC, n=300)
-show("sec efts", "https://efts.sec.gov/LATEST/search-index?q=%22USA%20Rare%20Earth%22&forms=SC%2013D,SC%2013G", headers=SEC, n=300)
-show("seekingalpha rss", "https://seekingalpha.com/api/sa/combined/USAR.xml", n=300)
-show("yahoo rss", "https://feeds.finance.yahoo.com/rss/2.0/headline?s=USAR&region=US&lang=en-US", n=300)
-show("benzinga rss", "https://www.benzinga.com/feed", n=200)
-show("prnewswire rss", "https://www.prnewswire.com/rss/news-releases-list.rss", n=200)
-show("globenewswire rss", "https://www.globenewswire.com/RssFeed/orgclass/1/feedTitle/GlobeNewswire%20-%20News%20about%20Public%20Companies", n=200)
-show("businesswire rss", "https://feed.businesswire.com/rss/home/?rss=G1QFDERJXkJeEFtRWA==", n=200)
-show("accesswire", "https://www.accessnewswire.com/newsroom/api", n=200)
-show("finviz", "https://finviz.com/quote.ashx?t=USAR", n=200)
-show("alpaca news nokey", "https://data.alpaca.markets/v1beta1/news?symbols=USAR&limit=2", n=200)
-show("tipranks", "https://www.tipranks.com/api/stocks/getData/?name=USAR", n=300)
-show("marketbeat", "https://www.marketbeat.com/stocks/NASDAQ/USAR/", n=200)
-show("openinsider", "http://openinsider.com/screener?s=USAR", n=200)
-show("cboe options", "https://cdn.cboe.com/api/global/delayed_quotes/options/USAR.json", n=400)
-show("finra short vol", "https://cdn.finra.org/equity/regsho/daily/CNMSshvol20261207.txt", n=200)
+# ---------------- AI & tech
+show("hf trending", "https://huggingface.co/api/models?sort=trendingScore&limit=5")
+show("hf by org", "https://huggingface.co/api/models?author=Qwen&sort=downloads&limit=3")
+show("hf org overview", "https://huggingface.co/api/organizations/deepseek-ai/overview")
+show("openrouter models", "https://openrouter.ai/api/v1/models", n=700)
+show("epoch notable csv", "https://epoch.ai/data/notable_ai_models.csv", n=800)
+show("epoch all csv", "https://epoch.ai/data/all_ai_models.csv", n=300)
+show("epoch large-scale", "https://epoch.ai/data/large_scale_ai_models.csv", n=300)
+show("hn front", "https://hn.algolia.com/api/v1/search?tags=front_page&hitsPerPage=3", n=600)
+show("hn ai", "https://hn.algolia.com/api/v1/search_by_date?query=AI&tags=story&numericFilters=points>150&hitsPerPage=3", n=600)
+show("arxiv", "http://export.arxiv.org/api/query?search_query=cat:cs.AI&sortBy=submittedDate&max_results=2", n=600)
+show("github trending search", "https://api.github.com/search/repositories?q=created:>2026-11-20&sort=stars&order=desc&per_page=3",
+     headers={"Authorization": f"Bearer {GH}"} if GH else None, n=600)
+show("reddit ml", "https://www.reddit.com/r/MachineLearning/top.json?t=day&limit=2", n=300)
+show("lmarena hf datasets", "https://huggingface.co/api/datasets?search=lmarena&limit=5", n=600)
+show("lmarena site", "https://lmarena.ai/leaderboard", n=300)
+show("gnews ai", "https://news.google.com/rss/search?q=artificial+intelligence+when:1d&hl=en-US&gl=US&ceid=US:en", n=400)
+show("gnews robotics", "https://news.google.com/rss/search?q=humanoid+robot+when:2d&hl=en-US&gl=US&ceid=US:en", n=400)
+show("techcrunch rss", "https://techcrunch.com/category/artificial-intelligence/feed/", n=300)
+show("verge rss", "https://www.theverge.com/rss/ai-artificial-intelligence/index.xml", n=300)
+show("mit tech review rss", "https://www.technologyreview.com/topic/artificial-intelligence/feed", n=300)
+show("ieee spectrum robotics", "https://spectrum.ieee.org/feeds/topic/robotics.rss", n=300)
+show("wiki pageviews", "https://wikimedia.org/api/rest_v1/metrics/pageviews/per-article/en.wikipedia/all-access/user/DeepSeek/daily/20261101/20261205", n=300)
+show("polymarket ai", "https://gamma-api.polymarket.com/events?closed=false&tag_slug=ai&limit=3&order=volume&ascending=false", n=900)
+show("polymarket tariffs", "https://gamma-api.polymarket.com/events?closed=false&tag_slug=tariffs&limit=3", n=600)
+show("polymarket tags", "https://gamma-api.polymarket.com/tags?limit=200", n=1500)
+show("kalshi", "https://api.elections.kalshi.com/trade-api/v2/events?status=open&limit=3", n=600)
+show("gdelt timeline", "https://api.gdeltproject.org/api/v2/doc/doc?query=tariffs&mode=timelinevolraw&timespan=30d&format=json", n=500)
+show("gdelt tone", "https://api.gdeltproject.org/api/v2/doc/doc?query=%22artificial%20intelligence%22%20sourcecountry:china&mode=timelinetone&timespan=30d&format=json", n=400)
+show("cnn fear greed", "https://production.dataviz.cnn.io/index/fearandgreed/graphdata", n=400)
+
+# ---------------- world
+for sid in ["DCOILBRENTEU", "DCOILWTICO", "DHHNGSP", "PNGASEUUSDM", "PCOPPUSDM", "DEXCHUS", "DEXUSEU", "DTWEXBGS", "EPUTRADE", "GEPUCURRENT",
+            "IMPCH", "EXPCH", "XTEXVA01CNM667S", "CLVMNACSCAB1GQEA19", "CP0000EZ19M086NEST", "ECBDFR", "IRLTLT01DEM156N", "NAEXKP01CNQ657S",
+            "PWHEAMTUSDM", "PALUMUSDM", "PNICKUSDM", "PURANUSDM", "PIORECRUSDM", "GSCPI", "WPU10170502", "BOPGSTB"]:
+    show(f"fred {sid}", f"https://api.stlouisfed.org/fred/series/observations?series_id={sid}&api_key={FRED}&file_type=json&sort_order=desc&limit=2", n=260)
+show("nyfed gscpi xlsx", "https://www.newyorkfed.org/medialibrary/research/interactives/gscpi/downloads/gscpi_data.xlsx", n=80)
+show("gpr daily", "https://www.matteoiacoviello.com/gpr_files/data_gpr_daily_recent.xls", n=80)
+show("census trade", "https://api.census.gov/data/timeseries/intltrade/imports/enduse?get=CTY_CODE,CTY_NAME,GEN_VAL_MO&time=2026-08&COMM_LVL=E0", n=500)
+show("eurostat", "https://ec.europa.eu/eurostat/api/dissemination/statistics/1.0/data/teiet005?format=JSON&lang=EN&geo=EU27_2020&sinceTimePeriod=2026-01", n=400)
+show("worldbank hightech", "https://api.worldbank.org/v2/country/CN;US;DE;JP/indicator/TX.VAL.TECH.CD?format=json&date=2020:2025&per_page=40", n=400)
+show("worldbank rnd", "https://api.worldbank.org/v2/country/CN;US/indicator/GB.XPD.RSDV.GD.ZS?format=json&date=2018:2025", n=300)
+show("nasdaq etf FXI", "https://api.nasdaq.com/api/quote/FXI/historical?assetclass=etf&fromdate=2026-11-01&limit=3",
+     headers={"Origin": "https://www.nasdaq.com", "Referer": "https://www.nasdaq.com/"}, n=300)
+show("nasdaq index HSI", "https://api.nasdaq.com/api/quote/HSI/historical?assetclass=index&fromdate=2026-11-01&limit=3",
+     headers={"Origin": "https://www.nasdaq.com", "Referer": "https://www.nasdaq.com/"}, n=300)
+show("ecb fx", "https://data-api.ecb.europa.eu/service/data/EXR/D.USD.EUR.SP00.A?lastNObservations=2&format=jsondata", n=300)
+show("wto tariff", "https://api.wto.org/timeseries/v1/indicators?lang=1", n=200)
+show("imf datamapper", "https://www.imf.org/external/datamapper/api/v1/NGDP_RPCH/CHN/USA", n=300)
+show("oecd", "https://sdmx.oecd.org/public/rest/data/OECD.SDD.STES,DSD_STES@DF_CLI,4.1/USA+CHN.M.LI...AA...H?lastNObservations=2&format=jsondata", n=300)
+show("tradingview news", "https://news-headlines.tradingview.com/v2/headlines?category=stock&lang=en", n=200)
