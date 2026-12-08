@@ -14,6 +14,8 @@ import { aiPage } from './aitech.js';
 import { worldPage } from './world.js';
 import { radarPage } from './radar.js';
 import { outlookPage } from './outlook.js';
+import { focusPage, focusTick } from './focus.js';
+import { overviewPage } from './overview.js';
 
 const $ = (s) => document.querySelector(s);
 
@@ -41,7 +43,8 @@ const ICON = {
   world: '<circle cx="12" cy="12" r="9"/><path d="M4 9h16M4 15h16M12 3c3 3 3 15 0 18M12 3c-3 3-3 15 0 18"/>',
   help: '<circle cx="12" cy="12" r="9"/><path d="M9.5 9a2.5 2.5 0 1 1 3.5 2.3c-.8.4-1 1-1 1.7M12 17h.01"/>',
 };
-const NAV = [['Trading', [['#/', 'Today', 'today'], ['#/outlook', 'Session outlook', 'outlook'], ['#/watchlist', 'Watchlist', 'list'], ['#/heat', 'Heatmap', 'heat'], ['#/volume', 'Volume', 'vol'], ['#/news', 'What happened', 'news'], ['#/calendar', "What's coming", 'cal'], ['#/alerts', 'Alerts', 'bell'], ['#/report', 'Daily reports', 'doc'], ['#/journal', 'My trades', 'journal']]],
+const NAV = [['', [['#/', 'Market Overview', 'today'], ['#/watchlist', 'Watchlist', 'list']]],
+  ['Trading', [['#/today', 'Session dashboard', 'markets'], ['#/outlook', 'Session outlook', 'outlook'], ['#/big', 'Big companies', 'list'], ['#/heat', 'Heatmap', 'heat'], ['#/volume', 'Volume', 'vol'], ['#/news', 'What happened', 'news'], ['#/calendar', "What's coming", 'cal'], ['#/alerts', 'Alerts', 'bell'], ['#/report', 'Daily reports', 'doc'], ['#/journal', 'My trades', 'journal']]],
   ['Macro', [['#/ai', 'AI & Tech', 'ai'], ['#/world', 'World', 'world'], ['#/markets', 'Markets', 'markets'], ['#/economy', 'Economy', 'globe'], ['#/sectors', 'Sectors & valuation', 'sectors'], ['#/screener', 'Screener', 'screen']]],
   ['Research', [['#/radar', 'Smart-money radar', 'radar'], ['#/insiders', 'Insider trades', 'ins'], ['#/congress', 'Congress trades', 'cap'], ['#/net', 'Connections', 'net'], ['#/people', 'People', 'people'], ['#/corr', 'Correlations', 'corr'], ['#/checks', 'Checks', 'check']]],
   ['', [['#/tools', 'Tools', 'tools'], ['#/glossary', 'Glossary', 'learn'], ['#/settings', 'Settings', 'gear'], ['#/help', 'Help', 'help']]]];
@@ -62,7 +65,7 @@ const GLOBAL = { HOME: '#/', H: '#/', CORR: '#/corr', NET: '#/net', MAP: '#/net'
   ALRT: '#/alerts', ALERTS: '#/alerts', CHK: '#/checks', CHECKS: '#/checks', RPT: '#/report', REPORT: '#/report',
   SET: '#/settings', SETTINGS: '#/settings', HELP: '#/help', OPP: '#/', HEAT: '#/heat', PPL: '#/people',
   MKT: '#/markets', MARKETS: '#/markets', WEI: '#/markets', ECON: '#/economy', COUNTRY: '#/economy/countries', SECT: '#/sectors', SECTORS: '#/sectors',
-  SCRN: '#/screener', OUTLOOK: '#/outlook', FORECAST: '#/outlook', COUNCIL: '#/outlook', MODELSREC: '#/outlook/record', RADAR: '#/radar', SMART: '#/radar', SIGNALS: '#/radar', PDUFA: '#/radar/catalysts', FDA: '#/radar/catalysts', CATALYSTS: '#/radar/catalysts', TRACK: '#/radar/tracks', INSIDER: '#/insiders', INS: '#/insiders', CONGRESS: '#/congress', CONG: '#/congress', VOL: '#/volume', EQS: '#/screener', WL: '#/watchlist', TOOLS: '#/tools', SIZE: '#/tools',
+  SCRN: '#/screener', OUTLOOK: '#/outlook', FORECAST: '#/outlook', COUNCIL: '#/outlook', MODELSREC: '#/outlook/record', RADAR: '#/radar', SMART: '#/radar', SIGNALS: '#/radar', PDUFA: '#/radar/catalysts', FDA: '#/radar/catalysts', CATALYSTS: '#/radar/catalysts', TRACK: '#/radar/tracks', INSIDER: '#/insiders', INS: '#/insiders', CONGRESS: '#/congress', CONG: '#/congress', VOL: '#/volume', EQS: '#/screener', WL: '#/watchlist', BIG: '#/big', OVERVIEW: '#/', TODAY: '#/today', TOOLS: '#/tools', SIZE: '#/tools',
   GLOSSARY: '#/glossary', GLOSS: '#/glossary', LEARN: '#/glossary', DEF: '#/glossary',
   CAL: '#/calendar', CALENDAR: '#/calendar', EVENTS: '#/calendar', EVTS: '#/calendar', COMING: '#/calendar',
   AI: '#/ai', TECH: '#/ai', MODELS: '#/ai/race', CAPEX: '#/ai/spend', WORLD: '#/world', INTL: '#/world', GLOBAL: '#/world', CHINA: '#/world',
@@ -117,7 +120,7 @@ function renderWatch() {
   const ov = S.overview; if (!ov) return;
   const rows = [...ov.tickers];
   const val = (f) => ({ chg: -(px(f.t).chg ?? -99), att: -(f.attention || 0), rvol: -((volPace(f.t) ?? f.rvol) || 0), trend: -(f.trend || 0), t: f.t })[sortBy];
-  let html = `<div class="wl-head"><span>${ov.tickers.length} stocks · <a href="#/watchlist">full table</a></span><select id="sort">${[['group', 'By group'], ['chg', 'Biggest move'], ['att', 'Attention'], ['rvol', 'Volume'], ['trend', 'Trend']]
+  let html = `<div class="wl-head"><span>${ov.tickers.length} stocks · <a href="#/big">full table</a></span><select id="sort">${[['group', 'By group'], ['chg', 'Biggest move'], ['att', 'Attention'], ['rvol', 'Volume'], ['trend', 'Trend']]
     .map(([k, l]) => `<option value="${k}" ${k === sortBy ? 'selected' : ''}>${l}</option>`).join('')}</select></div>
     <table class="wl"><thead><tr><th>Tkr</th><th class="r">Last</th><th class="r">Chg</th><th class="r" title="Volume vs normal. During the session: today's volume vs what's normal by this time of day">Vol</th><th title="Trend score: left red = down, right green = up">Trend</th><th class="r" title="Attention score 0-100: how much is going on today">Att</th></tr></thead><tbody>`;
   const row = (f) => {
@@ -129,8 +132,12 @@ function renderWatch() {
       <td class="r"><span class="att a${Math.min(4, Math.floor((f.attention || 0) / 20))}">${f.attention ?? ''}</span></td></tr>`;
   };
   if (sortBy === 'group') {
+    const focus = ov.focus || [];
+    const mine = focus.map((t) => rows.find((f) => f.t === t)).filter(Boolean);
+    if (mine.length) html += `<tr class="grp"><td colspan="6"><a href="#/watchlist">My 4 (live watchlist)</a></td></tr>` + mine.map(row).join('');
     for (const [g, label] of Object.entries(ov.groups)) {
-      const lst = rows.filter((f) => f.group === g);
+      const lst = rows.filter((f) => f.group === g && !focus.includes(f.t));
+      if (!lst.length) continue;
       const gv = ov.vibe?.groups?.find((x) => x.g === g);
       html += `<tr class="grp"><td colspan="6">${esc(label)} ${gv ? pct(gv.chg) : ''}</td></tr>` + lst.map(row).join('');
     }
@@ -152,7 +159,7 @@ function renderWatch() {
 let liveQueued = false;
 function liveTick() {
   if (liveQueued) return; liveQueued = true;
-  setTimeout(() => { liveQueued = false; if (document.activeElement?.id !== 'sort') renderWatch(); renderTape(); V.onLive?.(); }, 1000);
+  setTimeout(() => { liveQueued = false; if (document.activeElement?.id !== 'sort') renderWatch(); renderTape(); V.onLive?.(); focusTick(); }, 1000);
 }
 
 // ---------------------------------------------------------------- alerts panel (right)
@@ -194,7 +201,9 @@ async function route() {
   view.dataset.gl = parts[0] === 'journal' ? 'journal' : parts[0] === 'congress' || (parts[0] === 'c' && parts[2] === 'politics') ? 'congress' : '';
   try {
     switch (parts[0]) {
-      case '': case undefined: await V.home(view); break;
+      case '': case undefined: await overviewPage(view); break;
+      case 'today': await V.home(view); break;
+      case 'big': await V.watchTable(view); break;
       case 'c': await V.company(view, parts[1], parts[2] || 'overview'); break;
       case 'p': await V.personView(view, parts[1]); break;
       case 'e': await V.entityView(view, parts[1]); break;
@@ -209,7 +218,7 @@ async function route() {
       case 'journal': await journalPage(view, parts[1] || 'overview', parts[2]); break;
       case 'people': await V.peopleIndex(view); break;
       case 'heat': await V.heat(view); break;
-      case 'watchlist': await V.watchTable(view); break;
+      case 'watchlist': await focusPage(view); break;
       case 'ai': await aiPage(view, parts[1]); break;
       case 'world': await worldPage(view, parts[1]); break;
       case 'markets': await V.markets(view, parts[1]); break;

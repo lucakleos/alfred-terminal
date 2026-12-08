@@ -11,6 +11,7 @@ GROUPS = {
     "BIO": "Biotech & health",
     "DEF": "Defense & space",
     "MAT": "Critical materials",
+    "CON": "Consumer",
     "DIV": "Diversifiers",
 }
 
@@ -27,12 +28,18 @@ WATCHLIST = [
     ("REGN", "Regeneron", "BIO"), ("MRNA", "Moderna", "BIO"), ("BEAM", "Beam Therapeutics", "BIO"),
     ("VKTX", "Viking Therapeutics", "BIO"), ("HIMS", "Hims & Hers", "BIO"),
     ("LMT", "Lockheed Martin", "DEF"), ("RKLB", "Rocket Lab", "DEF"), ("ASTS", "AST SpaceMobile", "DEF"),
+    ("UMAC", "Unusual Machines", "DEF"), ("FLY", "Firefly Aerospace", "DEF"),
     ("USAR", "USA Rare Earth", "MAT"),
+    ("WRBY", "Warby Parker", "CON"),
     ("JPM", "JPMorgan Chase", "DIV"), ("BRK.B", "Berkshire Hathaway", "DIV"), ("PGR", "Progressive", "DIV"),
     ("WMT", "Walmart", "DIV"), ("KO", "Coca-Cola", "DIV"), ("PG", "Procter & Gamble", "DIV"),
     ("MCD", "McDonald's", "DIV"), ("UNH", "UnitedHealth", "DIV"), ("NEM", "Newmont", "DIV"),
     ("UNP", "Union Pacific", "DIV"),
 ]
+
+# Luca's trading focus list (2026-12-08): the live Watchlist page follows only these.
+# The other names stay as background for reading the economy.
+FOCUS = ["USAR", "WRBY", "UMAC", "FLY"]
 
 # Market reference symbols (shown in the market pulse, used for beta / relative strength).
 BENCHMARKS = [("SPY", "S&P 500"), ("QQQ", "Nasdaq 100"), ("IWM", "Russell 2000"), ("^VIX", "VIX fear index")]

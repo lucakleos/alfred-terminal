@@ -98,7 +98,7 @@ PRIVATE = {"openai": ["MSFT"], "chatgpt": ["MSFT"], "anthropic": ["AMZN"], "clau
            "copilot": ["MSFT"], "azure": ["MSFT"], "optimus": ["TSLA"], "robotaxi": ["TSLA", "GOOGL"], "waymo": ["GOOGL"],
            "figure ai": ["NVDA", "MSFT"], "mistral": ["ASML"], "hbm": ["MU"], "blackwell": ["NVDA"], "rubin": ["NVDA"], "cuda": ["NVDA"],
            "tpu": ["GOOGL", "AVGO"], "trainium": ["AMZN"], "opec": ["XOM"], "crude": ["XOM"], "oil price": ["XOM"],
-           "uranium": ["SMR"], "nuclear power": ["CEG", "SMR"], "gold price": ["NEM"], "rare earth": ["USAR"], "rare-earth": ["USAR"], "critical minerals": ["USAR"], "data center power": ["CEG", "VST"]}
+           "uranium": ["SMR"], "nuclear power": ["CEG", "SMR"], "gold price": ["NEM"], "rare earth": ["USAR"], "rare-earth": ["USAR"], "critical minerals": ["USAR"], "drone": ["UMAC"], "drones": ["UMAC"], "lunar lander": ["FLY"], "eyewear": ["WRBY"], "data center power": ["CEG", "VST"]}
 
 
 def tickers_in(text):

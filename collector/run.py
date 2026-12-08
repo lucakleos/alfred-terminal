@@ -48,6 +48,10 @@ def main(mode):
         import intl
         step("aitech", lambda: aitech.run("daily"))
         step("intl", lambda: intl.run("daily"))
+    elif mode == "impact":
+        # News-impact odds for the Watchlist page (weekly, Sunday)
+        import impact
+        step("impact", impact.run)
     elif mode == "outlook":
         import outlook
         step("outlook", lambda: outlook.run("daily"))
