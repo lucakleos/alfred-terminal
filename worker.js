@@ -86,6 +86,18 @@ export default {
     const url = new URL(req.url);
     if (!url.pathname.startsWith('/api/')) return env.ASSETS.fetch(req);
     const s = (url.searchParams.get('s') || '').toUpperCase();
+    // finished answers are cached too, so the parsing work runs at most once per few seconds per stock
+    const cache = globalThis.caches?.default;
+    const ckey = new Request(`https://cache.local${url.pathname}?s=${s}&k=${req.headers.get('X-Fh') ? 1 : 0}`);
+    const hit = cache && url.pathname !== '/api/ping' ? await cache.match(ckey) : null;
+    if (hit) return hit;
+    const out = await answer(url, s, req, ctx);
+    if (cache && out.ok && url.pathname !== '/api/ping') ctx.waitUntil(cache.put(ckey, out.clone()));
+    return out;
+  },
+};
+
+async function answer(url, s, req, ctx) {
     try {
       switch (url.pathname) {
         case '/api/ping': return reply({ ok: true, at: Date.now() }, 0);
@@ -96,7 +108,6 @@ export default {
       }
       return reply({ err: 'unknown request' });
     } catch (e) {
-      return reply({ err: String(e).slice(0, 200) });
+      return reply({ err: String(e).slice(0, 200) }, 5);
     }
-  },
-};
+}
