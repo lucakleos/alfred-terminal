@@ -50,8 +50,12 @@ def main(mode):
         step("intl", lambda: intl.run("daily"))
     elif mode == "impact":
         # News-impact odds for the Watchlist page (weekly, Sunday)
+        # It writes only impact.json + its own caches. No rebuild here: this run can start from an older
+        # checkout (it often waits behind a daily run), and rebuilding would overwrite that run's newer files.
         import impact
         step("impact", impact.run)
+        print("impact:", sources.get("impact"))
+        return
     elif mode == "outlook":
         import outlook
         step("outlook", lambda: outlook.run("daily"))
