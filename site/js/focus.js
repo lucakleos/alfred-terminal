@@ -103,15 +103,21 @@ function priceAt(s, ts) {
 // --------------------------------------------------------------- the odds line
 const KIND_KIND = { insider: 'insider', halt: 'halt' };
 function impactLine(it) {
-  const st = S.impact?.types?.[it.type];
+  const I = S.impact, st = I?.types?.[it.type], nd = I?.normalDay;
+  const how = st ? esc(`${st.how || ''} ${I.note || ''}`) : '';
+  if (it.type === 'other') return '';
   if (st && st.n >= 20) {
-    const dir = st.med < 0 ? 'fell' : 'rose', share = st.med < 0 ? st.downPct : 100 - st.downPct;
-    return `<span class="odds tested" title="${esc(st.how || '')}">Tested: after ${st.n} past cases like this, ${share}% ${dir} by ${esc(st.horizon)}, typical move ${pct(st.med, 1)}${st.vsNormal != null ? ` (a normal ${esc(st.horizon)} moves ${pct(st.vsNormal, 1, false)} either way)` : ''}.</span>`;
+    if (st.afterTheFact) return `<span class="odds tested" title="${how}">Tested on ${st.n} past cases: after stories like this the next close was a coin flip (${100 - st.downPct}% up). The move already happened.</span>`;
+    if (st.clear && Math.abs(st.med) >= 0.5) {
+      const neg = st.med < 0, share = neg ? st.downPct : 100 - st.downPct;
+      return `<span class="odds tested" title="${how}">Tested on ${st.n} past cases: ${share}% ${neg ? 'fell' : 'rose'} by the next close, typical move ${pct(st.med, 1)}${nd ? ` (a normal day moves about ${num(nd, 1)}% either way)` : ''}.</span>`;
+    }
+    return `<span class="odds tested" title="${how}">Tested on ${st.n} past cases: no reliable lean (${st.downPct}% fell, ${100 - st.downPct}% rose by the next close). Expect a normal-sized move either way.</span>`;
   }
   if (it.type === 'halt') return '<span class="odds rough">Halts in small stocks often reopen with a big gap. Wait for the reopen before acting.</span>';
   const rough = { '-1': 'news like this usually pushes the price down', 1: 'news like this usually helps the price' }[String(it.tone)];
   if (!rough) return '';
-  return `<span class="odds rough">Rough guess, not tested yet: ${rough}.</span>`;
+  return `<span class="odds rough">Rough guess${st ? ` (only ${st.n} past cases, too few to test)` : ', not tested yet'}: ${rough}.</span>`;
 }
 
 // --------------------------------------------------------------- drawing

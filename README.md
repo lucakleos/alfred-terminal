@@ -18,6 +18,8 @@ Live site: https://black-terminal.lucakleos.workers.dev
 | What | Where it comes from | How often |
 |---|---|---|
 | Live prices, today's high/low | Finnhub free websocket + quotes (in the browser) | live, seconds |
+| Watchlist page (USAR, WRBY, UMAC, FLY): quotes, minute chart, news, SEC filings, halts, StockTwits, insiders, holders | `worker.js` live helper on Cloudflare (`/api/live`, `/api/chart`, `/api/slow`) reading Nasdaq, SEC, Seeking Alpha, Google News, StockTwits, Nasdaq Trader | every 20 s in the session |
+| News-impact odds (what usually happened after each type of news) | `collector/impact.py`: a year of Finnhub news on ~90 small caps vs Nasdaq daily prices (+ Alpaca minute bars if keys are set) | weekly (Sunday) |
 | Daily price history (2 years) | Yahoo, Alpaca as backup | hourly in session |
 | Filings archive, 8-K events | SEC EDGAR | hourly in session |
 | Insider trades, directors & officers | SEC Forms 3/4/5 | hourly in session |
@@ -32,6 +34,7 @@ All times on the site are shown in **New York and Spain** time, with summer/wint
 ## Folders
 
 - `site/` the website (no build step). `site/data/` is written by the robots.
+- `worker.js` the live helper (Cloudflare Worker): answers `/api/...` for the Watchlist page, everything else is served from `site/`.
 - `collector/` the Python robots. `python collector/run.py daily|intraday|weekly|sample`.
 - `curated/` facts no free database has (company relationships) and resolved checks.
 - `state/` the robots' memory between runs (insider filings already read, previous facts for change detection).
@@ -44,7 +47,7 @@ All times on the site are shown in **New York and Spain** time, with summer/wint
 | `SEC_USER_AGENT` | `BlackTerminal your-email@example.com` (SEC asks bots to name a contact) |
 | `FINNHUB_KEY` | finnhub.io free key |
 | `FRED_KEY` | fred.stlouisfed.org free key |
-| `ALPACA_KEY_ID`, `ALPACA_SECRET` | alpaca.markets free paper account (backup prices) |
+| `ALPACA_KEY_ID`, `ALPACA_SECRET` (or `ALPACA_SECRET_KEY`) | alpaca.markets free paper account (backup prices, minute bars for the news-impact test) |
 
 The live price key (Finnhub) and intraday chart keys (Alpaca) are also typed once into the website's **Settings** page; they stay in that browser only.
 

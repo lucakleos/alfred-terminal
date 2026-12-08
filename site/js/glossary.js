@@ -3,6 +3,21 @@
 // Each entry: [names that mean the same thing, explanation]. Keep explanations short and simple.
 
 const G = [
+  // ---------------------------------------------------------------- Watchlist page (4 focus stocks, live)
+  [['VWAP', 'vs VWAP'], 'Volume-weighted average price: the average price paid for every share traded today. Price above it means today\'s buyers are in control; below it, sellers. Many day traders treat it as fair value.'],
+  [['Live feed'], 'Everything touching your 4 stocks in one list, newest first: news, SEC filings, insider trades and trading halts. Green edge = usually good for the price, red edge = usually bad.'],
+  [['Share sale (dilution)', 'Dilution'], 'The company sells new shares to raise money. Each existing share then owns a smaller slice of the company, so the price often drops, especially in small companies.'],
+  [['Price-move story'], 'An article written after the price already moved, explaining why. By the time you read it, the move has usually happened.'],
+  [['Rough guess'], 'What people usually expect from this type of news. It has NOT been checked on past data yet, so treat it as a hint only.'],
+  [['Tested'], 'Checked on real past cases: how often the price fell or rose after this type of news, and by how much (the middle value). Small samples or results close to 50% mean there is no reliable lean.'],
+  [['Chatter'], 'How many posts people write about the stock on StockTwits per hour, compared with the usual pace. A sudden jump often comes with news or a big move.'],
+  [['Day range'], "Where the price sits between today's lowest and highest price."],
+  [['Big investors'], 'Funds that manage more than $100 million must report what they own every quarter (Form 13F), up to 45 days late. Anyone who passes 5% of a company must report within days (13D or 13G).'],
+  [['Short sellers and analysts', 'Short interest'], 'Short interest: shares that people borrowed and sold, betting the price falls. Reported twice a month. Days to cover = how many normal trading days it would take them to buy those shares back; a high number can fuel sharp jumps (a "short squeeze").'],
+  [['Trading halt', 'HALTED'], 'The exchange stops trading in the stock for a while: a 5-minute pause when the price moves too fast, or a longer stop while big news comes out. Prices often reopen with a gap.'],
+  [['What people say (StockTwits)'], 'Recent posts by ordinary traders on StockTwits. They tag themselves Bullish (expect a rise) or Bearish (expect a fall). Good for sensing the crowd, never a fact.'],
+  [['In one minute'], 'A short summary of the day built by fixed rules from the data (prices, Fed data, betting markets, news ranked by trusted sources). It is not an AI opinion.'],
+  [['Big companies that matter today'], 'Big companies you followed before, shown here only when they move 3% or more or trade unusually high volume. They often set the mood for the whole market.'],
   // ---------------------------------------------------------------- price, volume and chart words
   [['Last', 'Price', 'Last price'], 'The most recent price someone paid for one share.'],
   [['Change', 'Chg', 'Price chg', 'Move', 'Chg %'], 'How much the price moved compared with yesterday\'s closing price, in percent.'],

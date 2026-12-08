@@ -32,9 +32,11 @@ async function marketSentence(fg) {
   return s;
 }
 
-function bigMovers() {
+async function bigMovers() {
   const focus = new Set(focusList());
-  const all = (S.overview?.tickers || []).filter((f) => !focus.has(f.t)).map((f) => ({ f, p: px(f.t) })).filter((x) => x.p.chg != null);
+  const list = (S.overview?.tickers || []).filter((f) => !focus.has(f.t));
+  const ps = await Promise.all(list.map((f) => now(f.t)));
+  const all = list.map((f, i) => ({ f, p: ps[i] })).filter((x) => x.p.chg != null);
   all.sort((a, b) => Math.abs(b.p.chg) - Math.abs(a.p.chg));
   return all;
 }
@@ -60,20 +62,21 @@ function newsList(list, n) {
 export async function overviewPage(el) {
   const [macro, intl, ai, cal] = await Promise.all([opt('macro', 'macro.json'), opt('intl', 'intl.json'), opt('aitech', 'aitech.json'), opt('calendar', 'calendar.json')]);
   const [coming, latest, ostrip] = await Promise.all([comingUpCard().catch(() => null), latestRows(7).catch(() => null), outlookStrip().catch(() => null)]);
-  const movers = bigMovers();
+  const movers = await bigMovers();
+  const when = movers.some((x) => x.p.today || x.p.live) ? 'today' : 'last session';
   const hot = movers.filter((x) => Math.abs(x.p.chg) >= 3 || (x.f.rvol || 0) >= 1.8).slice(0, 8);
   const today = (cal?.events || []).filter((e) => e.impact === 'high' && e.ts && e.ts * 1000 > Date.now() - 3600e3 && e.ts * 1000 < Date.now() + 36 * 3600e3).slice(0, 3);
   const worldTop = [...(intl?.news || [])].filter((n) => n.trust !== 'opinion').sort((a, b) => (b.score || 0) - (a.score || 0) || b.ts - a.ts);
   const aiTop = [...(ai?.news || [])].filter((n) => n.trust !== 'opinion').sort((a, b) => (b.score || 0) - (a.score || 0) || b.ts - a.ts);
   const models = (ai?.models?.recent || []).slice(0, 4);
   const geo = (intl?.odds || []).filter((o) => o.tag === 'geopolitics' && o.markets?.[0]?.yes > 3 && o.markets[0].yes < 97).slice(0, 3);
-  const focusP = focusList().map((t) => ({ t, p: px(t) }));
+  const focusP = await Promise.all(focusList().map(async (t) => ({ t, p: await now(t) })));
 
   const bullets = [
     await marketSentence(intl?.fearGreed),
     ratesSentence(macro, intl?.odds),
     today.length ? `<b>Today and tomorrow:</b> ${today.map((e) => `${esc(e.title)} at ${both(e.ts)}`).join(' · ')}.` : '',
-    hot.length ? `<b>Big companies moving:</b> ${hot.slice(0, 5).map((x) => `${tk(x.f.t)} ${pct(x.p.chg, 1)}`).join(', ')}.` : `<b>Big companies:</b> no large moves among the ${movers.length} big names.`,
+    hot.length ? `<b>Big companies moving (${when}):</b> ${hot.slice(0, 5).map((x) => `${tk(x.f.t)} ${pct(x.p.chg, 1)}`).join(', ')}.` : `<b>Big companies:</b> no large moves among the ${movers.length} big names.`,
     worldTop[0] ? `<b>World:</b> <a href="${esc(worldTop[0].url)}" target="_blank" rel="noopener">${esc(worldTop[0].title)}</a> <span class="dim small">(${esc(worldTop[0].pub)})</span>` : '',
     aiTop[0] ? `<b>AI &amp; tech:</b> <a href="${esc(aiTop[0].url)}" target="_blank" rel="noopener">${esc(aiTop[0].title)}</a> <span class="dim small">(${esc(aiTop[0].pub)})</span>` : '',
     `<b>Your 4:</b> ${focusP.map((x) => `${tk(x.t)} ${pct(x.p.chg, 1)}`).join(' · ')} <a href="#/watchlist" class="small">live watchlist →</a>`,
