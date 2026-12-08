@@ -106,22 +106,29 @@ export const HALT_REASON = { LUDP: 'Volatility pause (price moved too fast, 5 mi
   T3: 'News and resumption times', T12: 'More information requested', H10: 'SEC trading suspension', H11: 'Regulatory concern', M: 'Volatility pause',
   MWC1: 'Market-wide circuit breaker', IPO1: 'IPO not yet trading', D: 'Delisted' };
 
-function parseSec(s, sec) {
-  const r = sec?.filings?.recent; if (!r) return [];
+// filings as [{form, accepted (ISO time), items, url}] -> feed items
+export function filingItems(list) {
   const out = [];
-  for (let i = 0; i < Math.min(r.form.length, 60); i++) {
-    const form = r.form[i], ts = Math.round(Date.parse(r.acceptanceDateTime[i]) / 1000);
-    const acc = r.accessionNumber[i].replace(/-/g, ''), url = `https://www.sec.gov/Archives/edgar/data/${sec.cik.replace(/^0+/, '')}/${acc}/${r.primaryDocument[i].replace(/^xsl[^/]+\//, '')}`;
+  for (const f of (list || []).slice(0, 60)) {
+    const form = f.form, ts = Math.round(Date.parse(f.accepted) / 1000);
+    if (!ts) continue;
     let title, type, level;
     if (form === '8-K' || form === '8-K/A') {
-      const its = (r.items[i] || '').split(',').filter((x) => ITEM[x]);
+      const its = (f.items || '').split(',').filter((x) => ITEM[x]);
       const top = its.map((x) => ITEM[x]).sort((a, b) => b[2] - a[2])[0] || ['Company update', 'filing', 2];
       title = `8-K: ${its.map((x) => ITEM[x][0]).join(' · ') || 'company update'}`; type = top[1]; level = top[2];
     } else if (FORM[form]) [title, type, level] = FORM[form];
     else continue;
-    out.push({ kind: 'filing', ts, title, form, source: 'SEC EDGAR', url, type, tone: { offering: -1, setback: -1, insider_sell: -1, partner: 1 }[type] || 0, level, trust: 'official' });
+    out.push({ kind: 'filing', ts, title, form, source: 'SEC EDGAR', url: f.url, type, tone: { offering: -1, setback: -1, insider_sell: -1, partner: 1 }[type] || 0, level, trust: 'official' });
   }
   return out;
+}
+
+function parseSec(s, sec) {
+  const r = sec?.filings?.recent; if (!r) return [];
+  const cik = String(sec.cik).replace(/^0+/, '');
+  return filingItems(r.form.slice(0, 60).map((form, i) => ({ form, accepted: r.acceptanceDateTime[i], items: r.items[i],
+    url: `https://www.sec.gov/Archives/edgar/data/${cik}/${r.accessionNumber[i].replace(/-/g, '')}/${r.primaryDocument[i].replace(/^xsl[^/]+\//, '')}` })));
 }
 
 function parseChatter(st, now) {

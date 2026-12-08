@@ -1,6 +1,8 @@
 // Black Terminal live helper (Cloudflare Worker, free plan).
 // Serves the static site from site/ and adds a few /api/ routes that fetch sources a browser can't read directly
 // (no CORS): Nasdaq quotes and minute chart, SEC filings, trading halts, StockTwits, news feeds.
+// Google News refuses Cloudflare's servers (503), so it is not used here; SEC may refuse too (403): the page then
+// falls back to the filings the hourly robots collect.
 // No keys are stored here. If the browser has a Finnhub key (Settings page) it sends it in the X-Fh header.
 // Every upstream answer is cached for a short time so the free limits are never close.
 
@@ -36,12 +38,10 @@ const ymd = (d) => d.toISOString().slice(0, 10);
 
 async function live(s, req, ctx) {
   const fh = req.headers.get('X-Fh') || '';
-  const q = encodeURIComponent(`"${NAME[s] || s}" when:3d`);
   const now = new Date(), from = new Date(now - 4 * 864e5);
   const jobs = {
     info: grab(ctx, `https://api.nasdaq.com/api/quote/${s}/info?assetclass=stocks`, { ttl: 10, headers: NQ }),
     nqnews: grab(ctx, `https://api.nasdaq.com/api/news/topic/articlebysymbol?q=${s}|stocks&offset=0&limit=20`, { ttl: 60, headers: NQ }),
-    gnews: grab(ctx, `https://news.google.com/rss/search?q=${q}&hl=en-US&gl=US&ceid=US:en`, { ttl: 90, type: 'text' }),
     sa: grab(ctx, `https://seekingalpha.com/api/sa/combined/${s}.xml`, { ttl: 90, type: 'text' }),
     st: grab(ctx, `https://api.stocktwits.com/api/2/streams/symbol/${s}.json`, { ttl: 45 }),
     halts: grab(ctx, 'https://www.nasdaqtrader.com/rss.aspx?feed=tradehalts', { ttl: 20, type: 'text' }),
