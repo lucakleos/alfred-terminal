@@ -1,5 +1,7 @@
 {
   "name": "black-terminal",
   "compatibility_date": "2026-12-01",
-  "assets": { "directory": "site" }
+  // worker.js answers /api/... (live data helper for the Watchlist page); everything else is the static site in site/
+  "main": "worker.js",
+  "assets": { "directory": "site", "binding": "ASSETS", "run_worker_first": ["/api/*"] }
 }

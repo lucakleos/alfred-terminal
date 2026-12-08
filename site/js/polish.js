@@ -155,7 +155,7 @@ const NAME_ALIASES = { NVDA: ['Nvidia', 'NVIDIA'], GOOGL: ['Alphabet', 'Google']
   RKLB: ['Rocket Lab'], ASTS: ['AST SpaceMobile'], JPM: ['JPMorgan Chase', 'JPMorgan', 'J.P. Morgan'], 'BRK.B': ['Berkshire Hathaway', 'Berkshire'], PGR: ['Progressive Corp'],
   WMT: ['Walmart'], KO: ['Coca-Cola'], PG: ['Procter & Gamble'], MCD: ["McDonald's", 'McDonald’s'], UNH: ['UnitedHealth'], NEM: ['Newmont'], UNP: ['Union Pacific'], USAR: ['USA Rare Earth'], WRBY: ['Warby Parker'], UMAC: ['Unusual Machines'], FLY: ['Firefly Aerospace', 'Firefly'] };
 const PAGES = [["What's coming", '#/calendar'], ['What happened', '#/news'], ['Smart-money radar', '#/radar'], ['Session outlook', '#/outlook'], ['Volume streaks', '#/volume'],
-  ['Congress trades', '#/congress'], ['Insider trades', '#/insiders'], ['Daily reports', '#/report'], ['My trades', '#/journal'], ['Sector rotation', '#/markets'], ['Glossary', '#/glossary']];
+  ['Congress trades', '#/congress'], ['Insider trades', '#/insiders'], ['Daily reports', '#/report'], ['My trades', '#/journal'], ['Sector rotation', '#/markets'], ['Glossary', '#/glossary'], ['Market Overview', '#/'], ['Big companies', '#/big']];
 const SKIP_LN = 'a, button, select, option, input, textarea, label, script, style, svg, code, pre, h2, th, .tk, .help, .when, .noln, #nav, #tape, #rail, .chips, .seg, .seg2, .tabs, #gtip, .wk, .lg';
 let LRX = null, LMAP = null, LKEY = '';
 function linkRx() {

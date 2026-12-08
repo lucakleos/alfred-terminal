@@ -21,7 +21,7 @@ BROWSER_UA = "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Ge
 FINNHUB_KEY = os.environ.get("FINNHUB_KEY", "")
 FRED_KEY = os.environ.get("FRED_KEY", "")
 ALPACA_KEY = os.environ.get("ALPACA_KEY_ID", "")
-ALPACA_SECRET = os.environ.get("ALPACA_SECRET", "")
+ALPACA_SECRET = os.environ.get("ALPACA_SECRET", "") or os.environ.get("ALPACA_SECRET_KEY", "")
 
 _session = requests.Session()
 _last = {}

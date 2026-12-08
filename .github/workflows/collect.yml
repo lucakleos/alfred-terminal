@@ -7,10 +7,11 @@ on:
     - cron: "40 10 * * 1-5"      # full refresh before the daily report (~11:40-12:40 Spain)
     - cron: "30 22 * * 1-5"      # full refresh after the close
     - cron: "0 7 * * 0"          # weekly: lobbying, gov contracts, profiles, peers
+    - cron: "30 9 * * 0"         # weekly: news-impact odds for the Watchlist page
   workflow_dispatch:
     inputs:
       mode:
-        description: "daily, intraday, weekly, extras (only the AI & Tech and World robots) radar (only Congress trades + the Smart-money radar) or outlook (only the Session outlook models)"
+        description: "daily, intraday, weekly, extras (only the AI & Tech and World robots) radar (only Congress trades + the Smart-money radar) outlook (only the Session outlook models) or impact (only the news-impact odds)"
         default: "weekly"
 
 concurrency:
@@ -37,6 +38,7 @@ jobs:
         run: |
           if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then m="${{ inputs.mode }}";
           elif [ "${{ github.event.schedule }}" = "0 7 * * 0" ]; then m=weekly;
+          elif [ "${{ github.event.schedule }}" = "30 9 * * 0" ]; then m=impact;
           elif [ "${{ github.event.schedule }}" = "15 12-21 * * 1-5" ]; then m=intraday;
           else m=daily; fi
           echo "mode=$m" >> "$GITHUB_OUTPUT"
@@ -59,6 +61,7 @@ jobs:
           FRED_KEY: ${{ secrets.FRED_KEY }}
           ALPACA_KEY_ID: ${{ secrets.ALPACA_KEY_ID }}
           ALPACA_SECRET: ${{ secrets.ALPACA_SECRET }}
+          ALPACA_SECRET_KEY: ${{ secrets.ALPACA_SECRET_KEY }}
           GITHUB_TOKEN: ${{ github.token }}
         timeout-minutes: 45
         run: python -u collector/run.py ${{ steps.mode.outputs.mode }}

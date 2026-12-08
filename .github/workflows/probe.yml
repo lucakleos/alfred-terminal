@@ -1,19 +1,20 @@
-# One-off source check (manual only). Safe to delete.
+# One-off checks (manual only). Safe to delete.
 name: Probe sources
 on:
   workflow_dispatch:
 jobs:
   probe:
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
-      - run: pip install requests
-      - run: python tools/samples.py
+      - run: pip install -r collector/requirements.txt
+      - run: cd collector && python -c "import impact, json; print(impact.run()); d=json.load(open('../site/data/impact.json')); print('IMPACT_JSON', json.dumps(d))"
         env:
           FINNHUB_KEY: ${{ secrets.FINNHUB_KEY }}
-          SEC_USER_AGENT: ${{ secrets.SEC_USER_AGENT }}
-      - run: tar czf - samples | base64 -w0 | fold -w 20000 | sed 's/^/B64:/'
+          ALPACA_KEY_ID: ${{ secrets.ALPACA_KEY_ID }}
+          ALPACA_SECRET: ${{ secrets.ALPACA_SECRET }}
+          ALPACA_SECRET_KEY: ${{ secrets.ALPACA_SECRET_KEY }}

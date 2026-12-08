@@ -40,7 +40,7 @@ function markersFor(snapped) {
 }
 
 const intraCache = {};
-async function intraday(t) {
+export async function intraday(t) {
   if (intraCache[t]) return intraCache[t];
   let rows = [];
   const key = settings.get('alpacaKey'), sec = settings.get('alpacaSecret');
@@ -246,6 +246,16 @@ export async function priceChart(host, t, { height = 400, defRange = '6M', event
 }
 
 // Market pulse: the latest session of an index fund in 5-minute steps, with VWAP and the previous session's high, low and close.
+// latest intraday price and change vs the previous session's close (for summaries); null if no bars
+export async function intradayNow(t) {
+  const rows = await intraday(t).catch(() => []);
+  if (!rows?.length) return null;
+  const lastDay = wall(new Date(rows[rows.length - 1][0] * 1000), NY).ymd;
+  const prev = rows.filter((r) => wall(new Date(r[0] * 1000), NY).ymd < lastDay);
+  const last = rows[rows.length - 1], pc = prev.length ? prev[prev.length - 1][4] : null;
+  return { p: last[4], chg: pc ? (last[4] / pc - 1) * 100 : null, ts: last[0], day: lastDay };
+}
+
 export async function pulse(host, t, label) {
   const LC = window.LightweightCharts; if (!LC || !host) return;
   const rows = await intraday(t);

@@ -184,7 +184,7 @@ export function volPace(t) {
 
 // ---------------------------------------------------------------- live alerts (kept on this browser only)
 const lastFired = {};
-function addLive(id, sev, t, title, detail) {
+export function addLive(id, sev, t, title, detail) {
   if (lastFired[id] && Date.now() - lastFired[id] < 30 * 60000) return; // at most once per 30 min per type
   lastFired[id] = Date.now();
   S.liveAlerts.unshift({ id: id + ':' + Date.now(), ts: new Date().toISOString(), sev, kind: 'live', t, title, detail });
