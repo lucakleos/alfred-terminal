@@ -12,7 +12,7 @@ START = {"NVDA": 180, "MSFT": 480, "AAPL": 250, "GOOGL": 260, "META": 640, "AMZN
          "AMD": 220, "AVGO": 350, "ORCL": 230, "MU": 200, "SMCI": 40, "IONQ": 50, "SOUN": 14, "CEG": 330, "VST": 180,
          "SMR": 35, "XOM": 115, "LLY": 900, "AMGN": 300, "VRTX": 450, "REGN": 600, "MRNA": 28, "BEAM": 25, "VKTX": 33,
          "HIMS": 50, "LMT": 470, "RKLB": 50, "ASTS": 60, "JPM": 300, "BRK.B": 490, "PGR": 240, "WMT": 100, "KO": 70,
-         "PG": 150, "MCD": 300, "UNH": 320, "NEM": 90, "UNP": 230, "USAR": 15, "SPY": 670, "QQQ": 600, "IWM": 240, "^VIX": 17}
+         "PG": 150, "MCD": 300, "UNH": 320, "NEM": 90, "UNP": 230, "USAR": 15, "WRBY": 24, "UMAC": 10, "FLY": 21, "SPY": 670, "QQQ": 600, "IWM": 240, "^VIX": 17}
 GROUP_VOL = {"AI": 0.018, "HW": 0.035, "EN": 0.022, "BIO": 0.025, "DEF": 0.03, "MAT": 0.05, "DIV": 0.01}
 FIRST = ["Alex", "Sam", "Jordan", "Taylor", "Morgan", "Casey", "Riley", "Jamie", "Avery", "Quinn"]
 

@@ -12,7 +12,7 @@ import numpy as np
 import pandas as pd
 
 from common import CURATED, DATA, STATE, cache_get, iso, now_utc, read_json, safe_name, today, write_json
-from config import AI_GROUPS, BENCHMARKS, GROUPS, WATCHLIST
+from config import AI_GROUPS, BENCHMARKS, FOCUS, GROUPS, WATCHLIST
 
 TICKERS = [t for t, _, _ in WATCHLIST]
 ALERT_KEEP_DAYS = 120       # alerts kept 4 months (Luca: more context)
@@ -828,7 +828,7 @@ def build(sources):
 
     # write everything
     write_json(DATA / "overview.json", {"generated": iso(), "tickers": over, "benchmarks": bench, "vibe": vibe,
-                                        "groups": GROUPS, "opportunities": sorted(
+                                        "groups": GROUPS, "focus": FOCUS, "opportunities": sorted(
                                             [{"t": f["t"], "attention": f.get("attention"), "bias": f.get("bias"), "reasons": f.get("reasons")}
                                              for f in valid], key=lambda x: -(x["attention"] or 0))})
     for t in TICKERS:

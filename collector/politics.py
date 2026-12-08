@@ -20,7 +20,7 @@ SEARCH_NAME = {
     "REGN": "Regeneron", "LMT": "Lockheed Martin", "RKLB": "Rocket Lab", "ASTS": "AST SpaceMobile",
     "JPM": "JPMorgan", "PGR": "Progressive", "PG": "Procter & Gamble", "MCD": "McDonald", "UNH": "UnitedHealth",
     "UNP": "Union Pacific", "KO": "Coca-Cola", "HIMS": "Hims", "BEAM": "Beam Therapeutics", "VKTX": "Viking Therapeutics",
-    "USAR": "USA Rare Earth",
+    "USAR": "USA Rare Earth", "WRBY": "Warby Parker", "UMAC": "Unusual Machines", "FLY": "Firefly Aerospace",
 }
 
 

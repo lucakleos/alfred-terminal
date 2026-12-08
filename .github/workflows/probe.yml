@@ -16,8 +16,4 @@ jobs:
         env:
           FINNHUB_KEY: ${{ secrets.FINNHUB_KEY }}
           SEC_USER_AGENT: ${{ secrets.SEC_USER_AGENT }}
-      - uses: actions/upload-artifact@v4
-        with:
-          name: samples
-          path: samples/
-          retention-days: 3
+      - run: tar czf - samples | base64 -w0 | fold -w 20000 | sed 's/^/B64:/'

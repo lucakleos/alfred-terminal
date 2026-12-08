@@ -153,7 +153,7 @@ const NAME_ALIASES = { NVDA: ['Nvidia', 'NVIDIA'], GOOGL: ['Alphabet', 'Google']
   CEG: ['Constellation Energy'], VST: ['Vistra'], SMR: ['NuScale'], XOM: ['Exxon Mobil', 'ExxonMobil', 'Exxon'], LLY: ['Eli Lilly', 'Lilly'], AMGN: ['Amgen'], VRTX: ['Vertex Pharmaceuticals'],
   REGN: ['Regeneron'], MRNA: ['Moderna'], BEAM: ['Beam Therapeutics'], VKTX: ['Viking Therapeutics'], HIMS: ['Hims & Hers', 'Hims'], LMT: ['Lockheed Martin', 'Lockheed'],
   RKLB: ['Rocket Lab'], ASTS: ['AST SpaceMobile'], JPM: ['JPMorgan Chase', 'JPMorgan', 'J.P. Morgan'], 'BRK.B': ['Berkshire Hathaway', 'Berkshire'], PGR: ['Progressive Corp'],
-  WMT: ['Walmart'], KO: ['Coca-Cola'], PG: ['Procter & Gamble'], MCD: ["McDonald's", 'McDonald’s'], UNH: ['UnitedHealth'], NEM: ['Newmont'], UNP: ['Union Pacific'], USAR: ['USA Rare Earth'] };
+  WMT: ['Walmart'], KO: ['Coca-Cola'], PG: ['Procter & Gamble'], MCD: ["McDonald's", 'McDonald’s'], UNH: ['UnitedHealth'], NEM: ['Newmont'], UNP: ['Union Pacific'], USAR: ['USA Rare Earth'], WRBY: ['Warby Parker'], UMAC: ['Unusual Machines'], FLY: ['Firefly Aerospace', 'Firefly'] };
 const PAGES = [["What's coming", '#/calendar'], ['What happened', '#/news'], ['Smart-money radar', '#/radar'], ['Session outlook', '#/outlook'], ['Volume streaks', '#/volume'],
   ['Congress trades', '#/congress'], ['Insider trades', '#/insiders'], ['Daily reports', '#/report'], ['My trades', '#/journal'], ['Sector rotation', '#/markets'], ['Glossary', '#/glossary']];
 const SKIP_LN = 'a, button, select, option, input, textarea, label, script, style, svg, code, pre, h2, th, .tk, .help, .when, .noln, #nav, #tape, #rail, .chips, .seg, .seg2, .tabs, #gtip, .wk, .lg';
