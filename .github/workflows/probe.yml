@@ -12,9 +12,12 @@ jobs:
         with:
           python-version: "3.12"
       - run: pip install requests
-      - run: python tools/probe.py
+      - run: python tools/samples.py
         env:
           FINNHUB_KEY: ${{ secrets.FINNHUB_KEY }}
-          FRED_KEY: ${{ secrets.FRED_KEY }}
           SEC_USER_AGENT: ${{ secrets.SEC_USER_AGENT }}
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      - uses: actions/upload-artifact@v4
+        with:
+          name: samples
+          path: samples/
+          retention-days: 3
