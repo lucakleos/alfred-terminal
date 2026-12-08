@@ -257,7 +257,7 @@ ALIAS = {"NVDA": ["nvidia"], "MSFT": ["microsoft"], "AAPL": ["apple", "iphone"],
          "VKTX": ["viking therapeutics"], "HIMS": ["hims & hers", "hims and hers"], "LMT": ["lockheed"], "RKLB": ["rocket lab"],
          "ASTS": ["ast spacemobile"], "JPM": ["jpmorgan", "jp morgan"], "BRK.B": ["berkshire"], "PGR": ["progressive corp", "progressive insurance"],
          "WMT": ["walmart"], "KO": ["coca-cola", "coca cola"], "PG": ["procter"], "MCD": ["mcdonald"], "UNH": ["unitedhealth"],
-         "NEM": ["newmont"], "UNP": ["union pacific"]}
+         "NEM": ["newmont"], "UNP": ["union pacific"], "USAR": ["usa rare earth"]}
 
 
 def mentioned(text):

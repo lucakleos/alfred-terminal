@@ -1,4 +1,4 @@
-"""Weekly model scorecard (S6): what each forecast model called on the 40 watchlist stocks last week, and how it went.
+"""Weekly model scorecard (S6): what each forecast model called on the 41 watchlist stocks last week, and how it went.
 
 Reads the per-stock outlook files the outlook robot writes (site/data/outlook/<SYM>.json: each model's recent
 next-session calls with the move that followed, the council's votes and the closes) and writes one small file per

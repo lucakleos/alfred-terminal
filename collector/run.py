@@ -94,11 +94,13 @@ def main(mode):
         import outlook
         step("outlook", lambda: outlook.run(mode))
         if mode != "intraday":
-            # weekly model scorecard (what each model called on the 40 stocks last week and how it went)
+            # weekly model scorecard (what each model called on the 41 stocks last week and how it went)
             import scorecard
             step("scorecard", scorecard.run)
         if mode == "weekly":
             step("politics", politics.run)
+        elif mode == "daily" and politics.missing():
+            step("politics", lambda: politics.run(only=politics.missing()))
 
     res = build.build(sources)
     write_json(DATA / "meta.json", {"generated": iso(), "mode": mode, "sample": mode == "sample", "sources": sources,

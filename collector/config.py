@@ -10,6 +10,7 @@ GROUPS = {
     "EN": "Energy",
     "BIO": "Biotech & health",
     "DEF": "Defense & space",
+    "MAT": "Critical materials",
     "DIV": "Diversifiers",
 }
 
@@ -26,6 +27,7 @@ WATCHLIST = [
     ("REGN", "Regeneron", "BIO"), ("MRNA", "Moderna", "BIO"), ("BEAM", "Beam Therapeutics", "BIO"),
     ("VKTX", "Viking Therapeutics", "BIO"), ("HIMS", "Hims & Hers", "BIO"),
     ("LMT", "Lockheed Martin", "DEF"), ("RKLB", "Rocket Lab", "DEF"), ("ASTS", "AST SpaceMobile", "DEF"),
+    ("USAR", "USA Rare Earth", "MAT"),
     ("JPM", "JPMorgan Chase", "DIV"), ("BRK.B", "Berkshire Hathaway", "DIV"), ("PGR", "Progressive", "DIV"),
     ("WMT", "Walmart", "DIV"), ("KO", "Coca-Cola", "DIV"), ("PG", "Procter & Gamble", "DIV"),
     ("MCD", "McDonald's", "DIV"), ("UNH", "UnitedHealth", "DIV"), ("NEM", "Newmont", "DIV"),

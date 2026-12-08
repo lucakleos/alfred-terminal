@@ -115,10 +115,12 @@ def run(weekly=False, full=False):
         cache_put("earnings", [e for e in cal.get("earningsCalendar", []) if e.get("symbol") in mine])
     except Exception as e:
         errors["_earnings"] = str(e)[:150]
-    if full or not cache_get("fh_metrics"):
+    have = cache_get("fh_metrics") or {}
+    new_t = [t for t, _, _ in WATCHLIST if t not in have]   # a stock just added to the watchlist gets its data on the next run
+    if full or not have or new_t:
         # key statistics (valuation, margins, growth, 52w, volume averages...) + last earnings surprises
         metrics, ehist = cache_get("fh_metrics", {}), cache_get("fh_earnhist", {})
-        for t, _, _ in WATCHLIST:
+        for t in ([t for t, _, _ in WATCHLIST] if full or not have else new_t):
             try:
                 metrics[t] = (fh("stock/metric", symbol=t, metric="all") or {}).get("metric") or {}
                 ehist[t] = fh("stock/earnings", symbol=t) or []
@@ -126,9 +128,14 @@ def run(weekly=False, full=False):
                 errors[f"{t}_metric"] = str(e)[:150]
         cache_put("fh_metrics", metrics)
         cache_put("fh_earnhist", ehist)
-    if weekly or not cache_get("fh_profiles"):
-        profiles, peers, recs = {}, {}, {}
-        for t, _, _ in WATCHLIST:
+    havep = cache_get("fh_profiles") or {}
+    new_p = [t for t, _, _ in WATCHLIST if t not in havep]
+    if weekly or not havep or new_p:
+        if weekly or not havep:
+            profiles, peers, recs, todo = {}, {}, {}, [t for t, _, _ in WATCHLIST]
+        else:   # only the newly added stocks, keep the rest until the weekly refresh
+            profiles, peers, recs, todo = havep, cache_get("fh_peers", {}) or {}, cache_get("fh_recs", {}) or {}, new_p
+        for t in todo:
             try:
                 profiles[t] = fh("stock/profile2", symbol=t)
                 peers[t] = fh("stock/peers", symbol=t)

@@ -86,11 +86,11 @@ EVENTS = {
               "formula": ["event = lowest close of the next 21 sessions ≤ 0.95 × today's close",
                           "inputs: VIX level, VIX curve, distance from the 200-day, recent volatility, junk vs Treasury bonds (20 days), SKEW, Chicago Fed NFCI (1 week late), 10y−3m yield spread"]},
     "drop10": {"name": "10% drop", "horizon": "next 21 sessions", "method": "Logistic regression (learns weights)", "origin": "ours", "stock": True,
-               "idea": "Single stocks swing more than the index, so the bar is 10%: will the stock close at least 10% below today's close at some point in the next month? One stock alone has too few such drops to learn from, so this model learns from all 40 stocks together: when a stock is swinging more than it usually does, a 10% drop becomes more likely than its usual rate.",
+               "idea": "Single stocks swing more than the index, so the bar is 10%: will the stock close at least 10% below today's close at some point in the next month? One stock alone has too few such drops to learn from, so this model learns from all 41 stocks together: when a stock is swinging more than it usually does, a 10% drop becomes more likely than its usual rate.",
                "formula": ["event = lowest close of the next 21 sessions ≤ 0.90 × today's close",
                            "swing = chance of touching −10% in 21 sessions for a random walk with the stock's 20-day volatility σ: 2·Φ(ln 0.9 ÷ (σ·√21))",
                            "chance = σ(logit(usual rate of this stock) + a + b × (logit(swing) − logit(usual rate)))",
-                           "a and b learned on all 40 stocks together, only from months that were already over (refit every 21 sessions)"]},
+                           "a and b learned on all 41 stocks together, only from months that were already over (refit every 21 sessions)"]},
     "bigMove": {"name": "Big move", "horizon": "next session", "method": "Logistic regression (learns weights)", "origin": "ours", "stock": True,
                 "idea": "Will the next session be unusually big for this stock, up or down? Earnings reports dominate, then market events (Fed, CPI, jobs), options expiry, a jump in the VIX and the stock's own recent swings.",
                 "formula": ["event = |next close ÷ today's close − 1| ≥ 3 × the stock's typical daily move (average of the last 20)",
@@ -575,7 +575,7 @@ def _drop_pooled(X, dp, y, facts):
         if abs(v) >= 0.05:
             why.append(f"Biggest push today: the stock's own recent swings ({'raises' if v > 0 else 'lowers'} it)")
     if w:
-        why.append(f"Learned on all 40 stocks together ({w[4]:,} stock-days with a known outcome)")
+        why.append(f"Learned on all 41 stocks together ({w[4]:,} stock-days with a known outcome)")
     recent = [[X.sd[t + 1], R(p[t], 3), None if np.isnan(y[t]) else int(y[t])] for t in range(max(0, len(p) - 60), len(p))]
     return {**{k: v for k, v in EVENTS["drop10"].items() if k in ("name", "horizon")}, "p": R(p[-1], 4), "base": R(base[-1], 4),
             "why": why, "stats": st, "recent": recent, "push": push}

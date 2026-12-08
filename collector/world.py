@@ -57,7 +57,7 @@ PROXY_NAME = {"^TNX": "7-10y Treasury bonds (price, falls when yields rise)", "D
 SECTOR_ETF = [("XLK", "Technology"), ("XLC", "Communication"), ("XLY", "Consumer discretionary"), ("XLP", "Consumer staples"),
               ("XLF", "Financials"), ("XLV", "Health care"), ("XLI", "Industrials"), ("XLE", "Energy"), ("XLB", "Materials"),
               ("XLU", "Utilities"), ("XLRE", "Real estate"), ("SMH", "Semiconductors"), ("IGV", "Software"), ("XBI", "Biotech"),
-              ("ITA", "Aerospace & defense"), ("KRE", "Regional banks"), ("XHB", "Homebuilders"), ("URA", "Uranium/nuclear"),
+              ("ITA", "Aerospace & defense"), ("KRE", "Regional banks"), ("XHB", "Homebuilders"), ("URA", "Uranium/nuclear"), ("REMX", "Rare earths & strategic metals"),
               ("ARKK", "Innovation (ARK)"), ("IWM", "Small caps"), ("MTUM", "Momentum factor"), ("QUAL", "Quality factor"),
               ("VLUE", "Value factor"), ("USMV", "Low volatility factor")]
 COUNTRY_ETF = [("SPY", "US"), ("EWJ", "JP"), ("EWG", "DE"), ("EWU", "GB"), ("EWQ", "FR"), ("EWI", "IT"), ("EWP", "ES"),

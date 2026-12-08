@@ -1,7 +1,7 @@
 // Site-wide finishing touches, run after every page render (and on the side rail):
 // - explainTimes: point at (or tap) any relative time such as "today", "since the open", "3h ago", "next session",
 //   "last 20 sessions" to see the exact day and the New York + Spain time it means
-// - linkify: your 40 tickers and company names written in plain text become quiet links to the company page
+// - linkify: your 41 tickers and company names written in plain text become quiet links to the company page
 // - foldCards: every card title opens and closes its card (the choice is remembered); cards marked "shut" start closed
 // - foldRows: long tables show their first rows, with a button for the rest
 // - wrapTables: wide tables scroll sideways inside their card with the first column (the stock) frozen, and long ones
@@ -153,7 +153,7 @@ const NAME_ALIASES = { NVDA: ['Nvidia', 'NVIDIA'], GOOGL: ['Alphabet', 'Google']
   CEG: ['Constellation Energy'], VST: ['Vistra'], SMR: ['NuScale'], XOM: ['Exxon Mobil', 'ExxonMobil', 'Exxon'], LLY: ['Eli Lilly', 'Lilly'], AMGN: ['Amgen'], VRTX: ['Vertex Pharmaceuticals'],
   REGN: ['Regeneron'], MRNA: ['Moderna'], BEAM: ['Beam Therapeutics'], VKTX: ['Viking Therapeutics'], HIMS: ['Hims & Hers', 'Hims'], LMT: ['Lockheed Martin', 'Lockheed'],
   RKLB: ['Rocket Lab'], ASTS: ['AST SpaceMobile'], JPM: ['JPMorgan Chase', 'JPMorgan', 'J.P. Morgan'], 'BRK.B': ['Berkshire Hathaway', 'Berkshire'], PGR: ['Progressive Corp'],
-  WMT: ['Walmart'], KO: ['Coca-Cola'], PG: ['Procter & Gamble'], MCD: ["McDonald's", 'McDonald’s'], UNH: ['UnitedHealth'], NEM: ['Newmont'], UNP: ['Union Pacific'] };
+  WMT: ['Walmart'], KO: ['Coca-Cola'], PG: ['Procter & Gamble'], MCD: ["McDonald's", 'McDonald’s'], UNH: ['UnitedHealth'], NEM: ['Newmont'], UNP: ['Union Pacific'], USAR: ['USA Rare Earth'] };
 const PAGES = [["What's coming", '#/calendar'], ['What happened', '#/news'], ['Smart-money radar', '#/radar'], ['Session outlook', '#/outlook'], ['Volume streaks', '#/volume'],
   ['Congress trades', '#/congress'], ['Insider trades', '#/insiders'], ['Daily reports', '#/report'], ['My trades', '#/journal'], ['Sector rotation', '#/markets'], ['Glossary', '#/glossary']];
 const SKIP_LN = 'a, button, select, option, input, textarea, label, script, style, svg, code, pre, h2, th, .tk, .help, .when, .noln, #nav, #tape, #rail, .chips, .seg, .seg2, .tabs, #gtip, .wk, .lg';
