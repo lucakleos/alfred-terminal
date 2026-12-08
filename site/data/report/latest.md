@@ -1,6 +1,6 @@
-# Quiet bounce before Wednesday: TSLA (down) and META (up) have the best chance of a clean trend; USAR joins the list
+# Tested against history: TSLA has the best odds of a big clean move today, but no pattern says which way
 
-Premarket at 8:31 AM New York (2:31 PM Spain): Nasdaq 100 +0.5%, S&P 500 +0.3%. Yesterday's picks went 0 hits, 2 partials, 3 misses: the moves happened in the opening gaps, not after the open. Today TSLA (down) and META (up) have the clearest one-way setups, USAR and SMR the biggest ranges. Chips are bouncing but stuck before Wednesday.
+Premarket at 9:17 AM New York (3:17 PM Spain): Nasdaq 100 +0.5%. *Updated 3:25 PM Spain:* every claim in this report was tested on 5 years of history for the 41 stocks (43,000+ stock-days). Trend, gap and "strong close" signals did NOT predict direction. What did predict a big clean move (either way) is a big move the day before. TSLA ranks first (43% vs 20% normally), then META, USAR and VKTX. Yesterday's picks: 0 hits, 2 partials, 3 misses.
 
 *Tue 8 Dec 2026. Premarket: Nasdaq quotes at 8:31 AM New York / 2:31 PM Spain, % vs Monday's close. Terminal data: Black Terminal forecast models (run on Monday's close, before today's news), analyst ratings, insider trades, news, price history.*
 
@@ -18,7 +18,7 @@ Rule: a **hit** means the stock moved at least its usual daily range (ATR) from 
 
 **Running score: 0 hits out of 5.** The direction on the day was right (all five closed down from Friday, TSLA -10.4%), but almost all of it came from the gap before the open. After the open, the gapped chip stocks went sideways or bounced. The clean intraday trends came from names without a big gap: $MRNA +4.1% open to close, $VST +3.2%, $META +2.0% (up); $USAR -7.3%, $SMR -6.6%, $VKTX -5.6% (down). I had SMR in "cheap and random", which was wrong yesterday. One day is one day, so no big method change from this.
 
-*Note: the site's own report scorecard grades close to close, so it counts the gaps and will show these picks as right.*
+*The site's scorecard is being changed to grade from the open too, with the gap shown apart (pending update).*
 
 ## 1. Today in one look
 - **Vibe:** cautious bounce. Futures are green, chips are up ~1.5% premarket (NVDA +1.3%, AMD +1.6%, MU +1.5%) after HSBC called for a year-end rally. But the three big tests all land **Wednesday**: Nvidia's late-filing deadline, the Fed decision (a rate *hike* is expected) and Broadcom earnings. That usually makes the day before choppy for the names involved.
@@ -32,53 +32,35 @@ Rule: a **hit** means the stock moved at least its usual daily range (ATR) from 
 | Wed 2:00 PM / 8:00 PM | Fed decision, press conference 2:30 PM / 8:30 PM |
 | Wed 4:05 PM / 10:05 PM | Broadcom earnings |
 
-## 2. Ranking: who is most likely to trend one way after the open
+## 2. Ranking: who is most likely to make a big, clean move after the open
 
-| Rank | Stock | Premarket | Lean | Chance of a clean, big one-way move |
-|---|---|---|---|---|
-| 1 | $TSLA | -1.6% ($362.23) | Down | **Medium-high** |
-| 2 | $META | +2.4% ($666.07) | Up | **Medium** |
-| 3 | $USAR | +0.7% ($6.75) | Down, but big two-way swings | Medium (big range, less clean) |
-| 4 | $SMR | +1.2% ($3.28) | Down | Medium-low |
-| – | $NVDA / $AMD / $MU | +1.3 to +1.6% | Unclear before Wed | Big ranges, likely choppy |
+**How this was tested.** Every trading day since 2022 for the 41 stocks (43,255 days). A "clean move" means the stock went at least its usual daily range (ATR) from the open in one direction and closed that way. On a normal day that happens **20% of the time** (10% up, 10% down).
 
-### 1. $TSLA: down, medium-high
-**For more downside**
-- Day two of a real story change (no SpaceX merger), and it's already slipping again premarket. Monday's volume was 2.3x normal, which shows real selling, not noise.
-- Below its 50-day ($382) and 200-day ($381) averages, and below the 20-day ($391). Above it, lots of trapped buyers.
-- The premarket gap is small (0.3x its usual 4.7% range), so unlike Monday the move isn't used up before the open.
-- Volume-spike model: 26% vs 6% normally.
+**What did NOT hold up** (all about 50/50 for direction, so I dropped them as reasons):
+- Premarket gap direction: kept going only 45-48% of the time.
+- Being below the 20/50/200-day averages: 50% up days, no edge.
+- Closing near the low after a big drop: 51% up days next day, no edge.
+- Big up day closing strong, then gapping up again: 47% up, no edge.
 
-**For a bounce**
-- Our models say 4 up, 0 down for today, week and month, but they still only read the price pattern, not the news.
-- Monday's low ($357.69) is close; if it holds, a relief rally is possible with futures green.
+**What DID hold up: a big move yesterday makes a big move today more likely.** Direction stays a coin flip.
 
-**Verdict:** the best candidate for a steady move down today. Main risk: a bounce with the market in the first hour.
+| Rank | Stock | Yesterday vs usual range | Premarket | Chance of a clean big move (either way) | Which way |
+|---|---|---|---|---|---|
+| 1 | $TSLA | -10.4%, 2.2x its range | -1.5% | **43%** (26% up, 17% down) | Unclear; history leans slightly to a bounce, but only 86 past cases |
+| 2 | $META | +4.0%, 1.0x its range | +2.1% | **30%** (15% up, 15% down) | Unclear |
+| 3 | $USAR | -10.8%, 1.0x its range, closed near low | +0.3% | **23%** (11% up, 12% down) | Unclear |
+| 3 | $VKTX | -6.9%, 1.3x its range, closed near low | flat | **23%** (11% up, 12% down) | Unclear |
+| – | Everyone else | under 1x | | about 20% (normal) | |
 
-### 2. $META: up, medium
-**For more upside**
-- The clearest strength in big tech: +4.0% Monday with a clean open-to-close rise (+2.0%, high +3.3%), now +2.4% more premarket.
-- Premarket ($666) is above Monday's high ($659) and back above the 50-day ($660). It's the opposite of the chip stocks, a sign of money rotating into it.
-- News: a $20B price tag on its in-house AI chip (MTIA), which gives the AI story a non-Nvidia angle.
-- Trend-change model: 45% vs 23% normally, which fits a stock turning up from a sideways patch.
+*From history: after a drop of 2x the usual range followed by another gap down (TSLA's case), the next day's high-to-low range averaged 1.4x normal. After a big up day plus a gap up (META's case), 1.16x.*
 
-**Against**
-- Our models are split (today 3 up/2 down, month 1/2). The 52-week high is $780, so it's still 17% below.
-- A gap above a level like the 50-day can get tested in the first hour.
-
-**Verdict:** the best "up" candidate on the list. Less explosive than TSLA (usual range 4.0%), but it has been moving cleanly.
-
-### 3. $USAR: big swings, leaning down (see section 3)
-- Monday: -10.8%, and most of it after the open (-7.3%), closing near the low. Premarket is a small bounce (+0.7%).
-- Its usual daily range is **11.6%**, the biggest on the list, so a large move is likely either way. The trend is down, but it's 11% above its 52-week low ($6.01), where insiders bought.
-
-### 4. $SMR: down, medium-low
-- -9.0% Monday, -6.6% from open to close: a clean down day. Strong downtrend (-36% in 20 days, -86% from the 52-week high), RSI 31.
-- Usual range 9.8%; "big day" model 66%.
-- **Against:** it trades below the cash it holds (~$1.9B cash vs $1.7B value), which draws bargain hunters, and it's +1.2% premarket. Very oversold stocks can snap back hard.
-
-### Chips ($NVDA, $AMD, $MU): bouncing, but likely choppy
-- They are up premarket, and Monday showed buyers step in after the gaps. But the filing deadline, Fed and Broadcom all land tomorrow, and that usually means two-way trading today. NVDA's "drop 10%" model is still 51% vs 27% normally, so the bigger trend is down. They'll move a lot, but I don't see a clean one-way day before Wednesday.
+### Notes per stock (facts, not direction calls)
+- **$TSLA:** the SpaceX merger hope is gone, and Monday's volume was 2.3x normal. It's below its 20, 50 and 200-day averages ($391 / $382 / $381) and Monday's low is $357.69. The history test says expect a wide day, not a direction.
+- **$META:** +4.0% Monday, now above Monday's high ($659) and the 50-day ($660). News: a $20B value put on its own AI chip (MTIA). Strongest big tech name, but "strong yesterday" didn't predict "up today" in the test.
+- **$USAR:** see section 3. Its usual range is 10.5 to 11.6%, so even a normal day is a big % move.
+- **$VKTX:** -6.9% Monday on no clear news, closed near the low. Obesity drug results are due in 2027; the stock is +19% over 20 days even after Monday.
+- **$SMR** (dropped from the list): stocks down more than 25% in 20 days had *smaller* days than usual in the test (0.81x range).
+- **Chips ($NVDA, $AMD, $MU):** none moved more than their usual range Monday, and the big tests (Nvidia filing, Fed, Broadcom) are Wednesday.
 
 ## 3. USAR in depth (new on the watchlist)
 **What it is:** USA Rare Earth, Stillwater (Oklahoma). It's building a US supply chain for rare-earth magnets, used in EVs, wind turbines, drones and weapons, which today come mostly from China. Value ~$3.6B.
@@ -99,7 +81,7 @@ Rule: a **hit** means the stock moved at least its usual daily range (ATR) from 
 - **Analysts:** 14 buy, 2 hold, 0 sell, but holds are creeping up (1 → 2 this month).
 - Our forecast models don't cover it yet (it needs a longer price history).
 
-**Vibe:** short term, a falling stock with big daily swings and no clean trend in the last 3 weeks. Over the coming months it's a political bet: it needs the US-China story to turn tense again.
+**Vibe:** short term, a falling stock with big daily swings and no clean trend in the last 3 weeks. It moves with the chip stocks (60-day correlation 0.5 to 0.67 with NVDA, AMD, MU, SMCI). Over the coming months it's a political bet: it needs the US-China story to turn tense again.
 
 ## 4. Not likely to trend today
 - **Pre-event:** $AVGO (earnings Wed), $ORCL (earnings ~14 Dec, still in a downtrend), $NVDA.
@@ -114,4 +96,4 @@ Rule: a **hit** means the stock moved at least its usual daily range (ATR) from 
 - **Fri 11 Dec:** Russell rebalance at the close. Nasdaq-100 changes announced.
 - **Mon 14 Dec (expected):** Oracle earnings.
 
-*Grading tomorrow: each ranked stock is a "hit" if it moves at least its usual daily range from the open in the stated direction and closes that way. Not financial advice.*
+*Grading tomorrow: no direction is called today, so each ranked stock is a "hit" if it makes a clean move (at least its usual daily range from the open, closing that way) in either direction. Not financial advice.*
