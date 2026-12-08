@@ -1,1 +1,23 @@
-[]
+[
+  {
+    "id": "ttp-7209660",
+    "account": "ttp-flex25-1",
+    "symbol": "USAR",
+    "side": "long",
+    "open": "2026-12-08T09:35:00-05:00",
+    "close": "2026-12-08T10:23:00-05:00",
+    "entry": 6.54,
+    "exit": 6.3,
+    "qty": 500,
+    "fee": 5.0,
+    "pnl": -125.0,
+    "setup": "pullback scalp against the downtrend",
+    "tags": [
+      "counter-trend",
+      "scalp",
+      "stopped out"
+    ],
+    "notes": "Entry reason: good chance of a swing both sides, might take liquidity up before going lower. Downtrend, freefall for a long time, a bit of industry panic; felt it might pull back before going lower. At 6.47 people might buy it as a bargain. Didn't see a freefall right after the open without a little pullback. Stop 6.30, target 6.80. Second thoughts soon after: trading against the trend and vibe for a tiny move; a real reversal would probably need a sweep of the 6 level first. Planned to close at 6.58 if price filled the fair value gap (about 6.58 to 6.69); it didn't, and the stop hit. Lesson in my words: I regret the trade, it was a mistake to go against the trend.",
+    "screenshot": ""
+  }
+]
