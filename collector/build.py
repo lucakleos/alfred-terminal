@@ -675,7 +675,9 @@ REPORT_RX_T = re.compile(r"\$([A-Z]{1,5}(?:\.[A-Z])?)\b")
 def report_index(bars):
     """Rebuild data/report/index.json from the report files so every report stays listed forever.
     Each entry: date, title, summary, tickers mentioned, and - when the report has a sidecar
-    YYYY-MM-DD.json with picks - how each call did 1, 5 and 20 trading days later (the scorecard)."""
+    YYYY-MM-DD.json with picks - the scorecard: the opening gap shown on its own, the report-day grade measured
+    from the open (Hit = moved at least its usual range (ATR) from the open in the called direction AND closed that
+    way; Partial = one of the two), and the change from that open to the close 1, 5 and 20 trading days later."""
     rdir = DATA / "report"
     if not rdir.exists():
         return []
@@ -696,18 +698,41 @@ def report_index(bars):
                 t = pk.get("t"); b = bars.get(t) or []
                 idx = next((i for i, r in enumerate(b) if r[0] >= d), None)
                 res = {"t": t, "bias": pk.get("bias"), "why": (pk.get("why") or "")[:200]}
-                if idx is not None:
-                    base = b[idx - 1][4] if idx > 0 else None
-                    # reference = last close BEFORE the report's session (reports come out before the open)
-                    for n, k in ((1, "r1"), (5, "r5"), (20, "r20")):
-                        j = idx + n - 1
-                        if base and j < len(b):
-                            res[k] = _r((b[j][4] / base - 1) * 100, 2)
+                if idx is not None and idx > 0:
+                    # Reports come out BEFORE the open, so the gap (prior close -> open) is already known when
+                    # Luca reads them. Everything below is measured FROM THE OPEN; the gap is shown separately.
+                    base = b[idx - 1][4]
+                    o, h, l, c = b[idx][1], b[idx][2], b[idx][3], b[idx][4]
                     sgn = 1 if "bull" in (pk.get("bias") or "").lower() else -1 if "bear" in (pk.get("bias") or "").lower() else 0
-                    if sgn and res.get("r5") is not None:
-                        res["right5"] = (res["r5"] * sgn) > 0
+                    if base and o:
+                        res["gap"] = _r((o / base - 1) * 100, 2)
+                        res["oc"] = _r((c / o - 1) * 100, 2)      # open -> close, report day
+                        res["oh"] = _r((h / o - 1) * 100, 2)      # open -> high
+                        res["ol"] = _r((l / o - 1) * 100, 2)      # open -> low
+                        prior = b[max(1, idx - 14):idx]
+                        trs = [max(r[2], q[4]) - min(r[3], q[4]) for q, r in zip(b[max(0, idx - 15):idx - 1], prior)]
+                        atr_pct = (sum(trs) / len(trs)) / base * 100 if trs else None
+                        res["atrPct"] = _r(atr_pct, 2) if atr_pct else None
+                        if atr_pct:
+                            if sgn:
+                                run = res["oh"] if sgn > 0 else -res["ol"]
+                                big, closed = run >= atr_pct, res["oc"] * sgn > 0
+                                res["run"] = _r(run, 2)
+                                res["grade"] = "Hit" if big and closed else "Partial" if (big or closed) else "Miss"
+                            else:
+                                res["grade"] = "Big range" if (h - l) / o * 100 >= atr_pct else "Quiet"
+                        # follow-up: from the report day's OPEN to the close 1, 5 and 20 trading days later
+                        for n, k in ((1, "r1"), (5, "r5"), (20, "r20")):
+                            j = idx + n - 1
+                            if j < len(b):
+                                res[k] = _r((b[j][4] / o - 1) * 100, 2)
+                        if sgn and res.get("r5") is not None:
+                            res["right5"] = (res["r5"] * sgn) > 0
                 picks.append(res)
             e["picks"] = picks
+            ses = [x for x in picks if x.get("grade") in ("Hit", "Partial", "Miss")]
+            if ses:
+                e["session"] = {"hit": sum(x["grade"] == "Hit" for x in ses), "partial": sum(x["grade"] == "Partial" for x in ses), "of": len(ses)}
             graded = [x for x in picks if "right5" in x]
             if graded:
                 e["hit5"] = {"right": sum(x["right5"] for x in graded), "of": len(graded)}

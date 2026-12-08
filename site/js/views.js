@@ -579,7 +579,9 @@ function download(name, text, type = 'text/markdown') {
   const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([text], { type })); a.download = name;
   document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 500);
 }
-const hitBadge = (h) => (h && h.of ? `<span class="pill ${h.right / h.of >= 0.5 ? 'up' : 'dn'}" title="Calls that went the right way 5 trading days later">${h.right}/${h.of} right</span>` : '');
+const hitBadge = (h) => (h && h.of ? `<span class="pill ${h.hit / h.of >= 0.5 ? 'up' : h.hit + h.partial ? 'warm' : 'dn'}" title="Report day, measured from the open (the gap is not counted): Hit = moved at least its usual daily range from the open in the called direction and closed that way; Partial = only one of the two">${h.hit}/${h.of} hit${h.partial ? ` · ${h.partial} partial` : ''}</span>` : '');
+const gradeCell = (p) => (p.grade ? `<span class="${p.grade === 'Hit' ? 'up' : p.grade === 'Partial' ? 'warm' : p.grade === 'Miss' ? 'dn' : 'dim'}">${esc(p.grade)}</span>` : '<span class="dim">later</span>');
+const pctL = (v) => (v == null ? '<span class="dim">later</span>' : pct(v));
 
 export async function report(el, which) {
   liveHook = null;
@@ -590,6 +592,8 @@ export async function report(el, which) {
   const prev = idx[pos + 1], next = pos > 0 ? idx[pos - 1] : null;
   const graded = idx.flatMap((x) => x.picks || []).filter((p) => 'right5' in p);
   const right = graded.filter((p) => p.right5).length;
+  const ses = idx.flatMap((x) => x.picks || []).filter((p) => ['Hit', 'Partial', 'Miss'].includes(p.grade));
+  const sHit = ses.filter((p) => p.grade === 'Hit').length, sPart = ses.filter((p) => p.grade === 'Partial').length;
   const notes = rNotes();
   const dlabel = (d) => { const x = new Date(d + 'T12:00:00Z'); return `${DOW[x.getUTCDay()]} ${day(d)}`; };
   const allT = [...new Set(idx.flatMap((x) => x.tickers || []))].sort();
@@ -600,27 +604,29 @@ export async function report(el, which) {
     const months = {}; f.forEach((x) => (months[x.date.slice(0, 7)] = months[x.date.slice(0, 7)] || []).push(x));
     return Object.entries(months).map(([m, xs]) => `<div class="rmonth">${new Date(m + '-15T12:00:00Z').toLocaleString('en-GB', { month: 'long', year: 'numeric', timeZone: 'UTC' })} <span class="dim">(${xs.length})</span></div>` +
       xs.map((x) => `<a class="ritem ${x.date === cur ? 'on' : ''}" href="#/report/${esc(x.date)}"><span class="rd">${dlabel(x.date)}${notes[x.date] ? ' <span title="You wrote notes">✎</span>' : ''}</span>
-        <span class="rt">${esc(x.title)}</span><span class="rx">${(x.tickers || []).slice(0, 6).map((t) => `<i>${esc(t)}</i>`).join('')}${hitBadge(x.hit5)}</span></a>`).join('')).join('') || '<div class="dim small">No reports match.</div>';
+        <span class="rt">${esc(x.title)}</span><span class="rx">${(x.tickers || []).slice(0, 6).map((t) => `<i>${esc(t)}</i>`).join('')}${hitBadge(x.session)}</span></a>`).join('')).join('') || '<div class="dim small">No reports match.</div>';
   };
   el.innerHTML = `<h2>Daily reports</h2>
     <p class="lede">The archive of past daily reports. Alfred writes each report in the Claude app; once saved, it is kept here for good (and in the daily archive on GitHub). Search them, see how each call turned out, add your own notes, and download everything to review or to train Alfred.</p>
     <div class="kpis"><div class="kpi"><span class="l">Reports</span><span class="v">${idx.length}</span></div>
       <div class="kpi"><span class="l">Since</span><span class="v" style="font-size:16px">${idx.length ? day(idx[idx.length - 1].date) : '–'}</span></div>
-      <div class="kpi"><span class="l">Calls graded ${help('Each report lists its calls (bullish or bearish on a stock). The robots check the price 1, 5 and 20 trading days later. A call is right if the stock moved its way after 5 days.')}</span><span class="v">${graded.length}</span></div>
-      <div class="kpi"><span class="l">Right after 5 days</span><span class="v ${graded.length ? (right / graded.length >= 0.5 ? 'up' : 'dn') : ''}">${graded.length ? Math.round((right / graded.length) * 100) + '%' : '–'}</span></div></div>
+      <div class="kpi"><span class="l">Report-day hits ${help('Graded from the OPEN, because the report comes out before the open and the gap is already known. Hit = the stock moved at least its usual daily range (ATR) from the open in the called direction AND closed that way. Partial = only one of the two. The opening gap never counts.')}</span><span class="v ${ses.length ? (sHit / ses.length >= 0.5 ? 'up' : 'dn') : ''}">${ses.length ? `${sHit}/${ses.length}` : '–'}</span>${ses.length ? `<span class="small dim">${sPart} partial</span>` : ''}</div>
+      <div class="kpi"><span class="l">Right after 5 days ${help('From the report day\'s open to the close 5 trading days later (gap excluded): did the stock move the called way?')}</span><span class="v ${graded.length ? (right / graded.length >= 0.5 ? 'up' : 'dn') : ''}">${graded.length ? Math.round((right / graded.length) * 100) + '%' : '–'}</span></div></div>
     <div class="rlib">
       <div>
         <section class="card">
-          <div class="rbar"><b>${cur ? dlabel(cur) : 'Latest'}</b>${hitBadge(e.hit5)}<span style="margin-left:auto"></span>
+          <div class="rbar"><b>${cur ? dlabel(cur) : 'Latest'}</b>${hitBadge(e.session)}<span style="margin-left:auto"></span>
             ${prev ? `<a class="btn ghost" href="#/report/${prev.date}">‹ Older</a>` : ''}${next ? `<a class="btn ghost" href="#/report/${next.date}">Newer ›</a>` : ''}
             ${md ? '<button class="btn ghost" id="rcopy">Copy</button><button class="btn ghost" id="rdl">Download</button>' : ''}</div>
           <div class="md">${md ? markdown(md) : '<p class="dim">No reports archived yet. Reports are written in the Claude app, and every one that is saved shows up here.</p>'}</div>
         </section>
-        ${(e.picks || []).length ? card(`How these calls did ${help('Change from the close before the report to the close 1, 5 and 20 trading days later. Green = moved the way Alfred expected.')}`,
-          table([{ h: 'Stock', f: (p) => tk(p.t) }, { h: 'Call', f: (p) => `<span class="${/bull/i.test(p.bias) ? 'up' : /bear/i.test(p.bias) ? 'dn' : 'dim'}">${esc(p.bias || '')}</span>` },
-            { h: 'Why', f: (p) => `<span class="small">${esc(p.why || '')}</span>` },
-            ...[['r1', '1 day'], ['r5', '5 days'], ['r20', '20 days']].map(([k, h]) => ({ h, r: 1, f: (p) => (p[k] == null ? '<span class="dim">later</span>' : pct(p[k])) })),
-            { h: '', f: (p) => ('right5' in p ? (p.right5 ? '<span class="up">✓</span>' : '<span class="dn">✗</span>') : '') }], e.picks)) : ''}
+        ${(e.picks || []).length ? card(`How these calls did ${help('Gap = prior close to the open: it happened BEFORE the report could be used, so it is shown apart and never counts. Everything else starts at the open: open to close, the best run from the open in the called direction vs the usual daily range (ATR), the grade, and the change from that open to the close 5 and 20 trading days later.')}`,
+          table([{ h: 'Stock', f: (p) => tk(p.t) }, { h: 'Call', f: (p) => `<span title="${esc(p.why || '')}" class="${/bull/i.test(p.bias) ? 'up' : /bear/i.test(p.bias) ? 'dn' : 'dim'}">${esc(p.bias || '')}</span>` },
+            { h: 'Grade', f: gradeCell },
+            { h: `Gap ${help('Prior close to the open. Not counted in the grade.')}`, r: 1, f: (p) => (p.gap == null ? '<span class="dim">later</span>' : `<span class="dim">${pct(p.gap)}</span>`) },
+            { h: 'Open → close', r: 1, f: (p) => pctL(p.oc) },
+            { h: `Best run ${help('How far the stock went from the open in the called direction (to the high for bullish calls, to the low for bearish ones), next to its usual daily range (ATR %).')}`, r: 1, f: (p) => (p.run == null ? (p.oh == null ? '<span class="dim">later</span>' : `<span class="small">${pct(p.ol)} / ${pct(p.oh)}</span>`) : `${pct(/bull/i.test(p.bias) ? p.oh : p.ol)}<br><span class="dim small">usual ${p.atrPct}%</span>`) },
+            { h: '5 days', r: 1, f: (p) => pctL(p.r5) }, { h: '20 days', r: 1, f: (p) => pctL(p.r20) }], e.picks).replace('<table', '<div class="scrollx"><table') + '</div>') : ''}
         ${cur ? card(`Your notes on this report ${help('Saved in this browser. Write what was right, wrong or missing; your notes are included when you download the reports, so you can hand them back to Alfred.')}`,
           `<textarea id="rnote" rows="4" placeholder="What did Alfred get right or wrong? What should he look at next time?">${esc(notes[cur] || '')}</textarea><div class="dim small" id="rnsaved"></div>`) : ''}
       </div>
@@ -645,8 +651,8 @@ export async function report(el, which) {
     b.disabled = false; b.textContent = 'Download all reports';
   };
   $('#rcsv').onclick = () => {
-    const rows = [['report_date', 'ticker', 'call', 'why', 'chg_1d_pct', 'chg_5d_pct', 'chg_20d_pct', 'right_after_5d']];
-    idx.forEach((x) => (x.picks || []).forEach((p) => rows.push([x.date, p.t, p.bias || '', (p.why || '').replace(/"/g, "'"), p.r1 ?? '', p.r5 ?? '', p.r20 ?? '', 'right5' in p ? (p.right5 ? 'yes' : 'no') : ''])));
+    const rows = [['report_date', 'ticker', 'call', 'why', 'gap_pct', 'open_to_close_pct', 'open_to_high_pct', 'open_to_low_pct', 'atr_pct', 'grade', 'open_to_5d_close_pct', 'open_to_20d_close_pct', 'right_after_5d']];
+    idx.forEach((x) => (x.picks || []).forEach((p) => rows.push([x.date, p.t, p.bias || '', (p.why || '').replace(/"/g, "'"), p.gap ?? '', p.oc ?? '', p.oh ?? '', p.ol ?? '', p.atrPct ?? '', p.grade || '', p.r5 ?? '', p.r20 ?? '', 'right5' in p ? (p.right5 ? 'yes' : 'no') : ''])));
     download('black-terminal-scorecard.csv', rows.map((r) => r.map((c) => `"${c}"`).join(',')).join('\n'), 'text/csv');
   };
 }
@@ -657,10 +663,9 @@ export async function pastCalls(t) {
   const rows = idx.flatMap((x) => (x.picks || []).filter((p) => p.t === t).map((p) => ({ ...p, date: x.date })));
   const mentions = idx.filter((x) => (x.tickers || []).includes(t) && !(x.picks || []).some((p) => p.t === t));
   if (!rows.length && !mentions.length) return '';
-  return card(`Past daily-report views on ${esc(t)} ${help('From the daily reports. Change = close before the report to 5 trading days later.')}`,
+  return card(`Past daily-report views on ${esc(t)} ${help('From the daily reports. Grade = report day measured from the open (gap not counted). 5 days = from that open to the close 5 trading days later.')}`,
     (rows.length ? table([{ h: 'Report', f: (p) => `<a href="#/report/${p.date}">${day(p.date)}</a>` }, { h: 'Call', f: (p) => `<span class="${/bull/i.test(p.bias) ? 'up' : /bear/i.test(p.bias) ? 'dn' : 'dim'}">${esc(p.bias || '')}</span>` },
-      { h: 'Why', f: (p) => `<span class="small">${esc(p.why || '')}</span>` }, { h: '5 days', r: 1, f: (p) => (p.r5 == null ? '<span class="dim">later</span>' : pct(p.r5)) },
-      { h: '', f: (p) => ('right5' in p ? (p.right5 ? '<span class="up">✓</span>' : '<span class="dn">✗</span>') : '') }], rows.slice(0, 12)) : '') +
+      { h: 'Why', f: (p) => `<span class="small">${esc(p.why || '')}</span>` }, { h: 'Grade', f: gradeCell }, { h: '5 days', r: 1, f: (p) => pctL(p.r5) }], rows.slice(0, 12)) : '') +
     (mentions.length ? `<div class="small dim" style="margin-top:8px">Also mentioned in: ${mentions.slice(0, 10).map((x) => `<a href="#/report/${x.date}">${day(x.date)}</a>`).join(', ')}</div>` : ''));
 }
 
