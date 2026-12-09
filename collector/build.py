@@ -19,6 +19,7 @@ ALERT_KEEP_DAYS = 120       # alerts kept 4 months (Luca: more context)
 SITE_NEWS_DAYS = 90         # company pages show 3 months of news (6 months kept in state for Alfred)
 NAME = {t: n for t, n, _ in WATCHLIST}
 GROUP = {t: g for t, _, g in WATCHLIST}
+NY = ZoneInfo("America/New_York")
 
 
 def _r(x, n=2):
@@ -38,6 +39,24 @@ def rsi(close, n=14):
         au = (au * (n - 1) + up[i]) / n
         ad = (ad * (n - 1) + dn[i]) / n
     return 100.0 if ad == 0 else 100 - 100 / (1 + au / ad)
+
+
+def nasdaq_share(t, bars):
+    """Share of a stock's full-market volume that Nasdaq's free minute chart shows (it only counts Nasdaq trades).
+    Median over recent sessions present in both data/intraday (Nasdaq 5-min bars) and the daily bars (whole market).
+    The live Watchlist cards divide Nasdaq's volume by this, so "x normal" compares like with like."""
+    rows = read_json(DATA / "intraday" / f"{safe_name(t)}.json", []) or []
+    if not rows or not bars:
+        return None
+    nas = {}
+    for r in rows:
+        w = dt.datetime.fromtimestamp(r[0], NY)
+        if (w.hour, w.minute) >= (9, 30) and w.hour < 16:
+            d = str(w.date())
+            nas[d] = nas.get(d, 0) + (r[5] or 0)
+    ratios = [nas[b[0]] / b[5] for b in bars[-15:] if b[0] in nas and b[5] and nas[b[0]] > 0]
+    ratios = [x for x in ratios if 0.03 < x <= 1.2]
+    return _r(float(np.median(ratios)), 3) if ratios else None
 
 
 def price_factors(bars, spy):
@@ -772,6 +791,9 @@ def build(sources):
     for t in TICKERS:
         f = {"t": t, "name": NAME[t], "group": GROUP[t]}
         f.update(price_factors(bars.get(t), spy))
+        ns = nasdaq_share(t, bars.get(t))
+        if ns:
+            f["nasdaqShare"] = ns
         txns, ppl, isum = insider_view(insiders.get(t, {}))
         people_by_t[t], ins_txn[t] = ppl, txns
         f["insider"] = isum

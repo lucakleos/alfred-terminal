@@ -144,10 +144,13 @@ function mini(s) {
 
 function volNow(s) {
   const q = L.live[s]?.quote, f = S.byT[s], m = minutesIntoSession();
-  const vol = L.chart[s]?.volume || q?.vol;
+  const nas = L.chart[s]?.volume;
+  // Nasdaq's free chart only counts trades on Nasdaq (often under half the market). Scale it up to the whole
+  // market with the share measured on recent days, so it compares fairly with the 20-day average.
+  const k = nas ? f?.nasdaqShare : 1, vol = nas ? (k ? Math.round(nas / k) : nas) : q?.vol;
   if (!vol) return null;
   const avg = f?.avgVol20, share = m != null ? expectedVolumeShare(m) : 1;
-  return { vol, x: avg ? vol / (avg * share) : null };
+  return { vol, est: !!(nas && k), x: avg && k ? vol / (avg * share) : null };
 }
 
 function cardHtml(s) {
@@ -164,7 +167,7 @@ function cardHtml(s) {
     ${mini(s)}
     <div class="fw-stats">
       <div><span class="dim">vs VWAP ${help('VWAP: the average price paid today, weighted by volume (dashed purple line). Above it, buyers are in control today; below it, sellers.')}</span><b class="${vsV > 0 ? 'up' : vsV < 0 ? 'dn' : ''}">${vsV != null ? pct(vsV, 1) : '–'}</b></div>
-      <div><span class="dim">Volume ${help('Shares traded today in the regular session, and how that compares with a normal day by this time (20-day average, adjusted for the usual busy open and close).')}</span><b>${v ? `${bigN(v.vol)}${v.x ? ` <span class="${v.x >= 2 ? 'hot' : v.x >= 1.3 ? 'warm' : 'dim'}">${v.x.toFixed(1)}×</span>` : ''}` : '–'}</b></div>
+      <div><span class="dim">Volume ${help('Shares traded today in the regular session across the whole market, and how that compares with a normal day by this time (20-day average, adjusted for the usual busy open and close). ~ means estimated: the free live feed only sees Nasdaq trades, so it is scaled up using the share Nasdaq had on recent days.')}</span><b>${v ? `${v.est ? '~' : ''}${bigN(v.vol)}${v.x ? ` <span class="${v.x >= 2 ? 'hot' : v.x >= 1.3 ? 'warm' : 'dim'}">${v.x.toFixed(1)}×</span>` : ''}` : '–'}</b></div>
       <div><span class="dim">Day range ${help("Where the price sits between today's low (left) and high (right).")}</span><b>${rngPos != null ? `<span class="rng"><i style="left:${rngPos}%"></i></span>` : '–'}</b></div>
       <div><span class="dim">Chatter ${help('StockTwits posts in the last hour, compared with the usual pace, and the share of bullish tags among the posts that have one.')}</span><b>${ch ? `${ch.last1h}/h${chatX != null && chatX >= 2 && ch.last1h >= 4 ? ` <span class="hot">${chatX.toFixed(1)}×</span>` : ''}${bullPct != null ? ` <span class="dim">· ${bullPct}% bull</span>` : ''}` : '–'}</b></div>
     </div>
