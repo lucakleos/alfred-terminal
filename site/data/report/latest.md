@@ -1,185 +1,177 @@
-# Fed day: expect a quieter than normal session for the 4 until the Fed at 20:00 Madrid, then anything goes
+# Day after the Fed hike + inflation report: Nasdaq futures -1.2%, the 4 slightly lower premarket
 
-Fed decision at 2:00 PM New York / 20:00 Madrid (a 0.25% rate HIKE is ~95% priced in), Warsh speaks at 2:30 PM NY / 20:30 Madrid. Nasdaq futures about -1% before the open. History says $USAR, $UMAC and $FLY move together (they follow the Nasdaq), $WRBY is on its own. Range today: below normal is most likely; direction: not obvious, arguments both ways below.
+The Fed raised rates to 4.00-4.25% last night and said two more hikes are likely in 2027. Stocks dipped, then recovered by the close. This morning November inflation came in as expected (3.7%), but Nasdaq futures still fell about 1.2% (chip worries: Nvidia, an AI data centre project paused). History says the day after a Fed decision is a normal-sized day with no reliable direction, except after rate HIKES, when the market leaned down the next day but recovered within about 3 days. Weak evidence (only 12 hikes to test).
 
-*Wed 9 Dec 2026. Written 14:10 UTC (9:10 AM New York / 15:10 Madrid). Premarket prices: Black Terminal robot snapshot at 7:15 AM NY / 13:15 Madrid (thin trading, check your platform for live numbers). Company data: SEC filings, Finnhub, Black Terminal price history. Every "tested" claim below was checked on each stock's full daily history.*
+*Thu 10 Dec 2026. Written 14:30 UTC (9:30 AM New York / 15:30 Madrid). Premarket prices: Black Terminal robot snapshot at 7:15 AM NY / 13:15 Madrid, BEFORE the inflation report, so check your platform for live numbers. Every "tested" claim was checked on daily price history (market: Nov 2021 to now; the 4: each stock's full history).*
 
-## 0. Yesterday (Tue 8 Dec)
-Yesterday's report gave no direction calls, so nothing to grade. $USAR was flagged with a 23% chance of a big clean move: it went open $6.72 → low $6.20 (-7.7%) and closed $6.38, a solid down day but smaller than its usual range (~12%), so **not** a big clean move by our rule.
+## 0. Yesterday's scorecard (Wed 9 Dec)
+Yesterday's report gave no direction calls. It did give a **range estimate** (how far each stock would travel, high to low). It was mostly wrong: 3 of the 4 moved more than I expected.
 
-## 1. Today in one look
+| Stock | My "most likely" range | Actual range (high to low) | Result |
+|---|---|---|---|
+| $USAR | 5-7% | **13.3%** ($6.42 → $7.27), closed $7.07 **+10.9%** | Miss (much bigger) |
+| $UMAC | 6-8% | **9.0%** ($10.85 → $11.80), closed $11.28 **+6.7%** | Miss (bigger) |
+| $FLY | 5-7% | **11.4%** ($20.30 → $22.75), closed $21.00 **-2.1%** | Miss (bigger) |
+| $WRBY | 4-6% | **4.1%** ($23.55 → $24.53), closed $24.50 **+3.7%** | Hit |
+
+**What I got wrong:** the test said "after 2 quiet days, the next day is usually smaller". That's true on average, but yesterday sector news beat it: rare earth stocks bounced hard (MP Materials +9.5%) after last week's Pentagon-waiver sell-off, and drone stocks rallied after **AeroVironment jumped ~25%** on record results. Lesson: a base rate is only a starting point, and sector news overrides it. Range record so far: 1 of 4.
+
+## 1. Yesterday: what happened with the Fed (in plain words)
+
+**The decision (2:00 PM NY / 20:00 Madrid):**
+- Interest rates **up 0.25%, to 4.00-4.25%**. The second hike of 2026 (the first was in September). All 12 voters agreed (12-0).
+- **The "dot plot"** (each official's guess for future rates): most officials expect **two more hikes in 2027** (to about 4.6%). 8 of the 18 want three. Only one official wanted a cut.
+- They raised their 2027 inflation forecast (core PCE 2.7%, was 2.3%) and growth forecast (2.5%).
+
+**Warsh's press conference (2:30 PM NY / 20:30 Madrid), the key lines:**
+- Inflation has "remained too high" and is "one of the most regressive and unfair burdens" on Americans. The Fed will bring it down.
+- A shaky stock market **won't push the Fed off course**. In plain words: don't expect the Fed to rescue stocks if they fall (the old "Fed put" is weaker).
+- On Trump (who publicly demanded lower rates and criticised the hike on Truth Social): "I did not receive one of those emails". "Independent does not mean isolated."
+- Changes to how the Fed communicates are coming in 2027; the dot plot itself may be changed or dropped.
+
+**How markets reacted:**
+- Right after 20:00 Madrid stocks dropped (S&P 500 down almost 1% at the low), then **recovered everything by the close**: S&P 500 flat, Nasdaq 100 **+0.6%**, small caps (Russell 2000) +0.7%.
+- Bond yields went **down**, not up (10-year to ~4.94%, from above 5%). The market had feared worse; Warsh sounded tough but nothing new.
+- Traders now price a **~76% chance of another hike in January** (CME FedWatch). Morgan Stanley, Barclays and UBS now expect at least two hikes next year. Morgan Stanley's strategist Mike Wilson thinks this is "peak hawkishness" (the toughest the Fed will get).
+
+**What the 4 did around the Fed (5-minute bars, New York / Madrid):**
+
+| | 1:55 PM / 19:55 | Low after the decision | 3:45 PM / 21:45 | Close 4:00 PM / 22:00 |
+|---|---|---|---|---|
+| $USAR | $6.81 | $6.66 (2:05 PM) | $6.92 | $7.07 |
+| $UMAC | $11.16 | $11.02 (2:15 PM) | $11.05 | $11.28 |
+| $FLY | $20.88 | $20.30 (3:30 PM) | $20.59 | $21.00 |
+| $WRBY | $24.20 | $23.74 (2:30 PM) | $24.23 | **$24.50 (closed at the day's high)** |
+
+**Worth knowing:** a big part of the recovery came in the **last 10-15 minutes**, after your Trade The Pool auto-close at 3:50 PM / 21:50. The Nasdaq 100 went from its low at 3:30 PM (QQQ $644) to +1.5% at the close. WRBY went from $24.23 at 3:45 to $24.50.
+
+**Why USAR, UMAC and FLY moved yesterday (no company news for any of the 4):**
+- $USAR +10.9%: the whole rare earth group bounced (MP Materials +9.5%), people buying the dip after the Pentagon-waiver sell-off of 4-8 Dec. Volume was normal (0.93x), not huge. MarketBeat found no company news.
+- $UMAC +6.7%: drone stocks rallied after **AeroVironment (AVAV) jumped ~25%** on record quarterly revenue and a raised outlook. AVAV is the big name in US military drones, so good news there helps the whole group.
+- $FLY -2.1%: opened up at $21.77, hit $22.75, then slid to $20.30 by 3:30 PM. Space names were mixed (RKLB +1.6%, ASTS -1.0%).
+- $WRBY +3.7%: no news, low volume (0.54x), climbed all day and closed at the high.
+
+## 2. Today: the news so far
 
 | Time (New York / Madrid) | What |
 |---|---|
+| 8:30 AM / **14:30** | **November CPI (inflation): 3.7% a year, exactly as expected.** Prices fell 0.1% in the month. Core (without food and energy): 2.9% a year, +0.2% in the month, as expected. Jobless claims out at the same time. |
 | 9:30 AM / **15:30** | Market open |
-| 2:00 PM / **20:00** | Fed decision + new forecasts ("dot plot"). Expected: +0.25% hike to 4.00-4.25% |
-| 2:30 PM / **20:30** | Fed chair Kevin Warsh press conference (the tone matters more than the hike) |
-| 3:50 PM / **21:50** | Trade The Pool auto-closes positions |
-| 4:00 PM / **22:00** | Market close |
-| After close (~4:05 PM / ~22:05) | Broadcom earnings (big AI chip name, moves Nasdaq tomorrow) |
-| Anytime today | Nvidia may file its delayed quarterly report (10-Q) |
-| **Thu** 8:30 AM / **14:30** | November inflation (CPI), expected ~3.7%. Tomorrow's big one |
+| 1:00 PM / **19:00** | 30-year government bond sale (weak demand would push yields up, bad for small caps) |
+| During the day | Nvidia CEO Jensen Huang testifies to a House committee (closed-door briefing) |
+| 3:50 PM / **21:50** | Trade The Pool auto-close |
+| After close (~4:05 PM / ~22:05) | Costco earnings |
 
-*Clocks check: Spain is on winter time (UTC+1), New York on winter time (UTC-5), so Madrid = New York + 6 hours all this week.*
+*Note: the CPI numbers come from early reports (one source auto-generated); check the official figure on your platform's news.*
 
-- **Mood:** risk-off. Nasdaq 100 futures about -1.1%, S&P about -0.6%, small caps (Russell 2000) about -0.5%. VIX ~22 (nervous). 10-year yield above 5%. Chips weak again (Nvidia -0.8% premarket, still under investigation over its late filing).
-- **Why the Fed matters:** a hike is priced in. What moves stocks is Warsh's tone: if he sounds like more hikes are coming (inflation "entrenched"), risky small caps usually get hit; if he points to falling energy prices or market stress, relief rally. Trump is publicly pushing for lower rates, which adds noise.
-- **Typical Fed-day shape:** the morning tends to be quiet and choppy while everyone waits, then the real move comes from 20:00 Madrid onwards. That last 2 hours overlaps your 21:50 auto-close.
+**Market mood: risk-off before the open.** Even with an "as expected" inflation number, futures fell further after 14:30 Madrid: Nasdaq 100 about **-1.2%**, Dow about -1.1%, small caps (Russell 2000) about -0.9%. Reasons:
+- **Nvidia:** it filed its delayed quarterly report, admitting "material weaknesses" in its financial controls, and warned of possible big fines over chips shipped against export rules. US regulators are investigating. Some analysts say it could threaten CEO Jensen Huang's job.
+- **AI data centre worry:** Nscale **paused** its big West Virginia computing campus (meant to serve Anthropic) because of a financing delay. Chip stocks fell premarket.
+- **Broadcom** beat estimates last night (revenue $35.4B vs $34.9B expected, AI chip revenue $22.3B) and is up ~1.5% premarket, but it isn't lifting the rest.
+- **Adobe** -5% (weak 2027 sales forecast). **Strategy (MSTR)** -6% as bitcoin fell to ~$48,000.
+- Oil: Brent ~$90, WTI ~$82 (Middle East tanker attacks). Gold -1.5% to ~$3,775.
 
-## 2. The 4 at a glance (before the open)
+## 3. What usually happens after a Fed decision (tested)
+
+I checked every Fed decision day since Nov 2021 (39 of them; 12 were rate HIKES like yesterday) and looked at the next 1, 3 and 5 days.
+
+**All Fed decisions (39):**
+- **The day after is a normal-sized day**, not a wild one. S&P 500 and Nasdaq ranges: about 1.0x normal. Small caps a bit bigger (1.1x).
+- **No reliable direction.** The day after was up 54% of the time for the S&P 500 (normal day: 53%), 49% for the Nasdaq 100. A "reversal" of the Fed-day move happened only 44-46% of the time, so the popular idea that "the Fed-day move always reverses the next day" is **not** true.
+- 3 days later: Nasdaq 100 up 62% of the time (median +0.9%). Normal is 56%. A small lean up, not strong.
+
+**Only rate HIKES (12, mostly 2022-2023, plus Sept 2026):**
+- **Day after a hike leaned down:** S&P 500 up only 42% of the time (median -0.7%), Nasdaq 100 42% (median -0.3%), **small caps only 33% (median -1.0%)**.
+- **Small caps moved more** the day after a hike: Russell 2000 range 1.3x normal, and half of those days were "big" days.
+- **But it usually recovered within 3 days:** 3 days after the hike, the Nasdaq 100 was up 67% of the time (median +0.9%), the S&P 500 58% (+0.8%).
+- **Careful:** 12 cases is a small sample and most were in the 2022 bear market. This is a lean, not a rule.
+
+**The 4 stocks after Fed days (their own history):**
+
+| | Fed days tested | Day-after range vs normal | Day after up | 3 days later up | 5 days later (median) |
+|---|---|---|---|---|---|
+| $USAR | 13 | 1.17x | 62% | 46% | -6.6% |
+| $UMAC | 22 | 0.78x (quieter) | 50% | 59% | +0.3% |
+| $FLY | 10 | 0.89x | 60% | 40% | -8.3% |
+| $WRBY | 39 | 0.92x | 67% (42% after hikes) | 62% | +2.2% |
+
+USAR and FLY tend to be lower 5 days after Fed days, but they have been falling most of their lives (normal 5-day "up" rate: 45%), so this mostly reflects their downtrends, not the Fed. Samples are small (10-13).
+
+**Last time (Sept 2026 hike), for reference:** the next day all 4 were up (USAR +3.5%, UMAC +8.5%, FLY +7.1%, WRBY +2.7%) and the Nasdaq gained 5% over 3 days. One example only.
+
+**CPI days (tested, about 60 since 2021):** for these stocks, CPI days are normal-sized or smaller (UMAC 0.81x, FLY 0.83x, USAR 1.0x, WRBY 1.0x). Small caps closed lower than they opened on 61% of CPI days (IWM open to close up only 39%), WRBY 66% (up only 34%).
+
+## 4. The 4 today
 
 | | $USAR | $UMAC | $FLY | $WRBY |
 |---|---|---|---|---|
-| What | US rare earth magnets + mines | US-made drone parts | Rockets + Moon landers | Glasses, eye exams, smart glasses |
-| Tue close | $6.38 (-4.9%) | $10.57 (-0.7%) | $21.45 (+1.7%) | $23.63 (-1.5%) |
-| Premarket (7:15 AM NY) | $6.27 (-1.7%) | $10.40 (-1.6%) | $21.00 (-2.1%) | $23.50 (-0.6%, very thin) |
-| Usual daily range (high to low, 60 days) | ~7% (~$0.45) | ~8% (~$0.85) | ~7% (~$1.50) | ~5.6% (~$1.30) |
-| Volume Tue vs normal | 0.63x | 0.69x | 0.39x | 0.47x |
-| Trend | Strong down (-80% from June high) | Strong down (-70% from Aug high) | Sideways, bouncing off Nov low | Down from Nov high, sideways 2 weeks |
-| Moves with Nasdaq (60 days) | 0.65 | 0.70 | 0.69 | 0.06 (no link) |
-| Moves with Nvidia | 0.52 | 0.53 | 0.45 | -0.08 |
-
-**Important:** USAR, UMAC and FLY move together a lot (0.70 to 0.76 with each other). On a big Nasdaq day they will likely go the same way, so they are not really 3 separate bets. WRBY is the only one that ignores the market.
-
-## 3. How big will today be? (tested)
-
-Two things were tested on each stock's full history:
-
-1. **Fed days:** were they bigger than normal for these stocks? **No.** USAR 0.98x normal (13 Fed days), UMAC 0.90x (22), FLY 0.78x (10). Only WRBY was bigger (1.26x over 31 Fed days), mostly because some of those days had its own news.
-2. **After 2 quiet volume days in a row** (all 4 had that Mon + Tue): the next day was **smaller** than normal. USAR 0.72x (89 cases), UMAC 0.85x (237), FLY 0.86x (66), WRBY 0.91x (220). Only 25-40% of those days were bigger than normal.
+| Wed close | $7.07 (+10.9%) | $11.28 (+6.7%) | $21.00 (-2.1%) | $24.50 (+3.7%) |
+| Premarket 7:15 AM NY (before CPI) | $6.99 (-1.1%) | $11.07 (-1.9%) | $20.67 (-1.6%) | no trades |
+| Usual range (60 days) | ~7.7% (~$0.54) | ~8.7% (~$0.98) | ~8.4% (~$1.76) | ~6.8% (~$1.67) |
+| Wed volume vs normal | 0.93x | 0.90x | 0.83x | 0.54x |
+| 20-day average / 50-day average | $7.14 / $9.25 | $10.67 / $14.80 | $21.30 / $20.18 | $24.67 / $25.20 |
 
 **My range estimate for today (high to low):**
 
-| Stock | Most likely | If the Fed or news shakes things |
-|---|---|---|
-| $USAR | 5-7% (~$0.30-0.45) | 10%+ |
-| $UMAC | 6-8% (~$0.65-0.85) | 12%+ |
-| $FLY | 5-7% (~$1.05-1.50) | 10%+ |
-| $WRBY | 4-6% (~$0.95-1.40) | 8%+ |
+| Stock | Most likely | If news hits | Why |
+|---|---|---|---|
+| $USAR | 8-10% (~$0.55-0.70) | 13%+ | After a day up at least 1x its usual range, the next day was 1.12x normal (39 cases), and 31% were big days |
+| $UMAC | 7-9% (~$0.80-1.00) | 12%+ | After a solid up day, the next day was about normal (1.07x, 142 cases). CPI days quieter (0.81x) |
+| $FLY | 7-9% (~$1.45-1.90) | 11%+ | Yesterday's range was wide, but FLY's next day after big days is normal (0.97x); CPI days quieter |
+| $WRBY | 5-7% (~$1.20-1.70) | 9%+ | Low volume, no news, CPI days normal-sized |
 
-The -1% Nasdaq premarket could add some size at the open for USAR/UMAC/FLY. But the base case is a **smaller than usual day**, with most of the action either in the first 30 minutes or after 20:00 Madrid. No stock-specific news this morning for any of the 4 (checked).
-
-## 4. Each stock in detail
+Add the -1.2% Nasdaq futures: USAR, UMAC and FLY usually follow the Nasdaq (correlation ~0.7), so a weak open is likely for them. Remember the market-wide test from 8 Dec: **a gap tells you about SIZE, not direction** (gaps continued only 45-48% of the time).
 
 ### $USAR - USA Rare Earth
-**Business:** building a US "mine to magnet" supply chain to break China's grip (China makes ~90% of rare earth magnets). Magnet plant in Stillwater, Oklahoma; owns LCM (UK metals maker), the Serra Verde mine in Brazil (bought Sept 2026, ~$2.8B) and runs the Round Top deposit in Texas. Government CHIPS deal (June 2026): up to $1.6B ($277M grant + $1.3B loan), government gets ~10%.
-
-**Financials (Q3, to 30 Sept 2026):**
-- Revenue: tiny, $3.0M (Q2 $5.8M). Gross margin negative (lost $19.9M at gross level).
-- Operating loss: -$141M in the quarter (was -$46M in Q2, the jump is Serra Verde costs).
-- Cash: $1.09B (down from $1.75B in March). Liabilities $2.1B after the Serra Verde deal.
-- Valuation: ~$2.2-2.4B market value for a company with almost no revenue. Price to book ~0.5 (cheap on assets, but assets are unproven).
-- **Dilution is the big story:** share count went ~59M (2024) → 93M (mid-2025) → 196M (March 2026, $1.5B private placement) → 286M (Sept) → ~375M after Serra Verde paid in 126.8M new shares. **~126.5M of those are registered for resale**, which means the sellers can dump them anytime. That "overhang" is a main reason the stock keeps sliding.
-
-**How it has moved and why:**
-- Peak $32.80 on 3 June 2026 (rare earth hype + government deal). Now $6.38, **-80%**. Monthly closes: May $28 → Jun $21.6 → Jul $15 → Sep $14 → Oct $9.6 → Nov $6.75.
-- Biggest days in the past year were mostly **up** spikes on news (+25% Dec 2025, +19% Jan, +17.5% Feb, +18% Apr, +17% Oct), but each was sold off later.
-- Earnings: Q3 (9 Nov) +6.5% that day, then -9.6% the next. History: earnings days are only ~1.1x a normal day, so earnings are not big events for USAR.
-- Last 2 weeks: +8% and +12% on 1-2 Dec (Congress sent Trump a mining permitting bill), then -6%, -11%, -5% on 4-8 Dec after reports the **Pentagon will keep granting waivers to buy Chinese minerals** (bad for US producers).
-- **Insiders:** director Michael Blitzer **bought ~450,000 shares (~$3M) at $6.64-6.72** on 17-18 Nov. Former CEO sold $1.2M at $13.75 in October. New CEO since 1 Oct. Small exec sale at $7.99 on 2 Dec.
-- Analysts: 14 buy, 2 hold (one downgrade to hold by StoneX last week).
-
-**Levels (facts from the chart):**
-- Below: **$6.20** (Tue low) → **$6.01-6.00** (52-week low 25 Nov + round number). Under $6 there is no recent history to lean on.
-- Above: $6.47-6.93 and $6.93-7.40 are where the most shares traded in the last 60 days (heavy zones). **$7.18** (20-day average), **$7.25** (Mon high), **$7.51**, **$8.00**, **$8.43** (2 Dec high). Unfilled gap far above at $10.04-10.08.
-- The director's buys at ~$6.64-6.72 sit in the first heavy zone.
-
-**Direction (not obvious):**
-- *Down if:* the Nasdaq keeps falling, the Fed sounds hawkish, or more Pentagon-waiver headlines. Losing $6.00 would put it at fresh all-time lows of this move.
-- *Up if:* Trump signs the permitting bill, any China/critical-minerals headline, or a relief rally after the Fed. Very oversold (RSI 37, -27% in 20 days) and it has a history of sharp +10-20% squeezes.
-- *Probably:* follows the Nasdaq, smaller range than usual until 20:00. **Week/month:** trend and the resale overhang lean down; the forecast models say mostly down for the week and month (1 up vs 4 down), but our history tests found trend signals did not predict direction reliably, so treat that as weak.
+- **Yesterday:** +10.9% sector bounce, no company news. Still -78% from the June high.
+- **Levels above:** $7.14 (20-day average), **$7.25-7.27** (Mon high, Wed high), $7.51, **$8.00**, $8.43, $8.83 (20-day high).
+- **Levels below:** $6.99 (premarket), **$6.42** (Wed low), $6.20 (Tue low), **$6.01-6.00** (52-week low). Director bought ~$3M at $6.64-6.72 in Nov.
+- **Tested:** after a day up at least 1x its usual range (39 cases), USAR closed lower than it opened 62% of the time (median close-to-close -1.5%). But it also closes lower than it opens on most normal days (downtrend), so this is weak evidence.
+- *Down if:* Nasdaq weakness holds, rare earth bounce fades (these bounces have often faded after supply headlines). *Up if:* more rare earth headlines (Thailand chemical ban, permitting bill signed, China news).
+- **Week/month:** forecast models say mostly up for the next day (4 up / 2 down) but mostly down for the month (1 up / 4 down). The resale overhang (~126M shares) is still there.
 
 ### $UMAC - Unusual Machines
-**Business:** sells US-made drone parts (motors, cameras, frames, flight controllers) to drone makers, benefiting from the US ban on Chinese drone parts (FCC, Dec 2025) and drone tariffs. Donald Trump Jr. is an adviser and shareholder, so political headlines move it.
-
-**Financials (Q3, to 30 Sept 2026):**
-- Revenue: $13.9M (+551% vs a year ago), but **down from $16.7M in Q2**. Last 12 months $43.6M. Company reaffirmed a **$25M Q4** target.
-- Gross margin ~35-36% (up three quarters in a row). Operating loss ~-$8M a quarter. Q3 net loss -$25M was mostly an $18.4M markdown on investments it holds.
-- Cash $162M + $98M investments, **no debt**, $66M of inventory. It can last years at the current burn.
-- Valuation: ~$500M market value, ~11x sales (expensive vs. revenue, but growing fast). Targets positive adjusted EBITDA in 2027.
-- **Dilution history:** raised money repeatedly. March 2026: 8.8M shares at $17 (~$150M, ~23% dilution), stock -20% that day. Filed a new shelf (S-3) in November, effective 20 Nov: it can sell new shares whenever it wants.
-
-**How it has moved and why:**
-- From ~$9 (mid-2025) to **$34.93 on 14 Aug 2026** (US tariffs on imported drones), then down **-70%** to $7.94 on 25 Nov.
-- Biggest days: +57% (28 May, Q1 beat), +25% (14 Aug), and -17 to -20% drops (Feb, March offering, June, 5 Nov earnings).
-- Earnings reactions: Q3 (5 Nov) **-17.6%** (loss looked bad because of the investment markdown). Q1 (May) huge up. It reacts hard to earnings both ways.
-- Last 2 weeks: CEO **Allan Evans bought 100,000 shares at $9.92 (~$1M) on 30 Nov** → stock ran +10%, +16%, +9% into the 3 Dec Investor Day → **-16.5% the next day** (classic "sell the news": the $108M 2027 revenue figure was analysts' number, not company guidance) → -8% Mon, flat Tue.
-- Other insiders sold a lot higher up ($26-30 in May-Aug, ~$5M+) and two execs sold small amounts at $8.87 on 20 Nov.
-- Analysts: 15 buy, 1 hold. H.C. Wainwright reiterated Buy after Investor Day.
-
-**Levels:**
-- Below: **$10.01-10.00** (Tue low + round number), $9.42, $9.00, **$7.94** (52-week low). CEO bought at ~$9.92.
-- Above: **$10.17-10.91** is the heaviest traded zone of the last 60 days (price is inside it). **$11.57** (Fri close/Mon high), $12.40-13.14 (second heavy zone), **$14.27** (3 Dec high), unfilled gap $14.22-14.31.
-
-**Direction (not obvious):**
-- *Down if:* Nasdaq weak + hawkish Fed (it has the highest market sensitivity of the 4), or a share sale announced off the new shelf (in our 12-month news test, share sale headlines on small caps fell 62% of the time, median -2.8%).
-- *Up if:* defense/drone headlines (Pentagon "Drone Dominance" orders, a new customer win), or a post-Fed relief bounce. CEO buying at $9.92 gives people a reference to defend.
-- *Probably:* choppy inside the $10-11.60 box, following the Nasdaq. **Week/month:** still in a downtrend after the Investor Day sell-off; next real catalyst is Q4 numbers (needs to hit ~$25M revenue) in early 2027. No tested direction edge.
+- **Yesterday:** +6.7%, drone group rally on AeroVironment's results. Back inside its heavy-traded zone.
+- **Levels above:** **$11.57** (Mon high), **$11.80** (Wed high), $12.40-13.14 (heavy zone), $13.86, **$14.27** (Investor Day high).
+- **Levels below:** **$10.85** (Wed low), $10.67 (20-day average), $10.57, **$10.01-10.00**, $9.92 (CEO's $1M buy).
+- **Tested:** after a day up at least 1x its usual range, next day ranges were 1.28x normal and half were big (63 cases); yesterday was a bit smaller than that (0.77x), so the effect is weaker (1.07x).
+- *Down if:* Nasdaq stays weak (UMAC is the most market-sensitive of the 4), drone rally fades, or a share sale (shelf is active). *Up if:* drone sector keeps running on AeroVironment, Pentagon drone orders.
+- **Week/month:** still below the 50-day average ($14.80) after the Investor Day drop; no tested direction edge.
 
 ### $FLY - Firefly Aerospace
-**Business:** small/medium rockets (Alpha), Moon landers (Blue Ghost; first one landed successfully in March 2025), spacecraft and defense work. Major customer/partner deal with AST SpaceMobile.
-
-**Financials (Q3, to 30 Sept 2026):**
-- Revenue: $110.7M (+260% vs a year ago); Q2 was $117.7M, so flat-ish recently.
-- Gross margin ~23%. Operating loss ~-$100M a quarter, net loss -$94M. Burns ~$60M+ cash a quarter.
-- Cash + short-term investments $535M, very little debt. Enough for ~2 years at this burn, but more fundraising later is likely.
-- Valuation: ~$3.6B market value, ~10x sales.
-- Shares: ~168M, slowly rising (stock pay). No big offering since the IPO.
-
-**How it has moved and why:**
-- IPO 7 Aug 2025 at $45, opened at $70 (high $73.80), then slid to ~$17.7 by Nov 2025 (rocket test failure in Sept 2025, IPO hype faded).
-- 2026: up to **$62.17 on 26 May** (space mania around the SpaceX IPO), then -19% on 12 June and back to ~$20 by July.
-- **6 Nov: +36.8%** (biggest day ever) on a $1.3B+ rocket engine deal with AST SpaceMobile. Followed by +17% and +12% days to $27.
-- Then -22.6% the week of 13-19 Nov: part of the AST deal is paid in **AST shares (10M)**, not cash; a downgrade; and the next Alpha launch (Flight 8) **delayed to early 2027**.
-- Earnings: Q3 (10 Nov after close) → -2.5% then +12.3% the next day (it was in the middle of the AST rally). Next earnings ~18 March 2027.
-- Insiders: **no open-market buying or selling in 90 days** (only stock awards and tax withholding). Big owner AE Industrial (10%+).
-- Analysts: 13 buy, 5 hold.
-
-**Levels:**
-- Below: **$20.75** (Tue low), **$20.37** (Mon low), **$20.21** (50-day average), **$20.00** round, $19.15-19.68 (heavy zone), $17.06-17.58 (heavy zone), $16.36 (25 Nov low).
-- Above: **$21.43** (20-day average, right at the price), $21.81 (Tue high), $22.21 (Mon high), **$22.81-23.34** (heavy zone), **$23.52** (3 Dec high), $27.00 (12 Nov high).
-
-**Direction (not obvious):**
-- *Down if:* Nasdaq/space names sell off (it moves most with RKLB 0.85, ASTS 0.77, IONQ 0.79), or AST SpaceMobile drops (FLY holds AST stock from the deal).
-- *Up if:* space-sector rally, any launch date/contract news, relief after the Fed. It's the least beaten-down of the 3 risky names (above its 50-day average, trend "neutral").
-- *Probably:* tracks RKLB/ASTS and the Nasdaq; Tuesday's volume was the lowest of the 4 (0.39x), so a quiet start is likely. **Week/month:** sideways between ~$17 and ~$23.50 since mid-Nov; no tested direction edge. Catalysts are mostly in 2027 (Alpha Flight 8, Block II engine tests, March earnings).
+- **Yesterday:** faded from $22.75 to $20.30, closed $21.00. Wide day (11.4%), below the 20-day average again.
+- **Levels above:** $21.30 (20-day average), $21.77 (Wed open), $22.21, **$22.75** (Wed high), **$23.52** (3 Dec high).
+- **Levels below:** $20.67 (premarket), **$20.30** (Wed low), $20.18 (50-day average), **$20.00**, $19.15-19.68 (heavy zone), $16.36 (25 Nov low).
+- *Down if:* space names and the Nasdaq sell off, or AST SpaceMobile drops (FLY holds AST shares). *Up if:* a space-sector rally, contract or launch news.
+- **Week/month:** sideways $17-23.50 since mid-November; catalysts are mostly in 2027. No tested edge.
 
 ### $WRBY - Warby Parker
-**Business:** glasses, contacts and eye exams, online + 364 stores. New: **AI smart glasses made with Google and Samsung**, preorders opened 12 Nov, deliveries this holiday season.
+- **Yesterday:** +3.7% on low volume, closed **at the high ($24.50)**, no news. Still below its 20-day ($24.67) and 50-day ($25.20) averages.
+- **Levels above:** **$24.53** (Wed high), $24.79 (Mon high), **$25.00**, **$25.15-25.26** (50 and 200-day averages together).
+- **Levels below:** $24.08-24.19, **$23.55** (Wed low), $23.13 (Tue low), $22.38, $21.69 (25 Nov low).
+- **Tested:** on CPI days WRBY closed lower than it opened 66% of the time (61 cases). After hikes, the next day was up only 42% (12 cases). Both are leans, not rules.
+- *Down if:* the market sells off hard and drags everything; the forecast models lean down for the next day (1 up / 4 down). *Up if:* holiday smart-glasses news. It usually ignores the Nasdaq.
+- **Week/month:** neutral, inside its range ($21.70-31.75); next big event is Q4 earnings (~late Feb).
 
-**Financials (Q3, to 30 Sept 2026):** the only profitable one of the 4.
-- Revenue $244.7M (+10.4%). Gross margin ~54%. Small operating profit (+$3.6M), net profit +$5.6M, adjusted EBITDA $28.6M (+11%).
-- Cash $288M, **no debt**. Guidance for 2026: revenue up to $976M (+12%), adjusted EBITDA ~$118M.
-- Valuation: ~$2.95B market value, ~3x sales, ~25x EBITDA guidance. Shares ~126M, very little dilution (stock pay only).
+## 5. Other news worth knowing
+- **Russell index reshuffle on Friday at the close** (4:00 PM / 22:00 Madrid). Small caps like USAR, UMAC and FLY can see huge volume in the final minutes. That's after your 21:50 auto-close.
+- **Nasdaq-100 reshuffle** announced Friday evening.
+- **Fed speakers Friday:** Governor Waller 2:00 PM / 20:00 and Governor Cook 2:15 PM / 20:15. The Fed's quiet period is over, so expect more comments on next year's hikes.
+- **Nvidia** stays the market's biggest worry this week (filing problems + export investigation). USAR, UMAC and FLY move with Nvidia (correlation ~0.5).
 
-**How it has moved and why:**
-- **Earnings are its big days** (history: earnings days move ~4x a normal day, average ~10%): Q4 2025 (26 Feb) +17.8%, Q1 (7 May) +23.5%, Q3 (5 Nov) **+22.5%** (beat + smart glasses). It tends to jump, then give much of it back.
-- Smart glasses hype: +18.6% on 9 Nov to the **52-week high $31.75 (11 Nov)**, then -11% on 12 Nov (preorders opened, "sell the news") and -14.5% on 19 Nov. Now $23.63, roughly back where it was before earnings.
-- **Insiders:** both co-CEOs sold ~$4.5M total at ~$30 on 9 Nov (pre-planned 10b5-1 sales), a director sold at $27.70-30. No insider buys. Routine option exercises on 2 Dec.
-- Analysts: 15 buy, 6 hold.
-
-**Levels:**
-- Below: **$23.13** (Tue low), $22.95-23.83 is the heaviest traded zone (price is in it), $22.38 (1 Dec low), **$21.69** (25 Nov low), $21.19 (4 Nov low, the pre-earnings base).
-- Above: $24.21 (Tue high), **$24.79-24.96** (Mon/Fri highs), **$25.00** round, **$25.15-25.26** (50 and 200-day averages together), $25.15-25.59 and $26.03-26.47 heavy zones.
-
-**Direction (not obvious):**
-- *Down if:* weak smart-glasses news (delivery delays, poor reviews), consumer/retail weakness. Downtrend since the 11 Nov high.
-- *Up if:* good early sales/reviews of the glasses over the holidays, analyst notes. It doesn't care much about Nvidia or the Nasdaq (correlation ~0), so a hawkish Fed hurts it less than the other 3.
-- *Probably:* the quietest of the 4 today (volume 0.47x, no news), drifting in the $23-25 box. **Week/month:** neutral; the next big mover is Q4 earnings (~late Feb 2027). The forecast models are split for week and month.
-
-## 5. Other useful things for today
-- **One trade or three?** If you trade USAR, UMAC and FLY on the same day, it's close to one bet on the Nasdaq/speculative mood. WRBY is the only real diversifier.
-- **Short volume** (FINRA, Tuesday): USAR 54%, UMAC 49%, FLY 67%, WRBY 65% of trades were short sales. That's common for small caps (market makers), not a squeeze signal by itself.
-- **Halts:** all 4 can be halted on fast moves (limit up/down pauses of 5 minutes). Most likely right after 20:00 Madrid.
-- **Tomorrow (Thu):** CPI at 14:30 Madrid, before the open. Plus Broadcom's earnings tonight. Thursday could be bigger than today.
-
-## 6. This week
+## 6. Next days
 | Day | New York / Madrid | Event |
 |---|---|---|
-| Wed 9 | 2:00 PM / 20:00 | Fed decision, 2:30 PM / 20:30 Warsh |
-| Wed 9 | after close / ~22:05 | Broadcom earnings |
-| Thu 10 | 8:30 AM / 14:30 | November CPI (inflation) |
-| This week | after close | Adobe, Chewy earnings |
-| Ongoing | | Nvidia late filing, Pentagon critical-mineral waivers, US-China trade truce |
+| Thu 10 | 1:00 PM / 19:00 | 30-year bond sale |
+| Thu 10 | after close / ~22:05 | Costco earnings |
+| Fri 11 | 2:00 PM / 20:00 + 2:15 PM / 20:15 | Fed's Waller and Cook speak |
+| Fri 11 | 4:00 PM / 22:00 | Russell reshuffle (big close volume in small caps) |
+| Mon 14 | after close | Oracle earnings (AI mood) |
+| Tue 15 | 8:30 AM / 14:30 | PPI (producer prices) |
+| Wed 16 | 8:30 AM / 14:30 | Retail sales |
+| Thu 17 | 7:00 AM / 13:00 and 8:15 AM / 14:15 | Bank of England and ECB decisions; Micron earnings after the close |
+| Fri 18 | all day | Monthly + quarterly options expiry (often big volume) |
 
-*Sources: [CBS News (Fed preview)](https://www.cbsnews.com/news/fed-rate-hike-december-2026-economists-2027/), [Premarket Daily](https://premarketdaily.com/2026/12/09/fed-rate-decision-and-broadcom-earnings-put-markets-on-edge/), [TipRanks](https://www.tipranks.com/news/stock-market-today-dec-9-futures-waver-ahead-of-feds-interest-rate-decision), [DroneXL (UMAC Investor Day)](https://dronexl.co/2026/12/03/unusual-machines-investor-day-fcc-ban-us-drone-parts-63-percent/), [Motley Fool (WRBY Q3)](https://www.fool.com/investing/2026/11/05/why-warby-parker-stock-popped-today/), [Motley Fool (FLY week)](https://www.fool.com/coverage/market-movers/2026/11/20/why-firefly-aerospace-stock-dropped-this-week/), [Nasdaq (UMAC March offering)](https://www.nasdaq.com/articles/why-unusual-machines-stock-just-crashed), [Tickeron (USAR resale overhang)](https://tickeron.com/blogs/usa-rare-earth-usar-slides-28-in-30-days-amid-share-resale-overhang-23105/), SEC filings and Black Terminal data.*
+*Clocks: Madrid = New York + 6 hours all this week (both on winter time).*
+
+*Sources: [Yahoo Finance (Fed live)](https://finance.yahoo.com/economy/live/fed-meeting-live-updates-fed-raises-rates-by-25-basis-points-for-the-second-time-this-year-190206747.html), [Saxo (Fed reaction)](https://www.home.saxo/en-mena/content/articles/macro/market-quick-take---fomc-makes-few-waves-us-cpi-on-tap---10-december-2026-10122026), [Benzinga (premarket, CME odds)](https://www.benzinga.com/markets/equities/26/12/64023892/stock-market-today-dow-jones-sp-500-futures-fall-ahead-of-cpi-report-avgo-adbe-mtn-resorts-in-focus), [TipRanks](https://www.tipranks.com/news/stock-market-today-dec-10-futures-jittery-ahead-of-november-cpi-data), [Premarket Daily (Broadcom, VIX)](https://premarketdaily.com/2026/12/10/sp-500-futures-test-7221-as-cpi-arrives-to-settle-the-fed-debate/), [Rolling Out (Nscale, movers)](https://rollingout.com/2026/12/10/stock-market-today-today-cpi-fed-hike/), [piQ (CPI result)](https://piqmarkets.com/story/us-equity-futures-fall-after-november-cpi-holds-at-3-7), [Finexus (MP rebound)](https://api.finexus.net/api/news/earnings/135448/html), [MarketBeat (USAR +11%)](https://www.marketbeat.com/instant-alerts/price-usa-rare-earth-nasdaq-usar-stock-jumps-113-heres-what-happened-2026-12-09/), [Unusual Whales (AeroVironment)](https://unusualwhales.com/news/aerovironment-stock-jumps-after-fiscal-second-quarter-results-2026-12-09), Black Terminal price data and SEC filings.*
