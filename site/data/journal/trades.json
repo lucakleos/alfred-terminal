@@ -1,44 +1,88 @@
 [
-  {
-    "id": "ttp-7209660",
-    "account": "ttp-flex25-1",
-    "symbol": "USAR",
-    "side": "long",
-    "open": "2026-12-08T09:35:00-05:00",
-    "close": "2026-12-08T10:23:00-05:00",
-    "entry": 6.54,
-    "exit": 6.3,
-    "qty": 500,
-    "fee": 5.0,
-    "pnl": -125.0,
-    "setup": "pullback scalp against the downtrend",
-    "tags": [
-      "counter-trend",
-      "scalp",
-      "stopped out"
-    ],
-    "notes": "Entry reason: good chance of a swing both sides, might take liquidity up before going lower. Downtrend, freefall for a long time, a bit of industry panic; felt it might pull back before going lower. At 6.47 people might buy it as a bargain. Didn't see a freefall right after the open without a little pullback. Stop 6.30, target 6.80. Second thoughts soon after: trading against the trend and vibe for a tiny move; a real reversal would probably need a sweep of the 6 level first. Planned to close at 6.58 if price filled the fair value gap (about 6.58 to 6.69); it didn't, and the stop hit. Lesson in my words: I regret the trade, it was a mistake to go against the trend.",
-    "screenshot": ""
-  },
-  {
-    "id": "ttp-7220713",
-    "account": "ttp-flex25-1",
-    "symbol": "WRBY",
-    "side": "long",
-    "open": "2026-12-09T09:38:00-05:00",
-    "close": "2026-12-09T11:47:00-05:00",
-    "entry": 24.08,
-    "exit": 24.05,
-    "qty": 222,
-    "fee": 2.22,
-    "pnl": -8.88,
-    "setup": "pullback to trend line near the bottom of the range, targeting liquidity",
-    "tags": [
-      "with-trend",
-      "liquidity target",
-      "break even"
-    ],
-    "notes": "Entry reason: WRBY sideways since Dec 2024 (range ~21.70 to 28-31, floor 20-22 since Dec 2025); at 24 near the bottom. Fairly strong, profitable company, not hugely overvalued. Slow uptrend since 25 Nov; the last 3 sessions looked like a pullback to that trend line. Liquidity above at 24.75 and 24.91, only 24.19 (Tuesday open) below. Big first 15-min up candle; stop left room for its gap to fill. Dip-buying before the Fed, betting on the last hike. Stop 23.51, target 24.91 (reward/risk 1.46). Plan: at 24.75 move stop to break even. Price peaked ~24.50 and faded; too little volume ahead of the Fed, so closed back at entry. Spread cost a little: exit 24.05.",
-    "screenshot": ""
-  }
+ {
+  "id": "ttp-7209660",
+  "account": "ttp-flex25-1",
+  "symbol": "USAR",
+  "side": "long",
+  "open": "2026-12-08T09:35:00-05:00",
+  "close": "2026-12-08T10:23:00-05:00",
+  "entry": 6.54,
+  "exit": 6.3,
+  "qty": 500,
+  "fee": 5.0,
+  "pnl": -125.0,
+  "setup": "pullback scalp against the downtrend",
+  "tags": [
+   "counter-trend",
+   "scalp",
+   "stopped out"
+  ],
+  "notes": "Entry reason: good chance of a swing both sides, might take liquidity up before going lower. Downtrend, freefall for a long time, a bit of industry panic; felt it might pull back before going lower. At 6.47 people might buy it as a bargain. Didn't see a freefall right after the open without a little pullback. Stop 6.30, target 6.80. Second thoughts soon after: trading against the trend and vibe for a tiny move; a real reversal would probably need a sweep of the 6 level first. Planned to close at 6.58 if price filled the fair value gap (about 6.58 to 6.69); it didn't, and the stop hit. Lesson in my words: I regret the trade, it was a mistake to go against the trend.",
+  "screenshot": ""
+ },
+ {
+  "id": "ttp-7220713",
+  "account": "ttp-flex25-1",
+  "symbol": "WRBY",
+  "side": "long",
+  "open": "2026-12-09T09:38:00-05:00",
+  "close": "2026-12-09T11:47:00-05:00",
+  "entry": 24.08,
+  "exit": 24.05,
+  "qty": 222,
+  "fee": 2.22,
+  "pnl": -8.88,
+  "setup": "pullback to trend line near the bottom of the range, targeting liquidity",
+  "tags": [
+   "with-trend",
+   "liquidity target",
+   "break even"
+  ],
+  "notes": "Entry reason: WRBY sideways since Dec 2024 (range ~21.70 to 28-31, floor 20-22 since Dec 2025); at 24 near the bottom. Fairly strong, profitable company, not hugely overvalued. Slow uptrend since 25 Nov; the last 3 sessions looked like a pullback to that trend line. Liquidity above at 24.75 and 24.91, only 24.19 (Tuesday open) below. Big first 15-min up candle; stop left room for its gap to fill. Dip-buying before the Fed, betting on the last hike. Stop 23.51, target 24.91 (reward/risk 1.46). Plan: at 24.75 move stop to break even. Price peaked ~24.50 and faded; too little volume ahead of the Fed, so closed back at entry. Spread cost a little: exit 24.05.",
+  "screenshot": ""
+ },
+ {
+  "id": "ttp-7232895",
+  "account": "ttp-flex25-1",
+  "symbol": "WRBY",
+  "side": "long",
+  "open": "2026-12-10T09:35:00-05:00",
+  "close": "2026-12-10T10:24:00-05:00",
+  "entry": 23.38,
+  "exit": 22.9,
+  "qty": 200,
+  "fee": 2.0,
+  "pnl": -98.0,
+  "setup": "sweep of yesterday's low after an overdone opening drop, targeting yesterday's high",
+  "tags": [
+   "with-trend",
+   "liquidity target",
+   "sweep",
+   "stopped out"
+  ],
+  "notes": "Entry reason: mostly the same as 9 Dec. Profitable company, holds up fine with inflation and rate hikes: bullish overall. Price spiked at the open, then dropped very low, very fast, way too much; looked like a sweep of yesterday's low (went a bit below it), then going up. Stop 22.97. Wanted 24.91 but settled for 24.52 (yesterday's high, with liquidity), since 24.91 would need a huge range today. Reward/risk about 2.7. Stopped out; exit 22.90, 7 cents below the stop.",
+  "screenshot": ""
+ },
+ {
+  "id": "ttp-7232480",
+  "account": "ttp-flex25-1",
+  "symbol": "USAR",
+  "side": "long",
+  "open": "2026-12-10T09:30:00-05:00",
+  "close": "2026-12-10T10:59:00-05:00",
+  "entry": 6.99,
+  "exit": 6.68,
+  "qty": 333,
+  "fee": 3.33,
+  "pnl": -106.56,
+  "setup": "reversal after yesterday's opening fair value gap filled, targeting the top of yesterday's range",
+  "tags": [
+   "reversal",
+   "liquidity target",
+   "small size",
+   "stopped out"
+  ],
+  "notes": "Entry reason: looked like a good reversal; the fair value gap from yesterday's opening candle was filled. Lots of liquidity at the top of yesterday's range (7.26), a good reason to keep going there; even if it wanted to go lower it should sweep 7.26 first. The waivers scare is overdone: people are very scared, and you buy when people are scared. Bullish up to that level, then maybe more. A small trade going with a new trend. Stop 6.68, target 7.26 (reward/risk about 0.9 from the 6.99 fill). Stopped out at 6.68.",
+  "screenshot": ""
+ }
 ]
